@@ -9,6 +9,10 @@ Record ids: dept:ero_mn:MN-AC-<no>:ero, dept:ero_mn:MN-AC-<no>:aero:<slug of des
 import re
 
 from dforms import _esw
+from dforms._water import pgrid
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ero_mn"
 URL = "https://ceomanipur.nic.in/officers_contact"
@@ -32,7 +36,7 @@ def parse(html, url=URL):
         recs.append(_esw.record(MODULE, k, dept="elections", state="MN", source=url, **f))
 
     for t in soup.find_all("table"):
-        g = _esw.grid(t)
+        g = pgrid(t)
         if not g:
             continue
         head = [h.lower() for h in g[0]]
@@ -42,12 +46,14 @@ def parse(html, url=URL):
                 dist = next((v for h, v in c.items() if h.startswith("district name")), "")
                 name = next((v for h, v in c.items() if "officers" in h), "")
                 if not dist or not name:
+                    provenance.skip_row(r, 'skip: not dist or not name')
                     continue
                 name, desig = re.subn(r"\s*\bDC\s*/\s*DEO\s*$", "", name)
                 key = f"MN-DEO-{_esw.slug(dist)}"
                 add(key, level="district", area=dist, post="District Election Officer",
                     designation="Deputy Commissioner" if desig else None, name=name,
-                    phone=_esw.phones(c.get("telephone number")), email=_esw.emails(c.get("email id")), district=dist, office_id=key)
+                    phone=_esw.phones(c.get("telephone number")), email=_esw.emails(c.get("email id")), district=dist, office_id=key,
+                    src_pos=r.pos)
             continue
         tid = t.get("id") or ""
         role = "ero" if tid.endswith("GridView1") else "aero" if tid.endswith("GridView2") else None
@@ -57,13 +63,14 @@ def parse(html, url=URL):
             c = dict(zip(head, r))
             m = NO.match(c.get("ac name", ""))
             if not m or not c.get("name"):
+                provenance.skip_row(r, 'skip: not m or not c.get("name")')
                 continue
             no, ac = int(m.group(1)), m.group(2)
             office = f"MN-AC-{no}"
             desig = c.get("designation", "")
             key = f"{office}:ero" if role == "ero" else f"{office}:aero:{_esw.slug(desig) or _esw.slug(c['name'])}"
             add(key, level="ac", area=f"{no} - {ac}", post=POST[role], designation=desig, name=c["name"],
-                email=_esw.emails(c.get("email")), district=c.get("district"), office_id=office)
+                email=_esw.emails(c.get("email")), district=c.get("district"), office_id=office, src_pos=r.pos)
     return recs
 
 

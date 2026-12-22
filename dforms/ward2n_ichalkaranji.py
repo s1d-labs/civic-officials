@@ -7,6 +7,9 @@ area "Divisional Office A". Record ids: dept:ward2n_ichalkaranji:zone-<letter>:o
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward2n_ichalkaranji"
 BODY, LGD, STATE, DISTRICT = "Ichalkaranji Mahanagarpalika", "251619", "MH", "Kolhapur"
@@ -28,13 +31,14 @@ def parse(html, p):
             dept = _ward.col(r, "विभागाचे नाव")
             z = re.search(r"विभागीय\s*कार्यालय\s*(ए|बी|सी|डी|ई)(?![\u0900-\u097f])", dept)
             if not z:
+                provenance.skip_row(r, 'skip: not z')
                 continue
             letter = LETTERS[z.group(1)]
             area = f"Divisional Office {letter}"
             recs.append(_ward.record(MODULE, f"zone-{letter.lower()}:office", seen, body=BODY, lgd=LGD, state=STATE,
                                      district=DISTRICT, level="zone", area=area, area_regional=dept, zone=area,
                                      post="Divisional Office", post_regional=dept, email=_ward.col(r, "मेल"),
-                                     wing="administration", last_updated=last, source=p["url"]))
+                                     wing="administration", last_updated=last, source=p["url"], src_pos=r.pos))
     return recs
 
 

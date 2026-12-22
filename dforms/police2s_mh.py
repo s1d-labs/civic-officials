@@ -12,7 +12,10 @@ from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
 
+import provenance
 from dforms._police import clean, email, gz, phones, rec, slug, uniq
+
+METHOD = "html page"     # source trail (provenance.py): how this reader reads its sources
 
 M = "police2s_mh"
 UUID = re.compile(r"/about/(police-station-incharge|senior-officers)/([0-9a-f-]{36})")
@@ -96,14 +99,18 @@ def fetch(p, get):
     url = p["url"]
     host = urlparse(url).hostname
     r = get(url)
-    if r is None:
-        return [], [], "no answer"
+    if r is None:                                    # /en/about/ is 404 on sites that still run their older layout
+        from dforms import police2s_mh_old
+        return police2s_mh_old.fetch(p, get, None)
     name = slug(re.sub(r"^https?://", "", url))[:80]
     files = [gz(M, f"{name}.html", r.content)]
     en = cards(r.text)
     if not en:
-        why = "site under maintenance" if "Under Maintenance" in r.text else "no officer cards on the page (old template?)"
-        return [], files, why
+        if "Under Maintenance" in r.text:
+            return [], files, "site under maintenance"
+        from dforms import police2s_mh_old           # the site's older layout (own CMS or the static Next.js export + API)
+        recs, more, why = police2s_mh_old.fetch(p, get, r)
+        return recs, files + more, why
     mr = {}
     if p.get("marathi", True):
         x = get(url.replace("/en/", "/mr/", 1))
@@ -125,5 +132,7 @@ def fetch(p, get):
                         name=c["name"], name_regional=m.get("name") if m.get("name") != c["name"] else None,
                         phone=c["phones"] or m.get("phones"), email=c["email"] or m.get("email"),
                         subdivision=c["subdivision"] if level == "police_station" else None,
-                        state="MH", district=p.get("district"), office_id=uid, source=f"https://{host}/en/about/{c['section']}/{uid}"))
+                        state="MH", district=p.get("district"), office_id=uid, source=f"https://{host}/en/about/{c['section']}/{uid}",
+                        # English listing page; the Marathi fields (*_regional) from the same card on the /mr/ page
+                        **provenance.at(r, url), src_pos={"card_link_uuid": uid, **({"regional_from": url.replace("/en/", "/mr/", 1)} if m else {})}))
     return uniq(recs), files, ""

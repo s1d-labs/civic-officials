@@ -374,7 +374,7 @@ def test_dd_listing_and_items():
 
 
 def test_dd_other_gazette_keeps_nothing(monkeypatch):
-    monkeypatch.setattr(cw_dd, "text_of", lambda c: ("NOTIFICATION about a tender", "text layer"))
+    monkeypatch.setattr(cw_dd, "text_of", lambda c, pages=None: ("NOTIFICATION about a tender", "text layer"))
     assert cw_dd.fetch({"url": "u"}, lambda u, **k: _Resp(content=b"%PDF-1.4 x")) == ([], [], "no member list")
 
 
@@ -440,3 +440,128 @@ def test_gj_items_split_and_store():
     assert [i["payload"]["first"] for i in got] == [1, 7] and got[1]["payload"]["last"] == 8
     assert got[0]["payload"]["election"] == "Gujarat 2026" and got[0]["payload"]["body_type"] == "Municipal Corporation"
     assert "stored" not in got[0]["payload"] and got[1]["payload"]["stored"].startswith("civic-officials-councillors-ocr/councillors/GJ/")
+
+
+# Real SEC Goa winners files (fetched from dev-vps-3, Mumbai, 2026-11-12): Ponda 2023 and Sanquelim 2023 (ward | name | address in
+# columns, names and addresses over 2-3 lines; Sanquelim writes "WARD I (ONE)"), and the Sanquelim ward IX bye-election (mixed case).
+def _ga_pdf(name, p):
+    from pypdf import PdfReader
+    pages = [pg.extract_text(extraction_mode="layout") or "" for pg in PdfReader(DATA / name).pages]
+    return cw_ga.parse("\n".join(pages), p, pages)
+
+
+def test_ga_real_files_by_column():
+    recs = dict(_ga_pdf("cw_ga_ponda_2023.pdf", {"url": "u"}))
+    assert len(recs) == 15
+    assert recs["councillor:GA:ponda:2"]["name"] == "DHAVALIKAR VIRENDRA TIMA"
+    assert recs["councillor:GA:ponda:14"]["name"] == "NAIK ANAND PANDURANG" and recs["councillor:GA:ponda:14"]["reservation"] == "General"
+    assert recs["councillor:GA:ponda:15"]["name"] == "SINAI TALAULICAR GEETALI RAJESH"
+    recs = dict(_ga_pdf("cw_ga_sanquelim_2023.pdf", {"url": "u"}))
+    assert sorted(int(k.rsplit(":", 1)[1]) for k in recs) == list(range(1, 13))
+    d = recs["councillor:GA:sanquelim:5"]
+    assert d["name"] == "BLAGGAN PRAVEEN DWARKANATH" and d["unopposed"] and d["reservation"] == "General"
+    assert recs["councillor:GA:sanquelim:12"]["reservation"] == "Women"            # not the number word "(TWELEVE)"
+    assert recs["councillor:GA:sanquelim:11"]["name"] == "JALMI DEEPA NILESH" and d["district"] == "North Goa"
+    assert all(r["src_pos"]["page"] >= 1 and r["src_pos"]["line_text"] for r in recs.values())
+    recs = _ga_pdf("cw_ga_sanquelim_bye_ix.pdf", {"url": "u", "title": "Winning Candidates for Ward No.IX of Sanquelim Municipal Council"})
+    assert [(k, d["name"], d["reservation"]) for k, d in recs] == [("councillor:GA:sanquelim:9", "Ameshkar Rajendra Ramesh", "OBC")]
+
+
+def test_ga_orders_are_not_winners():
+    html = ('<a href="https://sec.goa.gov.in/assets/media/docs/x/no-of-councilors.pdf">Order regarding Number of Councillors to be elected</a>'
+            '<a href="https://sec.goa.gov.in/assets/media/docs/x/DMA-WARD-COUNCILOR.pdf">Order</a>'
+            '<a href="https://sec.goa.gov.in/assets/media/docs/x/winning-candidates-ponda.pdf">Winning Candidates Ponda</a>')
+    assert [u for u, _ in cw_ga.winners_pdfs(html, cw_ga.BASE)] == ["https://sec.goa.gov.in/assets/media/docs/x/winning-candidates-ponda.pdf"]
+
+
+def test_mp_gap_preamble_cuts():
+    """The 18 OCR'd preamble names without an LGD code in civic.councillor on 2026-11-14 (352 members): 16 now tie;
+    पांडल्थाखुर्द (Khargone) is Karahi-Padlya Khurd (alias, ocr-gap round 2026-11-15)."""
+    from cforms import cw_mp
+    cases = {("आगरमालवा जिला आगर मालवा", "आगरमालवा जिला आगर मालवा", "Municipality"): "250858",
+             ("बड़नगर जिला उज्जैन", "बड़नगर जिला उज्जैन", "Municipality"): "250852",
+             ("बड़ौद जिला आगर मालवा", "बड़ौद जिला आगर मालवा", "Nagar Parishad"): "250857",      # not Bairad (Shivpuri)
+             ("बरेलीं जिंला रायसेन", "बरेलीं जिंला रायसेन", "Nagar Parishad"): "250962",
+             ("गाशसिवनी", "बालाघाट", "Municipality"): "251037", ("ह॒ गरप़ालिका परिषद गाडरवाड़ा", "नरसिंहपुर", ""): "250999",
+             ("जुन्नारदेव", "छिंदवाड़ा", "Municipality"): "251010", ("कैंटनी", "कटनी", "Municipal Corporation"): "250979",
+             ("कानड़ जिला आगर मालवा", "कानड़ जिला आगर मालवा", "Nagar Parishad"): "250859",
+             ("क् नगर परिषद मालथान जिला", "क् नगर परिषद मालथान जिला", ""): "297116",
+             ("मिहाना जिंलाँ मिण्ड", "मिहाना जिंलाँ मिण्ड", "Nagar Parishad"): "250690",         # not Mandla
+             ("नगर-परिषद बड़ागांव जिला आगर मालवा", "नगर-परिषद बड़ागांव जिला आगर मालवा", ""): "250733",
+             ("नलखेडा जिला आगर मालवा", "नलखेडा जिला आगर मालवा", "Nagar Parishad"): "250855",
+             ("पंरिषद् करेली ह", "नरसिंहपुर", "Municipality"): "251002", ("फूप", "मिंण्ड", "Nagar Parishad"): "250683",
+             ("सोयतकलां जिला आगर मालवा", "सोयतकलां जिला आगर मालवा", "Nagar Parishad"): "250853",
+             ("पांडल्थाखुर्द", "खरगौन", "Nagar Parishad"): "293822"}
+    got = {c: (cw_mp.lgd_of_split(*c) or [None])[0] for c in cases}
+    assert got == cases
+    assert cw_mp.split_body("बड़ौद जिला आगर मालवा", "बड़ौद जिला आगर मालवा") == ("बड़ौद", "आगर मालवा")
+
+
+def test_mp_text_rows():
+    """Ex-543 of 03.10.2022 prints the member table without row lines: whole-page OCR lines (Tesseract hin, psm 6)."""
+    r = cw_mp.text_row("4. नगर परिषद्‌ बरगवां, पार्षद ] एक. मंगल सिंह उर्फ मकरध्वज प्रताप भारतीय जनता पार्टी")
+    assert r[3] == "एक." and r[4] == "मंगल सिंह उर्फ मकरध्वज प्रताप" and cw_mp.party_of(r[5]) == "BJP"
+    r = cw_mp.text_row("१3, पार्षद 33 तेरह. दानी “भजन चक्रवर्ती” निर्दलीय")
+    assert cw_mp.word_num(r[3]) == "13" and r[4].startswith("दानी")
+    r = cw_mp.text_row("१7. पार्षद )] ग्यारह पुष्पा साहू निर्दलीय")
+    assert cw_mp.word_num(r[3]) == "11" and r[4] == "पुष्पा साहू"
+    # a ward word OCR spoilt ("पन्रह" for पन्द्रह) is not part of the name
+    r = cw_mp.text_row("व5. पार्षद 35 पन्रह सरोजरानी/दीनदयाल पटेल भारतीय जनता पार्टी")
+    assert r[4] == "सरोजरानी/दीनदयाल पटेल"
+    assert cw_mp.text_row("मध्यप्रदेश राज्य निर्वाचन आयोग के आदेशानुसार,") is None
+    ms = cw_mp.members([cw_mp.text_row("१0. पार्षद १0 दस मानिकचंद गुप्ता भारतीय जनता पार्टी")],
+                       {"body": 0, "post": 1, "ward": 2, "ward_words": 3, "name": 4})
+    assert ms[0]["ward_no"] == "10" and ms[0]["name"] == "मानिकचंद गुप्ता"
+    b = cw_mp.body_from("राज्य में नगर परिषद्‌ देवरी, जिला-रायसेन के माह सितम्बर, 2022 में कराये गये आम निर्वाचन में")
+    assert b["body_local"] == "देवरी" and b["district_local"] == "रायसेन"
+    assert cw_mp.lgd_match("शहपुरा", "डिण्डौरी", "Nagar Parishad")[0] == "250986"     # not Shahpura (Jabalpur)
+
+
+def test_mp_ocr_gap_preambles():
+    """Faint preambles (ocr-gap round 2026-11-15): "राज्य में" and "के माह" misread, district after "जिला," or in two words."""
+    from cforms import cw_mp
+    cases = {"यह अधिसूचित किया जाता है कि चाज्य 7 नगरपालिक निगम भोपाल जिला भोपाल के माह-जुलाई 2022 में": ("भोपाल", "भोपाल"),
+             "कि राज्य में नगरपालिका परिषद् शिवपुरी [जिला शिवपुरी के.माह जुलाई 2022 में": ("शिवपुरी", "शिवपुरी"),
+             "कि राज्य में नगरपालिका परिषद् रायसेन जिला*रायसेन के भाह-जुलाई 2022 में": ("रायसेन", "रायसेन"),
+             "कि राज्य में नगरपालिका परिषद् धार जिला, धार के माह जनवरी 2023 में": ("धार", "धार"),
+             "कि राज्य में नगर परिषद् सुसनेर जिला आगर मालवा के माह जुलाई 2022 में": ("सुसनेर", "आगरमालवा"),
+             "कि शज्य में नगरपालिका परिषद् कोतमा जिला अनूपपुर के माह सितम्बर 2022 में": ("कोतमा", "अनूपपुर"),
+             "कि राज्य में नंगरपालिका परिषद खाचरोद जिला उज्जैन के माह जुलाई 2022 में": ("खाचरोद", "उज्जैन")}
+    for text, want in cases.items():
+        b = cw_mp.body_from(text)
+        assert b and (b["body_local"], b["district_local"]) == want, (text, b)
+    assert cw_mp.POST.search("पाषद") and cw_mp.POST.search("पाष॑द")      # पार्षद without the र्
+    lg = lambda b, d, t: cw_mp.record({"url": "u"}, {"body_local": b, "district_local": d, "body_type": t, "month": "", "year": "2022"},
+                                     {"name": "x", "position": "Councillor", "ward_no": "1", "party": "", "party_local": ""}, 1)[1]["lgd_code"]
+    assert lg("सुसनेर जिला आएर मालवा", "सुसनेर जिला आएर मालवा", "Nagar Parishad") == "250854"     # not Seoni-Malwa
+    assert lg("नौरोजाबाद", "उमरिया", "Nagar Parishad") == "250803"                               # not Jawad
+    assert lg("नैनपुर", "मण्डला", "Municipality") == "248075"                                    # not Dhanpuri
+
+
+def test_mp_roles_party_not_post():
+    """A party cell read "पार्दी" made the party column the post column: no party, no members (Jaithari, Ex-37 p. 4)."""
+    from cforms import cw_mp
+    rows = [["", "नगर परिषद् जैतहरी", "प्", "", "1", "एक", "जयप्रकाश अग्रवाल", "इंडियन नेशनल काँग्रेस"],
+            ["", "", "प", "", "2", "दो", "ऋषभ कुमार लंहगीर", "भारतीय जनता पार्टी"],
+            ["", "", "प्", "", "3", "तीन", "रविन्द्र राठौर", "भारतीय जनता पार्दी"],
+            ["", "", "प्", "", "4", "चार", "कैलाश सिंह मरावी", "भारतीय जनता पार्टी"]]
+    rl = cw_mp.roles(rows)
+    assert rl.get("party") == 7 and rl.get("name") == 6
+    assert len(cw_mp.members(rows, rl)) == 4
+
+
+def test_mp_ocr_gap_round3():
+    """A notice whose body name the scan lost keeps its rows (Amarkantak, Ex-433 p. 28); preamble slips of round 3."""
+    from cforms import cw_mp
+    b = cw_mp.unread_notice("कि राज्य में नगर. परिषद् जिला अनूपपुर के ाह जुलाई 2022 में कराये गये आम निर्वाचन में ... निर्वाचित हुए है")
+    assert b and b["body_local"] == "" and b["district_local"] == "अनूपपुर"
+    assert cw_mp.unread_notice("मध्यप्रदेश राज्य निर्वाचन आयोग के आदेशानुसार, हस्ता./-") is None
+    for text, want in {"कि राज्य - में नगर परिषद् बनखेडी जिले नर्मदापुरम के माह जुलाई 2022 में": "बनखेडी",
+                       "कि राज्य में नगर परिषद् कैलारस जिला मुरैना के माहं जुलाई 2022 में": "कैलारस",
+                       'कि राज्य में नगरपालिका प्ररिषद् अनूपपुर जिला अनूपूपुर "के माह, जुलाई 2022 में': "अनूपपुर"}.items():
+        assert (cw_mp.body_from(text) or {}).get("body_local") == want, text
+    from cforms import mh_np
+    rows, pages = mh_np.search_rows('<table><tr><td>1</td><td>x</td><td>25-1-2022</td><td>a</td><td>b</td><td>c</td>'
+                                    '<td>जिल्हाधिकारी नांदेड अर्धापूर नगर पंचायत</td><td><a href="javascript:__doPostBack(\'g\',\'View$0\')">V</a></td></tr>'
+                                    '<tr><td><a href="javascript:__doPostBack(\'g\',\'Page$2\')">2</a></td></tr></table>')
+    assert rows[0]["date"] == "25/01/2022" and pages == ["Page$2"]

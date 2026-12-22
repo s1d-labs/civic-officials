@@ -11,6 +11,9 @@ of sweepers (docx), not read. Record ids: dept:ward2n_bathinda:<branch slug>:<zo
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward2n_bathinda"
 BODY, LGD, STATE, DISTRICT = "Municipal Corporation Bathinda", "248367", "PB", "Bathinda"
@@ -44,6 +47,7 @@ def parse(html, p):
         for r in rows:
             name, post = _ward.col(r, "name"), _ward.col(r, "designation")
             if not post or not name:
+                provenance.skip_row(r, 'skip: not post or not name')
                 continue
             zs = zones_of(_ward.col(r, "area", "zone"))
             wing = _ward.wing_of(post)
@@ -54,7 +58,7 @@ def parse(html, p):
                                      seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT, level="zone" if zs else "body",
                                      area=area, zone=area if zs else None, zones=zs or None, post=post, name=name,
                                      phone=_ward.col(r, "mobile"), work=_ward.col(r, "work") or None, section=branch, wing=wing,
-                                     source=p["url"]))
+                                     source=p["url"], src_pos=r.pos))
     return recs
 
 

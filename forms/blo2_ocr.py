@@ -40,6 +40,9 @@ import requests
 
 from cforms import hr
 from forms.blo2_pdf import store_path
+import provenance
+
+METHOD = "ocr tesseract (ruled grid reader of cforms/hr.py; language per state)"     # source trail (provenance.py): how this reader reads its sources
 
 # Tesseract languages per state (the payload's "lang" wins). Manipur, Mizoram, Meghalaya, Nagaland: English lists.
 LANGS = {"UP": "hin+eng", "BR": "hin+eng", "MP": "hin+eng", "RJ": "hin+eng", "HR": "hin+eng", "DL": "hin+eng", "UK": "hin+eng",
@@ -161,10 +164,12 @@ def page_table(pdf, page, tmp, lang, vector=False):
         for ln in r.stdout.splitlines()[1:]:
             f = ln.split("\t")
             if len(f) < 12 or not f[11].strip():
+                provenance.skip_line(ln, 'skip: len(f) < 12 or not f[11].strip()')
                 continue
             x, y, ww, hh = map(int, f[6:10])
             cy = y + hh / 2 + ay
             if not hl[0] < cy < hl[-1]:
+                provenance.skip_line(ln, 'skip: not hl[0] < cy < hl[-1]')
                 continue
             ri = max(k for k, a in enumerate(hl[:-1]) if a <= cy)
             cells[ri].append((x + ax, f[11].strip()))
@@ -200,14 +205,15 @@ def ocr_pages(pdf_bytes, lang, first=1, last=None):
 # ---------------------------------------------------------------- table -> BLO rows
 
 DEV = re.compile(r"[ऀ-ॿ]")
-BOOTH = r"(?:ब[ुू]?[थधद]|भाग|मतद[ेा]\S*|part|booth|polling\s*station|p\.?\s*s\.?)"
+BOOTH = r"(?:ब[ुू]?[थधद]|भाग|मतद[ेा]\S*|part|booth|polling\s*station|p\.?\s*/?\s*s\.?)"
 NUMW = r"(?:सं|संख्या|क्र|न0|नं|नम्बर|no|number|num)"
 H_RULES = [   # (field, pattern) in order: the first field whose pattern matches a header cell takes the column
     ("blo_phone", re.compile(r"mob|contact|phone|cell|मोबा|मोत्रा|मोबइ|मो0|मो\.|दूरभाष|फोन|फ़ोन", re.I)),
     ("designation", re.compile(r"^(?!.*(?:नाम\s*(?:एवं|व|और)|name\s*(?:and|&))).*(?:design|^\W*post\W*$|पद\s*[नत]ाम|पदनाम|का पद|^पद)", re.I)),
-    ("blo_name", re.compile(r"(blo|b\.l\.o|officer|अधिकारी|अधिकरी|बी0\s*एल0|बीएलओ|बी\.एल\.ओ)|^\W*name\W*$|^\W*नाम\W*$", re.I)),
+    ("blo_name", re.compile(r"(blo|b\.l\.o|officer|अधिकारी|अधिकरी|बी0\s*एल0|बीएलओ|बी\.एल\.ओ)|^\W*(?:full\s*)?name\W*$|^\W*नाम\W*$",
+                            re.I)),
     ("part_no", re.compile(rf"^(?!.*(?:नाम|name)).*{BOOTH}\W*\s*{NUMW}|^\W*part\W*$", re.I)),
-    ("serial", re.compile(r"^\W*(sl|sr|s)\W*\s*no|^\W*s\.?\s*n\.?\W*$|क्र\W*\s*सं|क्र0|क्रम|क्रमांक|^\W*क्र", re.I)),
+    ("serial", re.compile(r"^\W*(sl|sr|si|s)\W*\s*no|^\W*s\.?\s*n\.?\W*$|क्र\W*\s*सं|क्र0|क्रम|क्रमांक|^\W*क्र", re.I)),
     ("station", re.compile(rf"{BOOTH}|station|building|location|केन्द्र|केंद्र|भवन|स्थल|विद्यालय", re.I)),
     ("department", re.compile(r"depart|institution|office|विभाग|कार्यालय|संस्था", re.I)),
     ("address", re.compile(r"address|पता|निवास", re.I)),
@@ -328,8 +334,12 @@ def _numbering(cells):
     return len(vals) >= 4 and all(re.fullmatch(r"\d{1,2}\W?", v) for v in vals)
 
 
+AC_PART = re.compile(r"^\W*\d{1,3}\s*/\s*\d{1,4}\W*$")
+
+
 def _datalike(cells, digits):
-    return any(phone_of(x) for x in list(cells) + list(digits))
+    """A data row: a mobile number, or an "<AC>/<part>" cell ("10/ 1": Manipur lists that give names but no mobiles)."""
+    return any(phone_of(x) for x in list(cells) + list(digits)) or any(AC_PART.match(x or "") for x in list(cells) + list(digits))
 
 
 def _ac_prefix(vals):
@@ -425,6 +435,7 @@ def parse(pages, p):
             two = [r[phi], ddig.get(phi, [""] * len(data))[k]] if phi is not None else []
             if pi is not None and len(PART_PAIR.findall(r[pi].translate(DIGIT_FIX))) >= 2 or \
                     any(sum(1 for x in t.split() if phone_of(x)) >= 2 for t in two):
+                provenance.skip_row(r, 'skip: pi is not None and len(PART_PAIR.findall(r[pi].translate(DIGIT_FIX)...')
                 continue                   # two table rows in one (a rule between them was not found): not split, dropped
             name, whole = clean_name(r[cols["blo_name"]]) if "blo_name" in cols else ("", True)
             post = ""
@@ -436,11 +447,16 @@ def parse(pages, p):
                     if m and m.start() > 0:
                         name, post = name[:m.start()].strip(), m.group(0).strip()
             if not (phone or name) or not votes and not phone:
+                provenance.skip_row(r, 'skip: not (phone or name) or not votes and not phone')
                 continue
             cells = {names[i]: r[i] for i in range(n)}
             if phi is not None and ddig.get(phi, [""] * len(data))[k]:
                 cells["_mobile_digits"] = ddig[phi][k]
-            items.append({"votes": votes, "phone": phone, "name": name if whole else "", "name_read": name, "cells": cells,
+            conf = (pg.get("conf") or [])
+            pos = {"page": pg.get("page"), "row": first + k + 1}      # row: 1-based among the rows the grid reader found on the page
+            if first + k < len(conf):
+                pos["conf"] = conf[first + k]
+            items.append({"votes": votes, "phone": phone, "name": name if whole else "", "name_read": name, "cells": cells, "pos": pos,
                           "station": hr.clean(r[cols["station"]]) if "station" in cols else "",
                           "designation": post or (hr.clean(r[cols["designation"]]) if "designation" in cols else ""),
                           "page": pg.get("page")})
@@ -448,11 +464,14 @@ def parse(pages, p):
     out, seen = [], set()
     for it, part, inf in zip(items, parts, inferred):
         if part is None or part in seen:       # no number, or the same part read twice (keep the first)
+            provenance.skip_row(it, 'skip: part is None or part in seen')
             continue
         seen.add(part)
         row = {"ac_no": p.get("ac_no"), "ac_name": p.get("ac_name"), "district": p.get("district"), "part_no": part,
                "station": it["station"], "blo_name": it["name"], "blo_phone": it["phone"], "cells": it["cells"],
-               "ocr": True, "page": it["page"]}
+               "ocr": True, "page": it["page"], "src_pos": it["pos"]}
+        if p.get("_lang"):
+            row["method"] = f"ocr tesseract {p['_lang']} (ruled grid reader of cforms/hr.py)"
         if it["designation"]:
             row["designation"] = it["designation"]
         if inf:
@@ -469,7 +488,9 @@ def parse(pages, p):
 # ---------------------------------------------------------------- the bucket copy
 
 def stored(p, hub):
-    """The PDF from the bucket (payload "stored": "<project>/<path>", or a list); None when no copy is there."""
+    """The PDF from the bucket (payload "stored": "<project>/<path>", or a list): (bytes, key); None when no copy is there.
+    The hub's signed bucket url is read directly (not through the trail: the copy is already in the bucket; the rows name it
+    in src {"sha256", "url", "file"})."""
     keys = p.get("stored") or []
     keys = [keys] if isinstance(keys, str) else list(keys)
     own = os.environ.get("SCRAPE_POOL_PROJECT")
@@ -484,19 +505,38 @@ def stored(p, hub):
                 continue
             r = requests.get(url, timeout=(20, 180))
             if r.status_code == 200 and r.content[:5] == b"%PDF-":
-                return r.content
+                return r.content, k
         except Exception:  # noqa: BLE001 - try the next copy, then the site
             continue
     return None
 
 
+def stored_ocr(p, hub, sha):
+    """The OCR pages an earlier run saved for this file (<project>/<path>.ocr.json.gz of this project), when its sha256 is the
+    file's: the rows are read again without OCR. None when there is none."""
+    own = os.environ.get("SCRAPE_POOL_PROJECT")
+    if not hub or not own:
+        return None
+    k = f"{own}/{store_path(p)[:-4]}.ocr.json.gz"
+    try:
+        url = hub.read_urls(own, [k]).get(k)
+        if not url:
+            return None
+        r = requests.get(url, timeout=(20, 180))
+        if r.status_code != 200:
+            return None
+        raw = json.loads(gzip.decompress(r.content))
+        return raw.get("pages") if raw.get("sha256") == sha and raw.get("pages") else None
+    except Exception:  # noqa: BLE001 - no usable saved OCR: run OCR
+        return None
+
+
 def read(s, p, hub=None):
     """(rows, files, why). files: the PDF when it had to be fetched from the site, and the OCR result."""
     lang = lang_of(p)
-    if not tools(lang):
-        return [], [], f"tesseract {lang} not available"
     files = []
-    content = stored(p, hub)
+    got = stored(p, hub)
+    content, key = got if got else (None, None)
     if content is None:
         r = s.get(p["url"], timeout=(20, 180))
         r.raise_for_status()
@@ -504,11 +544,20 @@ def read(s, p, hub=None):
             return [], [], "not a PDF"
         content = r.content
         files.append((store_path(p), content, "application/pdf"))
-    pages = ocr_pages(content, lang, int(p.get("first", 1)), p.get("last"))
-    raw = {"url": p["url"], "lang": lang, "sha256": hashlib.sha256(content).hexdigest(), "pages": pages}
-    files.append((store_path(p)[:-4] + ".ocr.json.gz", gzip.compress(json.dumps(raw, ensure_ascii=False).encode()),
-                   "application/gzip"))
-    rows = parse(pages, p)
+    sha = hashlib.sha256(content).hexdigest()
+    pages = stored_ocr(p, hub, sha) if not p.get("first") and not p.get("last") else None
+    if pages is None:
+        if not tools(lang):
+            return [], [], f"tesseract {lang} not available"
+        pages = ocr_pages(content, lang, int(p.get("first", 1)), p.get("last"))
+        raw = {"url": p["url"], "lang": lang, "sha256": sha, "pages": pages}
+        files.append((store_path(p)[:-4] + ".ocr.json.gz", gzip.compress(json.dumps(raw, ensure_ascii=False).encode()),
+                       "application/gzip"))
+    rows = parse(pages, {**p, "_lang": lang})
+    if key:          # read from the bucket copy: the rows name that copy and its bytes
+        src = provenance.file_src(content, p["url"], key)
+        for row in rows:
+            row["src"] = dict(src)
     if rows:
         return rows, files, ""
     found = sum(len(pg.get("rows") or []) for pg in pages)

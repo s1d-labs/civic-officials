@@ -19,6 +19,7 @@ import time
 import requests
 
 from certs_trust import trust
+import provenance
 
 from officials import normalise, pubutility, tables
 
@@ -43,6 +44,9 @@ def objects(doc):
         lists = [v for v in doc.values() if isinstance(v, list) and v and isinstance(v[0], dict)]
         return objects(lists[0]) if lists else [doc]
     return []
+
+
+METHOD_PDF = "pdf text (pypdf, one record per page)"
 
 
 def pdf_pages(body):
@@ -70,37 +74,40 @@ def run(item, get):
     fmt = p.get("fmt", "html")
     recs, files = [], []
     if fmt == "pdf":
-        files.append((f"directories/{p.get('state', 'xx')}/{key}.pdf", r.content, "application/pdf"))
+        files.append((f"directories/{p.get('state') or 'xx'}/{key}.pdf", r.content, "application/pdf"))
         for i, text in enumerate(pdf_pages(r.content), 1):
-            recs.append((f"dir:{key}:p{i}", {"type": "pdf_page", **meta, "url": p["url"], "page": i, "text": text, "file": files[0][0]}))
+            recs.append((f"dir:{key}:p{i}", {"type": "pdf_page", **meta, "url": p["url"], "page": i, "text": text, "file": files[0][0],
+                                             "src_pos": {"page": i}, "method": METHOD_PDF}))
     else:
-        files.append((f"directories/{p.get('state', 'xx')}/{key}.{fmt}.gz", gzip.compress(r.content), "application/gzip"))
+        files.append((f"directories/{p.get('state') or 'xx'}/{key}.{fmt}.gz", gzip.compress(r.content), "application/gzip"))
         if fmt == "json":
             try:
                 rows = [flat(o) for o in objects(r.json())]
             except ValueError:
                 rows = []
             n = 0
-            for cells in rows:
-                embedded = [t for v in cells.values() if "<table" in v for t in tables(v)]
+            for oi, cells in enumerate(rows):
+                embedded = [(k, t) for k, v in cells.items() if "<table" in v for t in tables(v)]
                 if embedded:     # a CMS answer that carries an HTML table inside a text field (e.g. MCD's showContent)
-                    for t in embedded:
-                        for c in t["rows"]:
+                    for field, t in embedded:
+                        for c, tp in zip(t["rows"], t["pos"]):
                             recs.append((f"dir:{key}:{n}", {"type": "row", **meta, "url": p["url"], "category": t["caption"] or p.get("label", ""),
-                                                            "via": "json-html", **normalise(c), "cells": c}))
+                                                            "via": "json-html", **normalise(c), "cells": c,
+                                                            "src_pos": {"index": oi, "field": field, **tp}, "method": "json api + html table"}))
                             n += 1
                     continue
                 recs.append((f"dir:{key}:{n}", {"type": "row", **meta, "url": p["url"], "category": p.get("label", ""), "via": "json",
-                                                **normalise(cells), "cells": cells}))
+                                                **normalise(cells), "cells": cells, "src_pos": {"index": oi}, "method": "json api"}))
                 n += 1
         else:
             if not r.encoding or r.encoding.lower() == "iso-8859-1":
                 r.encoding = r.apparent_encoding or "utf-8"
             n = 0
             for t in tables(r.text) + pubutility(r.text):
-                for cells in t["rows"]:
+                for cells, tp in zip(t["rows"], t["pos"]):
                     recs.append((f"dir:{key}:{n}", {"type": "row", **meta, "url": p["url"], "category": t["caption"] or p.get("label", ""),
-                                                    "via": "table", **normalise(cells), "cells": cells}))
+                                                    "via": "table", **normalise(cells), "cells": cells, "src_pos": tp,
+                                                    "method": "html table" if "table" in tp else "html cards (S3WaaS public utility)"}))
                     n += 1
     recs.append((f"dir:{key}", {"type": "source", **meta, "url": p["url"], "fmt": fmt, "records": len(recs), "file": files[0][0] if files else ""}))
     return recs, files, ""
@@ -116,6 +123,7 @@ def main():
     s = requests.Session()
     s.verify = trust()
     s.headers.update(HEADERS)
+    trail = provenance.Trail(os.environ.get("SCRAPE_TASK", "directory"), project, getattr(hub, "run_id", ""))
 
     def get(method, url, data):
         t = time.time()
@@ -136,6 +144,7 @@ def main():
             if r.status_code in (403, 429, 503):
                 hub.block()
             return None
+        trail.note(r, url, method, data)
         return r
 
     try:
@@ -151,19 +160,26 @@ def main():
                 hub.failure("source", item["key"], "gave up after 3 attempts", url=item["payload"]["url"])
                 hub.complete([item["key"]], "done", fetched=0)
                 continue
+            trail.begin(item, item["payload"].get("reader") or item["payload"].get("kind") or "")
             try:
                 recs, files, why = run(item, get)
             except Exception as e:
                 recs, files, why = [], [], f"{type(e).__name__}: {e}"[:200]
-            if files:
-                hub.upload_many(files)
+            n_data = len(recs)
+            recs, files = trail.finish(recs, files)
+            try:
+                for i in range(0, len(files), 100):      # source copies can make many files: links in chunks
+                    hub.upload_many(files[i:i + 100])
+            except Exception as e:          # one item's bad file (a path the hub refuses) must not end the worker
+                why = why or f"upload refused: {type(e).__name__}: {e}"[:200]
+                recs = [(rid, d) for rid, d in recs if not rid.startswith(("src:", "trail:"))]
             for rid, data in recs:
                 hub.record(rid, data)
             if why:
                 hub.failure("source", item["key"], why, url=item["payload"]["url"])
                 hub.complete([item["key"]], "failed", error=why)
             else:
-                hub.complete([item["key"]], "done", fetched=len(recs))
+                hub.complete([item["key"]], "done", fetched=n_data)
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])

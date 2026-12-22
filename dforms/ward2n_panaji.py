@@ -12,6 +12,9 @@ area = the service as written. Record ids: dept:ward2n_panaji:<page>:<service sl
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward2n_panaji"
 BODY, LGD, STATE, DISTRICT = "Corporation of the City of Panaji", "252071", "GA", "North Goa"
@@ -35,6 +38,7 @@ def parse_disposal(html, p, seen):
             service = _esw.clean(_ward.col(r, "services").split("|")[0])
             names, posts = _lines(_ward.col(r, "name")), _lines(_ward.col(r, "designation"))
             if not service or not names or service.lower() == "no result":
+                provenance.skip_row(r, 'skip: not service or not names or service.lower() == "no result"')
                 continue
             wards = _ward.wards_of(service) if re.search(r"(?i)\bward", service) else []
             phone = _ward.col(r, "phone").replace("|", " ")
@@ -46,27 +50,29 @@ def parse_disposal(html, p, seen):
                 if re.search(r"(?i)section$", nm):
                     recs.append(_ward.record(MODULE, f"disposal:{_esw.slug(service)[:60]}:{_esw.slug(nm)}", seen, body=BODY, lgd=LGD,
                                              state=STATE, district=DISTRICT, level="body", area=service, post=f"{post} ({nm})",
-                                             phone=phone, address=ADDRESS, source=p["url"]))
+                                             phone=phone, address=ADDRESS, source=p["url"], src_pos=r.pos))
                     continue
                 recs.append(_ward.record(MODULE, f"disposal:{_esw.slug(service)[:60]}:{_esw.slug(nm)}", seen, body=BODY, lgd=LGD,
                                          state=STATE, district=DISTRICT, level="ward" if wards else "body", area=service,
                                          post=post, name=nm, phone=phone, address=ADDRESS, wards=wards,
                                          wing="engineering" if re.search(r"(?i)development\s*works", service) else None,
-                                         source=p["url"]))
+                                         source=p["url"], src_pos=r.pos))
     return recs
 
 
 def parse_sanitation(html, p, seen):
     recs = []
-    for ul in _esw.soup(html).find_all("ul", class_="elementor-icon-list-items"):
+    for ui, ul in enumerate(_esw.soup(html).find_all("ul", class_="elementor-icon-list-items"), 1):
         items_ = [_esw.clean(li.get_text(" ")) for li in ul.find_all("li")]
         if not items_ or not re.match(r"(?i)contact\s+sanitary\s+inspector", items_[0]):
+            provenance.skipped('skip: not items_ or not re.match(r"(?i)contact\\s+sanitary\\s+inspector", i...')
             continue
         name = next((x for x in items_[1:] if not re.search(r"\d{6}", x)), "")
         phone = " ".join(x for x in items_[1:] if re.search(r"\d{6}", x))
         recs.append(_ward.record(MODULE, f"sanitation:sanitary-inspector:{_esw.slug(name)}", seen, body=BODY, lgd=LGD, state=STATE,
                                  district=DISTRICT, level="body", area="Sanitation related works", post="Sanitary Inspector",
-                                 name=name, phone=phone, address=ADDRESS, source=p["url"]))
+                                 name=name, phone=phone, address=ADDRESS, source=p["url"],
+                                 src_pos={"selector": "ul.elementor-icon-list-items", "index": ui}))
     return recs
 
 

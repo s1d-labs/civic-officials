@@ -25,6 +25,13 @@ from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 
 from cforms.cr_common import clean
+import provenance
+
+METHOD = "html page (member detail pages, home page cards)"
+# reader audit (audit.py): every page of the platform carries the state switcher, one block per body ("Abohar | House - House |
+# Councillor - 50 | House Meetings - 0 | F&CC Meetings - 0 | Website - ..."): 62 to 114 blocks that hold no person. A member detail
+# page holds one member.
+AUDIT_LEAVES_OUT = r"House Meetings - "     # source trail (provenance.py): how this reader reads its sources
 
 HOST = "https://mcpatiala.punjab.gov.in"
 ELECTION = "Punjab municipal general election 21.12.2024 (e-Nigam Digital MC-House member list)"
@@ -33,8 +40,12 @@ POSTS = {"councillor": None, "president": "President", "vice president": "Vice P
 
 
 def post_ward(s):
-    """("Vice President", "7") from "Vice President  ward no-7"; (None, "2") from "Councillor  Ward 02"."""
-    m = re.match(r"\s*(.*?)\s*ward\s*(?:no\.?)?\s*[-:]?\s*0*(\d+)\s*$", s or "", re.I)
+    """("Vice President", "7") from "Vice President  ward no-7"; (None, "2") from "Councillor  Ward 02"; ("President", "5") from
+    "President Ward Number-5" (Alawalpur, 2026-11-12); "Councillor  1" (2026 bodies) too; (None, "1") from
+    "Councillor  WARD NO.01, BHOLATH COLONY" and "President WARD NO.8 SALAMATPUR KARTARPUR ROAD" (Bhulath, 2026-11-15:
+    the ward's name after the number)."""
+    m = re.match(r"\s*(.*?)\s*(?:ward\s*(?:no\.?|number)?\s*[-:]?\s*)?0*(\d+)\s*$", s or "", re.I) or \
+        re.match(r"\s*(.*?)\s*ward\s*(?:no\.?|number)?\s*[-:.]?\s*0*(\d+)\b\s*,?\s*\D.*$", s or "", re.I)
     if not m:
         return None, None
     post = clean(m.group(1)).lower()
@@ -48,14 +59,14 @@ def code_of(href):
 
 def cards(html, base=HOST):
     out = []
-    for c in BeautifulSoup(html, "lxml").select(".gallery_card2"):
+    for k, c in enumerate(BeautifulSoup(html, "lxml").select(".gallery_card2"), 1):
         a = c.find("a", href=re.compile("CouncillorsDetail"))
         h6, p = c.find("h6"), c.find("p")
         if not a or not h6:
             continue
         post, ward = post_ward(p.get_text(" ", strip=True) if p else "")
         out.append({"code": code_of(a["href"]), "url": urljoin(base, a["href"]), "name": clean(h6.get_text(" ", strip=True)),
-                    "position": post, "ward_no": ward, "card": clean(p.get_text(" ", strip=True)) if p else None})
+                    "position": post, "ward_no": ward, "card": clean(p.get_text(" ", strip=True)) if p else None, "card_no": k})
     return out
 
 
@@ -68,6 +79,8 @@ def detail(html):
             k, v = clean(cols[0].get_text(" ", strip=True)), clean(cols[1].get_text(" ", strip=True))
             if v:
                 d[{"Name": "name", "Email": "email", "Mobile": "phone", "Permanent Address": "address"}.get(k, k.lower())] = v
+        else:
+            provenance.skip_row(row, 'skip: not (len(cols) >= 2)')
     top = soup.select_one(".card-body.text-center")
     if top:
         p = top.find("p")
@@ -77,8 +90,72 @@ def detail(html):
     return d
 
 
+def member_list(html):
+    """The body's member list on a member detail page of the 2026 bodies (div#tblDataList, one a.card-box per member): [{name
+    (the photo's alt / title), ward_no, address, phone, email, card_no}]. Members without a name keep their ward and phone."""
+    out = []
+    for k, c in enumerate(BeautifulSoup(html, "lxml").select("#tblDataList .card-box"), 1):
+        img = c.find("img")
+        name = clean((img.get("alt") or img.get("title") or "") if img else "") or None
+        td = c.select_one("table.contact-info-label td")
+        _, ward = post_ward(td.get_text(" ", strip=True) if td else "")
+        li = {x: clean(e.get_text(" ", strip=True)) or None for x in ("address", "phone", "email")
+              for e in [c.select_one(f"li.{x}")] if e is not None}
+        if not (name or li.get("phone") or li.get("email")):
+            provenance.skip_row(c, "skip: card without name, phone or e-mail")
+            continue
+        out.append({"name": name, "ward_no": ward, **li, "card_no": k})
+    return out
+
+
 def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", (s or "").lower()).strip("-")
+
+
+HEAD_KEYS = {"President": "chair", "Mayor": "chair", "Vice President": "vice", "Deputy Mayor": "vice",
+             "Senior Vice President": "svice", "Senior Deputy Mayor": "svice",
+             "Sr. Vice President": "svice", "Sr. Deputy Mayor": "svice"}
+
+
+def heads(p, get, home, cs, files):
+    """Payload "heads_only" (bodies of the 26.05.2026 poll, whose members cforms/pb.py reads from LBPAMS with party and votes):
+    only the cards with a post (President, Vice President, Senior Vice President, Mayor, Deputy Mayors), elected by the members
+    after the poll. Ids councillor:PB:<slug>:chair / vice / svice, so the ward records of cforms/pb.py are not replaced; the
+    head's own ward goes to "seat_ward". A home page without such a card gives no records and no failure (not elected yet,
+    or not posted).
+    The head's detail page also lists every member of the body (member_list(): name, ward, address, mobile). LBPAMS gives no
+    mobiles, so these become records councillor:PB:<slug>:site:<ward> (source_kind "e-Nigam member list"); cforms/pb.py holds
+    the same seat with party and votes (join on body + ward). Reader audit 2026-11-13: Mohali, Abohar, Batala, Hoshiarpur and
+    Barnala showed 49-50 members with mobiles each, and 13 of those 247 mobiles were in no record."""
+    recs, listed = [], {}
+    for c in cs:
+        post = c.get("position") or next((h for h in sorted(HEAD_KEYS, key=len, reverse=True)
+                                          if (c.get("card") or "").lower().startswith(h.lower())), None)
+        key = HEAD_KEYS.get(post or "")
+        if not key:
+            continue
+        m = get(c["url"])
+        d = detail(m.text) if m is not None else {}
+        rec = {"type": "councillor", "state": "PB", "body": p["body"], "body_type": p.get("body_type"), "district": p.get("district"),
+               "lgd_code": p.get("lgd_code"), "ward_no": key, "seat_ward": c.get("ward_no"), "name": d.get("name") or c["name"],
+               "position": post, "elected_by": "members of the council (indirect election)",
+               "phone": d.get("phone"), "email": d.get("email"), "address": d.get("address"), "member_code": c["code"],
+               "election": p.get("election") or "Punjab municipal general election 2026 (poll 26.05.2026): head elected by the members",
+               "url": c["url"], "list_url": home, "src_url": c["url"] if d else home,
+               "src_pos": {"selector": ".card-body .row"} if d else {"selector": ".gallery_card2", "card": c.get("card_no")},
+               "card": c.get("card"), "method": "html page (member detail)" if d else "html cards (home page)"}
+        recs.append((f"councillor:PB:{p.get('slug') or slug(p['body'])}:{key}", {k: v for k, v in rec.items() if v not in (None, "")}))
+        for m_ in (member_list(m.text) if m is not None and not listed else []):
+            rid = f"councillor:PB:{p.get('slug') or slug(p['body'])}:site:" + (m_["ward_no"] or f"card{m_['card_no']}")
+            listed.setdefault(rid, {k: v for k, v in {
+                "type": "councillor", "state": "PB", "body": p["body"], "body_type": p.get("body_type"),
+                "district": p.get("district"), "lgd_code": p.get("lgd_code"), "ward_no": m_["ward_no"], "name": m_["name"],
+                "position": "Councillor", "phone": m_.get("phone"), "email": m_.get("email"), "address": m_.get("address"),
+                "source_kind": "e-Nigam member list", "election": p.get("election") or "Punjab municipal general election 2026 "
+                "(poll 26.05.2026)", "url": c["url"], "list_url": c["url"], "src_url": c["url"],
+                "src_pos": {"selector": "#tblDataList .card-box", "card": m_["card_no"]}, "method": "html cards (member list)"}.items()
+                if v not in (None, "")})
+    return recs + list(listed.items()), files, ""
 
 
 def fetch(p, get):
@@ -89,6 +166,8 @@ def fetch(p, get):
         return [], [], "no answer"
     files = [(f"councillors/PB/enigam-{p['mcid']}-home.html.gz", gzip.compress(r.content), "application/gzip")]
     cs = cards(r.text, host)
+    if p.get("heads_only"):
+        return heads(p, get, home, cs, files)
     if not cs:
         return [], files, "no member cards"
     todo = {c["code"]: c for c in cs if c["code"]}
@@ -110,7 +189,11 @@ def fetch(p, get):
         rec = {"type": "councillor", "state": "PB", "body": p["body"], "body_type": p.get("body_type"), "district": p.get("district"),
                "lgd_code": p.get("lgd_code"), "ward_no": ward, "name": name, "position": d.get("position") or c.get("position"),
                "phone": d.get("phone"), "email": d.get("email"), "address": d.get("address"), "member_code": code,
-               "on_home_page": not c.get("from_range"), "election": ELECTION, "url": c["url"], "list_url": home}
+               "on_home_page": not c.get("from_range"), "election": ELECTION, "url": c["url"], "list_url": home,
+               # source trail: the member's detail page when it answered (fields from its .card-body rows), else the home page card
+               "src_url": c["url"] if d else home,
+               "src_pos": {"selector": ".card-body .row"} if d else {"selector": ".gallery_card2", "card": c.get("card_no")},
+               "method": "html page (member detail)" if d else "html cards (home page)"}
         rid = f"councillor:PB:{p.get('slug') or slug(p['body'])}:{ward}"
         if rid in recs and recs[rid].get("on_home_page") and c.get("from_range"):
             continue    # a home page card wins over another code of the same ward; between two range codes the higher wins

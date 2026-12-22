@@ -15,8 +15,11 @@ Record id dept:power_dhbvn:<circle>:<office>.
 """
 import re
 
-from dforms._pdftext import cut, layout_pages, settle
+from dforms._pdftext import Lines, cut, layout_pages, settle
 from dforms._power import Out, clean, email, raw
+import provenance
+
+METHOD = "pdf text (pdftotext -layout, else pypdf layout)"     # source trail (provenance.py): how this reader reads its sources
 
 MOD = "power_dhbvn"
 BASE = "https://dhbvn.org.in/staticContent/contactus/"
@@ -66,6 +69,7 @@ def header(lines):
     for i, ln in enumerate(lines):
         m = re.search(r"Name of Office(?!r)", ln)
         if not m:
+            provenance.skip_line(ln, 'skip: not m')
             continue
         block = [ln] + [b for b in lines[max(0, i - 2):i + 3] if b is not ln and not re.search(r"(?i)contact (numbers|details) of", b)]
 
@@ -121,6 +125,7 @@ def rows_of(body, cols):
     lines, brk = [], set()                               # brk: a heading line ("Executive Engineer/Operation, ...") came before
     for ln in body:
         if not ln.strip():
+            provenance.skipped("empty")
             continue
         if HEADING.search(ln) and not NAME.search(ln[:cols[2]]) and not TEL.search(ln) and not re.search(r"@|\[at\]", ln, re.I):
             brk.add(len(lines))
@@ -192,8 +197,9 @@ def parse_text(pages, circle, url):
     out = Out(MOD, "HR", url, discom="DHBVN")
     label = circle.replace("-", " ").title()
     division = last = None
-    for text in pages:
+    for pn, text in enumerate(pages, 1):
         lines = [ln.rstrip() for ln in text.splitlines()]
+        at = Lines(pn, text)
         cols, hi = header(lines)
         if cols:
             cols = last = [0] + settle(cols[1:], [ln for ln in lines[hi + 1:] if NAME.search(ln)] or lines)
@@ -227,6 +233,7 @@ def parse_text(pages, circle, url):
                     post, nm = m.group(1), clean(nm[:m.start()].rstrip(","))
             lvl = level(office, post)
             if not lvl:
+                provenance.skipped('skip: not lvl')
                 continue
             if lvl == "division":
                 division = area_of(office)
@@ -238,7 +245,7 @@ def parse_text(pages, circle, url):
                    "division": division if lvl in ("subdivision", "section") else None}
             area = f"Operation Circle {label}" if lvl == "circle" else area_of(office)
             out.add(f"{circle}:{office}", lvl, area, post=post, name=nm, phone_=", ".join(tels) or None,
-                    email_=mails_of(fr), parents=par, office=office)
+                    email_=mails_of(fr), parents=par, office=office, src_pos=at.pos(rl))
     return out.recs
 
 

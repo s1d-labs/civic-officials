@@ -13,6 +13,9 @@ written. Records: level "zone", wards = the zone's wards. Record ids: dept:ward_
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward_ghaziabad"
 BODY, LGD, STATE, DISTRICT = "Ghaziabad Nagar Nigam", "248988", "UP", "Ghaziabad"
@@ -35,7 +38,8 @@ def zone_wards(html):
     soup = _esw.soup(html)
     out = {}
     for t in soup.find_all("table"):
-        g = _esw.grid(t)
+        gp = []
+        g = _esw.grid(t, pos=gp)
         if not g or "ward" not in g[0][0].lower():
             continue
         head = []
@@ -48,7 +52,7 @@ def zone_wards(html):
         z = zones_in(head)
         if not z:
             continue
-        for r in g[1:]:
+        for r, rp in zip(g[1:], gp[1:]):
             w = _ward.wards_of(r[0])
             if w:
                 out.setdefault(z[0], [])
@@ -60,18 +64,21 @@ def parse(html, zw, p):
     soup = _esw.soup(html)
     seen, recs, n = set(), [], {}
     for t in soup.find_all("table"):
-        g = _esw.grid(t)
+        gp = []
+        g = _esw.grid(t, pos=gp)
         dept = ""
-        for r in g:
+        for r, rp in zip(g, gp):
             cells = [_esw.clean(c) for c in r]
             if len(set(cells)) == 1:
                 dept = cells[0]
                 continue
             if len(cells) < 4 or not cells[0].isdigit():
+                provenance.skip_row(r, 'skip: len(cells) < 4 or not cells[0].isdigit()')
                 continue
             name, post, phone, tel = cells[1], cells[2], cells[3], cells[4] if len(cells) > 4 else ""
             zs = zones_in(post)
             if not zs or re.search(r"समस्त", post):
+                provenance.filtered("not a zone post (city-level row)")
                 continue
             wing = next((w for k, w in DEPTS.items() if dept.startswith(k)), None)
             en = _ward.hi_post(post)
@@ -84,7 +91,7 @@ def parse(html, zw, p):
                 recs.append(_ward.record(MODULE, f"{key}:{n[key]}", seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT,
                                          level="zone", area=zone, zone=zone, post=en, post_regional=post, name=name,
                                          name_regional=name, phone=" ".join(x for x in (phone, tel) if x), wards=zw.get(z) or None,
-                                         wing=wing, section=dept, source=p["url"]))
+                                         wing=wing, section=dept, source=p["url"], src_pos=rp))
     return recs
 
 
@@ -102,5 +109,5 @@ def fetch(p, get):
     if z is not None:
         files.append(_esw.keep(MODULE, "zones-and-wards", z.content))
         zw = zone_wards(z.text)
-    recs = parse(r.text, zw, p)
+    recs = _ward.tag(parse(r.text, zw, p), r, p["url"])      # the staff list; wards come from the zone page (in the trail too)
     return recs, files, "" if recs else "no zone officers"

@@ -1,0 +1,45 @@
+{
+ "module": "ward3_tiruppur",
+ "payload": {
+  "reader": "ward3_tiruppur",
+  "url": "https://www.tnurbantree.tn.gov.in/tiruppur/citizen-charter/",
+  "state": "TN",
+  "india_only": true,
+  "route": "direct",
+  "staff": "https://www.tnurbantree.tn.gov.in/tiruppur/office-staffs/"
+ },
+ "routes": {
+  "https://www.tnurbantree.tn.gov.in/tiruppur/citizen-charter/": "tiruppur_charter.html",
+  "https://www.tnurbantree.tn.gov.in/tiruppur/office-staffs/": "tiruppur_staff.html"
+ },
+ "min_records": 87,
+ "min_wards": 60,
+ "expect": [
+  {
+   "post": "Zonal Assistant Commissioner",
+   "level": "zone",
+   "wards": [
+    "1",
+    "9",
+    "27"
+   ]
+  },
+  {
+   "post": "Sanitary Officer",
+   "level": "zone",
+   "wards": [
+    "28",
+    "57"
+   ]
+  },
+  {
+   "post": "^Assistant Commissioner$",
+   "name": "Parthasarathy",
+   "level": "zone",
+   "wards": [
+    "2",
+    "32"
+   ]
+  }
+ ]
+}

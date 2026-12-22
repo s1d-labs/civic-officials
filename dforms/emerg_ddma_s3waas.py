@@ -12,7 +12,8 @@ Two forms on one page, both read:
   ("District Emergency Operation Centre : 06189-222080", "District Control Room Numbers: | Landline: ... | Mobile: ...").
 Every record: dept disaster, layer emerg_ddma, level district (taluk / tehsil / block / mandal columns: subdistrict; sub-division:
 subdivision), area = the row's place or the district, section = table caption or the heading before the table, post, name, phone,
-fax, email, helpline (short codes 1077 / 1070 / 112 ... in the row). The DDMA lists often hold the other members too (SP, EE PWD,
+fax, email, helpline (short codes 1077 / 1070 / 112 ... in the row). Letter dates ("25-03-2026") and year ranges are
+not phones; a row whose post is a sub-division ("Kurseong Subdivision") gets level subdivision. The DDMA lists often hold the other members too (SP, EE PWD,
 CMO ...): they are kept, with their posts, because the page lists them as the district's disaster contacts.
 The same table reader also reads plain (non-S3WaaS) state pages: payload "level": "state" (no district) gives level state and
 area = payload "area"; with "area_is_district": true a row's place column is the district (USDMA's EOC and DM lists).
@@ -24,8 +25,15 @@ from urllib.parse import urlparse
 
 from dforms import _emerg
 from dforms.police_s3waas import last_updated
+import provenance
+
+METHOD = "html table + html text (label lines)"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "emerg_ddma_s3waas"
+# page furniture the reader audit (audit.py) counts as blocks on pages without tables: the S3WaaS accessibility widget, the
+# state banner, the site menus and footer. They hold no person; the audit leaves them out.
+AUDIT_LEAVES_OUT = (r"^(हिन्दी \| )?(Accessibility Links|Accessibility Tools|High Contrast|Font Size Increase|Big Cursor|Skip to|"
+                    r"Home \| About District|Useful Links \| Website Policies)|(सरकार|அரசு|ସରକାର|সরকার|ಸರ್ಕಾರ) \| Gov")
 
 HEAD_WORDS = re.compile(r"(?i)\b(name|designation|post|contact|phone|mobile|tel|telephone|landline|e-?mail|mail id|officer|"
                         r"district|taluka?|tehsil|block|centre|center|address|fax|office|number|no\.?)\b")
@@ -35,6 +43,7 @@ NAME_HINT = re.compile(r"(?i)^(shri|sri|sh|smt|smti|sushri|ms|mrs|mr|dr|er|km|ku
 SERVICE = re.compile(r",?\s*\(?\b(IAS|IPS|IFS|MCS|PCS|HCS|RAS|WBCS|KAS|NCS|JCS|TCS|ACS|OCS|BAS|MPS|HPAS|PPS|IRS)\)?\.?$")
 FIRE = re.compile(r"(?i)\bfire\b(?!.*\bdisaster\b)|अग्निशमन|दमकल")
 YEARS = re.compile(r"^(19|20)\d\d\s*[-–/]\s*(19|20)?\d\d$")
+DATE = re.compile(r"^\d{1,2}\s*[-./]\s*\d{1,2}\s*[-./]\s*(19|20)\d\d$")     # "25-03-2026": a letter date, not a phone
 SUBDIST = re.compile(r"(?i)\b(taluka?|tehsil|tahsil|block|mandal|circle|anchal)\b")
 SUBDIV = re.compile(r"(?i)\b(sub-?division|subdivision)\b")
 
@@ -112,10 +121,11 @@ def section_of(table):
     return ""
 
 
-def table_rows(table):
-    """[{kind: text}] for each data row of one table (kinds from col_kind / guess)."""
+def table_rows(table, where=None):
+    """[{kind: text}] for each data row of one table (kinds from col_kind / guess). where (a list) gets each row's src_pos."""
     from dforms import _esw
-    g = _esw.grid(table)
+    gp = []
+    g = _esw.grid(table, pos=gp)
     if not g:
         return []
     hi = next((i for i, r in enumerate(g[:3]) if is_header(r)), None)
@@ -124,13 +134,14 @@ def table_rows(table):
         if any(DOC_HEAD.search(h) for h in heads) and not any(col_kind(h) in ("phone", "email") for h in heads):
             return []
         kinds = [col_kind(h) for h in heads]
-        body = g[hi + 1:]
+        body, bpos = g[hi + 1:], gp[hi + 1:]
         heads_l = [_emerg.clean(h) for h in heads]
     else:
-        kinds, body, heads_l = None, g, None
+        kinds, body, heads_l, bpos = None, g, None, gp
     out = []
-    for r in body:
+    for r, rp in zip(body, bpos):
         if heads_l and [_emerg.clean(c) for c in r] == heads_l:
+            provenance.skip_row(r, 'skip: heads_l and [_emerg.clean(c) for c in r] == heads_l')
             continue
         ks = kinds or [guess(c) for c in r]
         d = {}
@@ -149,6 +160,8 @@ def table_rows(table):
             if c not in d.get(k, []):
                 d.setdefault(k, []).append(c)
         out.append(d)
+        if where is not None:
+            where.append(rp)
     return out
 
 
@@ -239,6 +252,7 @@ def text_blocks(post):
                 continue
             if not re.search(r"(?i)control|emergency|eoc|disaster|helpline|toll|room|office|officer|authority|cell|centre|center|"
                              r"आपदा|नियंत्रण|कंट्रोल", post_l + " " + label):
+                provenance.skip_line(ln, 'skip: not re.search(r"(?i)control|emergency|eoc|disaster|helpline|toll|ro...')
                 continue
             out.append({"post": post_l, "phone": ph, "email": em, "label": label, "helpline": sc})
         elif re.search(r"[:：]\s*$", ln) and len(ln) < 100:
@@ -262,14 +276,16 @@ def records(html, p):
     lu = last_updated(html)
     recs, seen = [], set()
 
-    def add(section, area, post_, name, phone, fax, email, address, helpline, covers, org, labels):
-        phone = ", ".join(x for x in (phone or "").split(", ") if x and not YEARS.match(x))
+    def add(section, area, post_, name, phone, fax, email, address, helpline, covers, org, labels, pos=None, method=None):
+        phone = ", ".join(x for x in (phone or "").split(", ") if x and not YEARS.match(x) and not DATE.match(x))
         name = name if re.search(r"[^\W\d_]", name or "") else ""
         if not (phone or email or helpline):
             return
         lvl = level_of(" ".join(x for x in (section, labels or "") if x)) if area and area != district else "district"
         if re.match(r"(?i)state\b", post_ or "") and not name:
             lvl = "state"
+        elif lvl == "district" and not area and SUBDIV.search(post_ or "") and not name:
+            lvl = "subdivision"          # a control-room row named after its sub-division ("Kurseong Subdivision", Darjeeling)
         dist = district
         if not district and p.get("level") == "state":
             lvl = "district" if area and lvl == "district" and p.get("area_is_district") else "state"
@@ -279,13 +295,14 @@ def records(html, p):
             MODULE, key, "ddma", dept="fire" if FIRE.search(f"{area} {post_}") else "disaster", level=lvl,
             area=area or district or p.get("area"), post=post_, name=name, phone=phone, fax=fax, email=email, address=address,
             helpline=helpline, covers=covers, org=org, section=section, district=dist, state=state, office_id=key, source=url,
-            last_updated=lu))
+            last_updated=lu, src_pos=pos, method=method))
 
     for t in post.find_all("table"):
         if t.find_parent("table"):
             continue
         sec = section_of(t)
-        for d in table_rows(t):
+        tw = []
+        for di, d in enumerate(table_rows(t, tw)):
             name, post_ = people(d)
             area = " ".join(d.get("area", []))
             extra = " ".join(d.get("extra", []))
@@ -298,10 +315,10 @@ def records(html, p):
                 post_ = sec or ("" if name else "Control Room")
             add(sec, area, post_, name, phone, fax, email, " ".join(d.get("address", [])), helpline, " ".join(d.get("covers", [])),
                 " ".join(d.get("org", [])),
-                " ".join(d.get("area_labels", [])) + " " + sec)
-    for b in text_blocks(post):
+                " ".join(d.get("area_labels", [])) + " " + sec, tw[di], "html table")
+    for bi, b in enumerate(text_blocks(post), 1):
         add(b.get("label", ""), "", b.get("post", ""), b.get("name", ""), b.get("phone", ""), "", b.get("email", ""), "",
-            b.get("helpline", ""), "", "", "")
+            b.get("helpline", ""), "", "", "", {"selector": "page text outside tables", "block": bi}, "html text (label lines)")
     return recs
 
 

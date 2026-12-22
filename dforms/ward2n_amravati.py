@@ -9,6 +9,9 @@ Records: level "zone", area "Zone <n>". Record ids: dept:ward2n_amravati:zone<n>
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward2n_amravati"
 BODY, LGD, STATE, DISTRICT = "Amravati Mahanagarpalika", "251328", "MH", "Amravati"
@@ -39,6 +42,7 @@ def parse(html, p):
             parts = [_esw.clean(x) for x in des.split("/")]
             zpart = next((x for x in parts if ZONE.search(x)), None)
             if not zpart:
+                provenance.skip_row(r, 'skip: not zpart')
                 continue
             z = ZONE.search(zpart)
             zones = [g for g in z.groups() if g]
@@ -53,7 +57,7 @@ def parse(html, p):
                 recs.append(_ward.record(MODULE, f"zone{zn}:{_esw.slug(en)}", seen, body=BODY, lgd=LGD, state=STATE,
                                          district=DISTRICT, level="zone", area=area, zone=area, post=en, post_regional=des,
                                          name=name, name_regional=name, phone=phone, also=also, last_updated=last,
-                                         source=p["url"]))
+                                         source=p["url"], src_pos=r.pos))
     return recs
 
 

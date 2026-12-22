@@ -10,6 +10,11 @@ import re
 
 from dforms import _esw, _ward
 
+METHOD = "html cards"
+# reader audit (audit.py): the two officer cards are the page's people; the other blocks are the site's service links
+# ("दिव्यांग नोंदणी | NEW", "लोकसेवा हक्क अधिनियम | NEW"), no person
+AUDIT_LEAVES_OUT = r"\| NEW$"     # source trail (provenance.py): how this reader reads its sources
+
 MODULE = "ward2n_sangli"
 BODY, LGD, STATE, DISTRICT = "Sangli-Miraj-Kupwad Shahar Mahanagarpalika", "251639", "MH", "Sangli"
 URL = "https://www.smkc.gov.in/SMKCSection_new.aspx?deptcode={code}"
@@ -25,8 +30,10 @@ def items(get=None):
 def parse(html, p):
     soup = _esw.soup(html)
     n = p["office"]
-    title = soup.find(string=re.compile(r"Regional\)\s*Offices\s*-\s*\d"))
-    if title and int(re.search(r"-\s*(\d)", title).group(1)) != n:
+    # the page's own heading (h1#..._deptName); the side menu names all 4 offices, so the first match on the page is always "- 1"
+    head = soup.find(id=re.compile(r"deptName$")) or soup.find("h1")
+    m = re.search(r"Regional\)\s*Offices\s*-\s*(\d)", head.get_text(" ") if head else "")
+    if m and int(m.group(1)) != n:
         return []
     area = f"Ward Committee {n}"
     seen, recs = set(), []
@@ -42,7 +49,7 @@ def parse(html, p):
         post = POSTS.get(des.lower(), des)
         recs.append(_ward.record(MODULE, f"wc{n}:{_esw.slug(des)}", seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT,
                                  level="zone", area=area, zone=area, post=post, post_as_written=des, name=name, phone=board,
-                                 email=email, wing="administration", source=p["url"]))
+                                 email=email, wing="administration", source=p["url"], src_pos=_ward.nth(card)))
     return recs
 
 

@@ -4,6 +4,10 @@ Office Address, Phone, Mail. The district comes from the region (Karaikal, Mahe,
 One queue item. Record ids: dept:sro_py:PY-SRO-<slug of region>.
 """
 from dforms import _esw
+from dforms._water import pgrid
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "sro_py"
 URL = "https://regn.py.gov.in/contact.html"
@@ -26,8 +30,9 @@ def parse(html, url=URL):
     if table is None:
         return []
     recs, seen = [], set()
-    for row in _esw.grid(table)[1:]:
+    for row in pgrid(table)[1:]:
         if len(row) < 5 or not row[0].strip():
+            provenance.skip_row(row, 'skip: len(row) < 5 or not row[0].strip()')
             continue
         region, name, address, phone, mail = row[:5]
         base = f"PY-SRO-{_esw.slug(region)}"
@@ -37,7 +42,7 @@ def parse(html, url=URL):
         seen.add(key)
         recs.append(_esw.record(MODULE, key, dept="registration", level="subdistrict", area=region, post="Sub Registrar", name=name,
                                 phone=_esw.phones(phone), email=_esw.emails(mail), address=address.replace(" | ", ", ").strip(", "),
-                                state="PY", district=_district(region), office_id=key, source=url))
+                                state="PY", district=_district(region), office_id=key, source=url, src_pos=row.pos))
     return recs
 
 

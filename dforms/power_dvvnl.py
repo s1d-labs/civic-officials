@@ -15,8 +15,11 @@ import csv
 import io
 import re
 
+import provenance
 from dforms._power import Out, clean, email, phone, raw
 from forms.aspnet import hidden
+
+METHOD = "csv file"     # source trail (provenance.py): how this reader reads its sources
 
 MOD = "power_dvvnl"
 URL = "https://www.dvvnl.org/ContactListNew1.aspx"
@@ -33,22 +36,26 @@ def level(post, office):
 def parse_csv(text, url=URL):
     out = Out(MOD, "UP", url, discom="DVVNL")
     seen = set()
-    for row in csv.DictReader(io.StringIO(text.lstrip("﻿"))):
+    for rn, row in enumerate(csv.DictReader(io.StringIO(text.lstrip("﻿"))), 2):
+        out.src = {"src_pos": {"csv_record": rn - 1, "line": rn}}    # line = after the header line, when no field holds a newline
         post = clean(row.get("Job Title"))
         a, b = clean(row.get("Business Street")), clean(row.get("Business Street 2"))
         office = " ".join(x for x in (a, b) if x) or None
         lvl = level(post, office)
         if not lvl or not office:
+            provenance.skip_line(row, 'skip: not lvl or not office')
             continue
         name = clean(re.sub(r"\s*\+?\d[\d -]{5,}\d\s*", " ", row.get("First Name") or ""))
         ph = phone(row.get("Mobile Phone"), row.get("Business Phone"), row.get("Primary Phone"))
         key = (re.sub(r"[^a-z]", "", post.lower()), re.sub(r"[^a-z0-9]", "", office.lower()), re.sub(r"\D", "", ph or ""),
                re.sub(r"[^a-z]", "", re.sub(r"(?i)^(er|shri|sri)\.?\s+", "", name or "").lower()))
         if key in seen:
+            provenance.skip_line(row, 'skip: key in seen')
             continue
         seen.add(key)
         out.add(f"{post}:{office}", lvl, office, post=post, name=name, phone_=ph,
                 email_=email(row.get("E-mail Address")), address=clean(row.get("Business City")))
+    out.src = {}
     return out.recs
 
 
@@ -69,4 +76,6 @@ def fetch(p, get):
     if not text.startswith("Title,") and "First Name" not in text[:500]:
         return [], files, "answer is not the csv"
     recs = parse_csv(text, url)
+    for _, d in recs:                     # the item read the form page and the csv export (POST to the same url)
+        d.update(provenance.at(c, url))
     return recs, files, "" if recs else "no rows"

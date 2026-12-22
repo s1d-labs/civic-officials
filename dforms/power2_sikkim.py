@@ -18,6 +18,10 @@ import re
 from bs4 import BeautifulSoup
 
 from dforms import _power, _util2
+from dforms._power import tr_pos
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "power2_sikkim"
 BASE = "https://power.sikkim.gov.in/visitor/"
@@ -71,6 +75,7 @@ def staff(soup, out):
     for tb in soup.find_all("table"):
         title, head = None, None
         for tr in tb.find_all("tr"):
+            out.src = {"src_pos": tr_pos(tr)}
             c = [" ".join(td.get_text(" ", strip=True).split()) for td in tr.find_all(["td", "th"])]
             filled = [x for x in c if x]
             if len(filled) == 1 and not head and not re.fullmatch(r"[\d\s]+", filled[0]):
@@ -80,6 +85,7 @@ def staff(soup, out):
                 head = [x.lower() for x in c]
                 continue
             if not head or len(c) < len(head) - 1:
+                provenance.skip_row(tr, 'skip: not head or len(c) < len(head) - 1')
                 continue
             if title is None:
                 prev = tb.find_previous(string=lambda t: t and re.search(r"[A-Z]{3}", t) and not re.search(r"\d{6}", t))
@@ -88,6 +94,7 @@ def staff(soup, out):
             name = _util2.person(d.get("name"))
             post = _power.clean(d.get("designation"))
             if not (name or post):
+                provenance.skip_row(tr, 'skip: not (name or post)')
                 continue
             sub = _power.clean(d.get("sub division"))
             lvl = staff_level(post, sub)
@@ -104,6 +111,7 @@ def parse(html, page, url):
     if page == "staff":
         out = _power.Out(MODULE, "SK", url, discom="Power Department, Sikkim")
         staff(soup, out)
+        out.src = {}
         return out.recs
     out = _power.Out(MODULE, "SK", url, discom="Power Department, Sikkim")
     heads = [h.get_text(" ", strip=True) for h in soup.find_all(["h3", "h4"])]
@@ -111,6 +119,7 @@ def parse(html, page, url):
     for tb in soup.find_all("table"):
         head = None
         for tr in tb.find_all("tr"):
+            out.src = {"src_pos": tr_pos(tr)}
             tds = tr.find_all(["td", "th"])
             c = [" ".join(td.get_text(" ", strip=True).split()) for td in tds]
             if not head:
@@ -119,6 +128,7 @@ def parse(html, page, url):
                 continue
             if page == "officers":
                 if len(c) < 4 or not c[1]:
+                    provenance.skip_row(tr, 'skip: len(c) < 4 or not c[1]')
                     continue
                 d = dict(zip(head, c))
                 post = d.get("designation") or None
@@ -127,6 +137,7 @@ def parse(html, page, url):
                         district="Gangtok")
             else:
                 if len(tds) < 3:
+                    provenance.skip_row(tr, 'skip: len(tds) < 3')
                     continue
                 cols = [paras(td) for td in tds]
                 area = " ".join(cols[0]).strip() or title
@@ -140,6 +151,7 @@ def parse(html, page, url):
                     ph = _power.phone(phones[i]) if i < len(phones) else None
                     out.add(f"cell:{area}:{post}:{nm}", level(post), area, post=post, name=nm, phone_=ph,
                             parents={"division": title} if title and title != area else None, district="Gangtok")
+    out.src = {}
     return out.recs
 
 

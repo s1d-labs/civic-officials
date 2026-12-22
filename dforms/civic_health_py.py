@@ -15,7 +15,11 @@ dept:civic_health_py:PY-<district>-<S.N>.
 """
 import re
 
+from provenance import line_pos
 from dforms import _esw
+import provenance
+
+METHOD = "pdf text (pypdf layout), columns from the rows"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "civic_health_py"
 URL = "https://www.nhmpuducherry.org.in/WebResources/html_pdf/programme/71.pdf"
@@ -83,17 +87,18 @@ def parse(pages, url=URL):
     """Rows; a line that is not a row (no S.N) continues the row above, cell by cell in the page's columns ("TB Health Visitor
     PHC" with the name and the rest of the place on the next line)."""
     rows, district, cols = [], "Puducherry", None
-    for page in pages:
+    for pn, page in enumerate(pages, 1):
         lines = page.splitlines()
         cols = columns(lines) or cols
         last = None
-        for line in lines:
+        for ln_no, line in enumerate(lines, 1):
             m = PART.search(line)
             if m and not ROW.match(line):
                 district = _esw.clean(m.group(2)).title()
                 last = None
                 continue
             if not cols or not line.strip():
+                provenance.skip_line(line, 'skip: not cols or not line.strip()')
                 continue
             if not ROW.match(line):
                 if last is not None and not re.search(r"(?i)name of the staff|^\s*joining\s*$|date of\s*$", line):
@@ -108,20 +113,22 @@ def parse(pages, url=URL):
             cells = ([(cs[0][0] + len(sno) + 1, first)] if first else []) + cs[1:]
             name, post, place = split3(cells, cols)
             last = {"sno": sno, "district": district, "joined": d.group(1) if d else "", "name": [name] if name else [],
-                    "post": [post] if post else [], "place": [place] if place else []}
+                    "post": [post] if post else [], "place": [place] if place else [], "pos": line_pos(pn, ln_no, line)}
             rows.append(last)
     recs, seen = [], set()
     for r in rows:
         name, post, place = (_esw.clean(" ".join(r[k])) for k in ("name", "post", "place"))
         if not name or not (post or place):
+            provenance.skip_row(r, 'skip: not name or not (post or place)')
             continue
         key = f"PY-{_esw.slug(r['district'])}-{r['sno']}"
         if key in seen:
+            provenance.skip_row(r, 'skip: key in seen')
             continue
         seen.add(key)
         recs.append(_esw.record(MODULE, key, dept="health", level="facility", layer="health", area=place or post, post=post,
                                 name=name, joined=r["joined"], facility_type=ftype(place, post), state="PY",
-                                district=r["district"], office_id=key, source=url))
+                                district=r["district"], office_id=key, source=url, src_pos=r["pos"]))
     return recs
 
 

@@ -22,7 +22,10 @@ import subprocess
 import tempfile
 
 from cforms import gj
-from cforms.tn import stored
+from cforms.tn import mark_stored, stored
+import provenance
+
+METHOD = "ocr tesseract hin (name and ward name cells, 400 dpi) + pdf text layer by drawn cell borders (pdftotext -bbox)"     # source trail (provenance.py): how this reader reads its sources
 
 URL = "https://cgsec.gov.in/Notification2025/election/Councillor%202025.pdf"
 ELECTION = "Chhattisgarh urban body general election 2025 (SEC list of elected councillors, Feb 2025)"
@@ -89,6 +92,7 @@ def page_rows(reader, pdf, pg):
     for cols, a, b in rows:
         t = {c: gj.box_text(ws, cols[c][0], a, cols[c][1], b) for c in range(1, 8)}
         if not t[1].isdigit() or (t[2], t[3], t[7]) == ("2", "3", "7"):      # header and column-number rows
+            provenance.skipped('skip: not t[1].isdigit() or (t[2], t[3], t[7]) == ("2", "3", "7")')
             continue
         out.append({"serial": t[1], "ward_no": num(t[4]), "district_raw": t[2], "body_raw": t[3], "party_raw": t[7],
                     "name_raw": t[6],
@@ -146,6 +150,7 @@ def ocr_cells(pdf, pg, boxes, tmp, dpi=400):
     for ln in r.stdout.splitlines()[1:]:
         p = ln.split("\t")
         if len(p) < 12 or p[0] != "5" or not p[11].strip():
+            provenance.skip_line(ln, 'skip: len(p) < 12 or p[0] != "5" or not p[11].strip()')
             continue
         n = int(p[1])
         if 1 <= n <= len(boxes) and not (float(p[10]) < 20 and len(p[11]) <= 2):
@@ -231,7 +236,7 @@ def page_records(pdf, p, pg, use_ocr=True):
                     boxes.append((x0, r["y0"], x1, r["y1"]))
         texts = ocr_cells(pdf, pg, boxes, tmp) if use_ocr else [""] * len(boxes)
         i = 0
-        for r in rows:
+        for ri, r in enumerate(rows, 1):
             ward_name, name = fix_name(texts[i]), fix_name(texts[i + 1])
             i += 2
             bt, bk = body_key(r["body_raw"])
@@ -247,6 +252,7 @@ def page_records(pdf, p, pg, use_ocr=True):
                             full)
                 b = {"body": nm or full, "body_type": bt, "district_local": dist, "slug": f"k-{slug_of(nm or full)}"}
             if not r["ward_no"]:
+                provenance.skip_row(r, 'skip: not r["ward_no"]')
                 continue
             d = {"type": "councillor", "state": "CG", "body": b["body"], "body_local": b["body"],
                  "body_type": b.get("body_type") or bt, "district": b.get("district"),
@@ -254,6 +260,9 @@ def page_records(pdf, p, pg, use_ocr=True):
                  "ward_name": ward_name, "name": name, "party": party_of(r["party_raw"]) or None,
                  "party_text": r["party_raw"], "election": ELECTION, "url": p.get("url", URL), "page": pg,
                  "serial": r["serial"],
+                 # source trail: data row on the page (1-based, top to bottom) and its box in PDF points (top-left origin)
+                 "src_pos": {"page": pg, "row": ri, "box_pt": [round(r["cols"][1][0], 1), round(r["y0"], 1),
+                                                               round(r["cols"][7][1], 1), round(r["y1"], 1)]},
                  "name_check": "ok" if subseq(key(r["name_raw"]), key(name)) else "differs from text layer"}
             if b.get("body_en"):
                 d["body_en"] = b["body_en"]
@@ -271,6 +280,7 @@ def fetch(p, get):
         return [], [], "tesseract not available"
     url = p.get("url", URL)
     content = stored(p, get)
+    from_bucket = content is not None
     if content is None:
         r = get(url)
         if r is None:
@@ -286,4 +296,6 @@ def fetch(p, get):
         with open(pdf, "wb") as f:
             f.write(content)
         recs = parse(pdf, p)
+    if from_bucket:
+        mark_stored(recs, p, content, url)
     return recs, files, "" if recs else "no members read"

@@ -12,6 +12,9 @@ that name a zone (wards from the zone page's mapping, written into the reader as
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "html page"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward_bhubaneswar"
 BODY, LGD, STATE, DISTRICT = "Bhubaneswar Municipal Corporation", "250520", "OD", "Khordha"
@@ -58,7 +61,8 @@ def parse_zones(html, p):
             wards = [_esw.clean(s.get_text()) for s in pane.find_all("span", class_="wardno")]
         recs.append(_ward.record(MODULE, f"{_esw.slug(zone)}:deputy-commissioner:{_esw.slug(dc) or 'post'}", seen, body=BODY, lgd=LGD,
                                  state=STATE, district=DISTRICT, level="zone", area=zone, zone=zone, post="Deputy Commissioner",
-                                 name=dc, wards=wards, wing="administration", source=p["url"]))
+                                 name=dc, wards=wards, wing="administration", source=p["url"],
+                                 src_pos={"selector": f"div#{tab} ul.wardsummary"}))
     return recs
 
 
@@ -68,12 +72,14 @@ def parse_officers(html, p):
     for li in soup.find_all("li"):
         h5 = li.find("h5")
         if not h5 or not h5.find("small"):
+            provenance.skip_row(li, 'skip: not h5 or not h5.find("small")')
             continue
         post = _esw.clean(h5.find("small").get_text())
         name = _esw.clean(h5.get_text(" ").replace(h5.find("small").get_text(), ""))
         zone = _zone_of(post)
         div = re.search(r"(?i)division\s*[-–]?\s*([IVX\d]+)", post)
         if not zone and not div:
+            provenance.skip_row(li, 'skip: not zone and not div')
             continue
         d = li.find("div", class_="directory")
         phone = " ".join(_esw.clean(x.get_text()) for x in d.find_all("div", class_=["phone-d", "mobile-d"])) if d else ""
@@ -84,7 +90,7 @@ def parse_officers(html, p):
             level, area, wards = "division", f"Division {div.group(1)}", None
         recs.append(_ward.record(MODULE, f"{_esw.slug(area)}:{_esw.slug(post)}:{_esw.slug(name) or 'post'}", seen, body=BODY, lgd=LGD,
                                  state=STATE, district=DISTRICT, level=level, area=area, zone=zone, post=post, name=name, phone=phone,
-                                 email=email, wards=wards, source=p["url"]))
+                                 email=email, wards=wards, source=p["url"], src_pos=_ward.nth(li)))
     return recs
 
 

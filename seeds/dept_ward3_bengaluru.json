@@ -1,0 +1,52 @@
+[
+ {
+  "key": "ward3_bengaluru-west",
+  "payload": {
+   "reader": "ward3_bengaluru",
+   "url": "https://bengaluruwest.karnataka.gov.in/home",
+   "state": "KA",
+   "city": "west",
+   "zones_url": "https://gba.karnataka.gov.in/KnowYourNewCorporation/index.html"
+  }
+ },
+ {
+  "key": "ward3_bengaluru-north",
+  "payload": {
+   "reader": "ward3_bengaluru",
+   "url": "https://bengalurunorth.karnataka.gov.in/home",
+   "state": "KA",
+   "city": "north",
+   "zones_url": "https://gba.karnataka.gov.in/KnowYourNewCorporation/index.html"
+  }
+ },
+ {
+  "key": "ward3_bengaluru-south",
+  "payload": {
+   "reader": "ward3_bengaluru",
+   "url": "https://bengalurusouth.karnataka.gov.in/home",
+   "state": "KA",
+   "city": "south",
+   "zones_url": "https://gba.karnataka.gov.in/KnowYourNewCorporation/index.html"
+  }
+ },
+ {
+  "key": "ward3_bengaluru-central",
+  "payload": {
+   "reader": "ward3_bengaluru",
+   "url": "https://bengalurucentral.karnataka.gov.in/home",
+   "state": "KA",
+   "city": "central",
+   "zones_url": "https://gba.karnataka.gov.in/KnowYourNewCorporation/index.html"
+  }
+ },
+ {
+  "key": "ward3_bengaluru-east",
+  "payload": {
+   "reader": "ward3_bengaluru",
+   "url": "https://bengalurueast.karnataka.gov.in/home",
+   "state": "KA",
+   "city": "east",
+   "zones_url": "https://gba.karnataka.gov.in/KnowYourNewCorporation/index.html"
+  }
+ }
+]

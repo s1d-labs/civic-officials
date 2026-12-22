@@ -8,6 +8,9 @@ Records: level "zone", area "Ward Committee <n>". Record ids: dept:ward2n_bhiwan
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward2n_bhiwandi"
 BODY, LGD, STATE, DISTRICT = "Bhiwandi-Nizampur Shahar Mahanagarpalika", "251477", "MH", "Thane"
@@ -38,6 +41,7 @@ def parse(html, p):
             post = _ward.col(r, "Designation")
             name = re.sub(r"^-+$", "", _ward.col(r, "Name"))
             if not post:
+                provenance.skip_row(r, 'skip: not post')
                 continue
             post = re.sub(r"(?i)commisioner", "Commissioner", post)
             post = post[0].upper() + post[1:]
@@ -46,7 +50,7 @@ def parse(html, p):
                                      phone=re.sub(r"^-+$", "", _ward.col(r, "Mobile")), email=_ward.col(r, "Email"),
                                      address=address, office_phone=_esw.clean(office_phone) or None,
                                      wing="administration" if re.search(r"(?i)commissioner|superintendent", post) else None,
-                                     source=p["url"]))
+                                     source=p["url"], src_pos=r.pos))
     return recs
 
 

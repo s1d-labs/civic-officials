@@ -11,7 +11,10 @@ seeds/dept_civic_fps2_rj.json). Only reached from India so far (india_only). Rec
 """
 import re
 
-from dforms import _civic_fps, _esw
+from dforms import _civic, _civic_fps, _esw
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "civic_fps2_rj"
 STATE = "RJ"
@@ -48,11 +51,13 @@ def parse(html, district="", district_regional="", dist_code="", src=PAGE):
     for tr in table.find_all("tr"):
         tds = [_esw.clean(td.get_text(" ")) for td in tr.find_all("td")]
         if len(tds) < 12 or not re.fullmatch(r"\d+", tds[1]):
+            provenance.skip_row(tds, "no fps_id")
             continue
         fid, name_hi, name_en, shop, addr, place, panchayat, block, town, tehsil, phone = tds[1:12]
         name_hi, name_en = _civic_fps.name_of(name_hi), _civic_fps.name_of(name_en)
         name = name_en or name_hi
         if fid in seen or not name:
+            provenance.skipped("repeated fps_id or no name")
             continue
         seen.add(fid)
         urban = bool(town) and not (panchayat or block)
@@ -61,7 +66,7 @@ def parse(html, district="", district_regional="", dist_code="", src=PAGE):
             name_regional=name_hi if name_hi != name else "", phone=_civic_fps.unmasked(phone), address=addr, shop_name=shop,
             state=STATE, district=district, district_regional=district_regional, dist_code=dist_code, village=place,
             panchayat=panchayat, block=block or town, municipality=town, subdistrict=tehsil, area_type="urban" if urban else "rural",
-            fps_id=fid, office_id=fid, source=src))
+            fps_id=fid, office_id=fid, source=src, src_pos=_civic.tr_pos(tr)))
     return recs
 
 
@@ -84,5 +89,5 @@ def fetch(p, get):
         if r is None:
             continue
         files.append(_esw.keep(MODULE, f"district-{code}", r.content))
-        recs += parse(r.text, p.get("district", "") if p.get("dist_code") else "", dname, code, url)
+        recs += _civic.tag(parse(r.text, p.get("district", "") if p.get("dist_code") else "", dname, code, url), r, url)
     return recs, files, "" if recs else "no rows"

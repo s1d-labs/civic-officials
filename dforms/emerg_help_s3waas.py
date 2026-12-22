@@ -26,8 +26,15 @@ from urllib.parse import urlparse
 
 from dforms import _emerg, _esw
 from dforms.police_s3waas import last_updated
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "emerg_help_s3waas"
+# page furniture the reader audit (audit.py) counts as blocks on pages without tables: the S3WaaS accessibility widget, the
+# state banner, the site menus and footer. They hold no person; the audit leaves them out.
+AUDIT_LEAVES_OUT = (r"^(हिन्दी \| )?(Accessibility Links|Accessibility Tools|High Contrast|Font Size Increase|Big Cursor|Skip to|"
+                    r"Home \| About District|Useful Links \| Website Policies)|(सरकार|அரசு|ସରକାର|সরকার|ಸರ್ಕಾರ) \| Gov")
 
 DEPTS = [  # (dept, pattern) in order: the first match wins
     ("women_child", r"women|woman|mahila|\bchild|childline|one stop|sakhi|\bOSC\b|\bDCPU\b|\bCWC\b|1098|\b181\b|1091|anti.?human"),
@@ -115,20 +122,25 @@ def records(url, html, p):
     recs, seen = [], set()
     for table in content.find_all("table"):
         head = heading_before(table, content)
-        for cells in _esw.grid(table):
+        gp = []
+        for cells, rp in zip(_esw.grid(table, pos=gp), gp):
             labels, numtext = split_row(cells)
             if not labels:
+                provenance.skip_row(cells, 'skip: not labels')
                 continue
             label = " - ".join(dict.fromkeys(labels))
             if re.fullmatch(r"(?i)(s\.?\s*no\.?|sl\.?\s*no\.?|name|services?|department|contact.*|helpline.*|designation|"
                             r"office|particulars|service\s*/\s*\w+|.*number.*|.*details.*)( - .*)?", label) and not numtext:
+                provenance.skip_row(cells, 'skip: re.fullmatch(r"(?i)(s\\.?\\s*no\\.?|sl\\.?\\s*no\\.?|name|services?|depar...')
                 continue
             nums = _emerg.phones(numtext, *[x for x in labels if re.search(r"\d{6,}", x)])
             if not nums:
+                provenance.skip_row(cells, 'skip: not nums')
                 continue
             ctx = f"{head} {label}"
             dept = dept_of(label) or dept_of(head)
             if not dept:
+                provenance.skip_row(cells, 'skip: not dept')
                 continue
             station = STATION.get(dept)
             level = ("police_station" if dept == "police" else "facility") if station and re.search(station, ctx, re.I) \
@@ -150,7 +162,8 @@ def records(url, html, p):
                 post=post.group(0) if post else None, name=person.group(0) if person else None,
                 phone=nums, std_code=std.group(1) if std else None, short_codes=_emerg.short_codes(numtext) or None,
                 email=_emerg.emails(" ".join(cells)) or None,
-                district=p.get("district"), state=p.get("state"), office_id=key, source=url, last_updated=lu))
+                district=p.get("district"), state=p.get("state"), office_id=key, source=url, last_updated=lu,
+                src_pos={**rp, "cells": cells}))
     return recs
 
 

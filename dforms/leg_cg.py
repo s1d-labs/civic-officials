@@ -13,7 +13,11 @@ One queue item = the whole page. Record ids: dept:leg_cg:CG-AC-<no>.
 """
 import re
 
+from dforms._trail import tr_pos
 from dforms import _esw, _leg, _leg_neva
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "leg_cg"
 URL = "https://cgvidhansabha.gov.in/hindi_new/mla_current.htm"
@@ -43,9 +47,11 @@ def parse(html, url=URL):
     for tr in _esw.soup(html).find_all("tr"):
         tds = tr.find_all("td", recursive=False)
         if len(tds) < 6 or not _esw.clean(tds[0].get_text()).strip(".").isdigit():     # "19." too
+            provenance.skip_row(tr, 'skip: len(tds) < 6 or not _esw.clean(tds[0].get_text()).strip(".").isdigit()')
             continue
         m = re.match(r"(\d{1,3})\s*-\s*(.+)", _esw.clean(tds[1].get_text(" ")))
         if not m:
+            provenance.skip_row(tr, 'skip: not m')
             continue
         no = int(m.group(1))
         cons = re.sub(r"\(\s*", "(", _esw.clean(m.group(2)))
@@ -58,7 +64,7 @@ def parse(html, url=URL):
                                 email=", ".join(x for x in (email, email_local) if x), phone=mobile,
                                 phone_residence=phone_local, permanent_address=perm, residence_address=local, seat_no=no,
                                 name_regional=name, party_regional=party, note=note,
-                                house="Chhattisgarh Vidhan Sabha (6th)"))
+                                house="Chhattisgarh Vidhan Sabha (6th)", src_pos=tr_pos(tr)))
     return recs
 
 

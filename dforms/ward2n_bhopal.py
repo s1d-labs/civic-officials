@@ -11,6 +11,9 @@ import json
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "json api"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward2n_bhopal"
 BODY, LGD, STATE, DISTRICT = "Bhopal Municipal Corporation", "250946", "MP", "Bhopal"
@@ -40,9 +43,10 @@ def post_of(hi):
 def parse(data, p):
     rows = (data.get("d") or {}).get("results") or []
     seen, recs = set(), []
-    for x in rows:
+    for xi, x in enumerate(rows):
         m = re.search(r"(?i)zone\s*0*(\d+)", x.get("ZoneWardNo") or "")
         if not m:
+            provenance.skip_row(x, 'skip: not m')
             continue
         z = m.group(1)
         en, wing = post_of(x.get("Designation") or "")
@@ -51,7 +55,8 @@ def parse(data, p):
                                  level="zone", area=f"Zone {z}", zone=f"Zone {z}", post=en,
                                  post_regional=_esw.clean(x.get("Designation")), name=name_en or name_hi,
                                  name_regional=name_hi or None, phone=" ".join(filter(None, [x.get("Mobile"), x.get("Contact")])),
-                                 wing=wing, source=p["url"]))
+                                 wing=wing, source=p["url"],
+                                 src_pos={"path": "d.results", "index": xi, **({"id": x.get("Id")} if x.get("Id") is not None else {})}))
     return recs
 
 

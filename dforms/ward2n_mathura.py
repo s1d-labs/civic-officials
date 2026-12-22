@@ -11,6 +11,9 @@ dept:ward2n_mathura:<post slug>:<mobile>.
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward2n_mathura"
 BODY, LGD, STATE, DISTRICT = "Nagar Nigam Mathura-Vrindavan", "249052", "UP", "Mathura"
@@ -38,11 +41,13 @@ def parse(html, p):
     for tr in (t.find_all("tr") if t else []):
         tds = [_esw.clean(td.get_text(" ")) for td in tr.find_all("td")]
         if len(tds) < 5:
+            provenance.skip_row(tr, 'skip: len(tds) < 5')
             continue
         name_raw, post_raw, mob, dept = tds[1], tds[2], tds[3], tds[4]
         zm = ZONE.search(name_raw) or ZONE.search(dept)
         zone = ZONES.get(re.sub(r"[^a-z]", "", zm.group(1).lower())) if zm else None
         if not (FIELD.match(post_raw) or zone):
+            provenance.skip_row(tr, 'skip: not (FIELD.match(post_raw) or zone)')
             continue
         name = _esw.clean(re.sub(r"\(\s*[A-Za-z]+\s*\)|,?\s*\b(city|bhut\w*|vrindavan|aurangabad)\s*zone\b", " ", name_raw, flags=re.I))
         name = _esw.clean(re.sub(r"\(\s*\)", " ", name)).strip(" ,")
@@ -53,7 +58,7 @@ def parse(html, p):
         recs.append(_ward.record(MODULE, key, seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT,
                                  level="zone" if zone else "body", area=f"{zone} Zone" if zone else BODY,
                                  zone=f"{zone} Zone" if zone else None, post=post, post_source=post_raw, name=name, phone=phones,
-                                 department=dept, wing=wing, source=p["url"]))
+                                 department=dept, wing=wing, source=p["url"], src_pos=_ward.tr_pos(tr)))
     return recs
 
 

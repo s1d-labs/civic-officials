@@ -13,6 +13,8 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
+import provenance
+
 FIELDS = ("dept", "level", "area", "area_regional", "post", "name", "name_regional", "phone", "email", "address", "state",
           "district", "office_id", "source", "last_updated", "lat", "lon")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -98,12 +100,23 @@ def cell_text(td):
     return re.sub(r"(\s*\|\s*)+", " | ", t).strip(" |")
 
 
-def grid(table, text=cell_text):
-    """Rows of an HTML table as lists of cell texts, rowspan and colspan filled in (the value is repeated)."""
+def table_no(table):
+    """Source trail: the table's place among the page's <table> elements (1-based, document order, nested tables counted) -
+    the same number as officials.tables gives."""
+    return len(table.find_all_previous("table")) + 1
+
+
+def grid(table, text=cell_text, pos=None):
+    """Rows of an HTML table as lists of cell texts, rowspan and colspan filled in (the value is repeated).
+    pos: a list; when given, it gets for each returned row its src_pos {"table": table_no, "row": <tr> number in the table,
+    1-based, header row counted}."""
     out, carry = [], {}
+    tno = table_no(table) if pos is not None else 0
+    trn = 0
     for tr in table.find_all("tr"):
         if tr.find_parent("table") is not table:
             continue
+        trn += 1
         row, col = [], 0
         cells = tr.find_all(["td", "th"], recursive=False)
         pending = list(cells)
@@ -128,6 +141,11 @@ def grid(table, text=cell_text):
                 col += 1
         if any(row):
             out.append(row)
+            if pos is not None:
+                pos.append({"table": tno, "row": trn})
+        else:
+            provenance.skipped("empty")
+    provenance.given(len(out))     # row counts (provenance.py): the reader uses or skips these, the header row too
     return out
 
 
@@ -163,5 +181,13 @@ def ac_no(state, name, district=None):
     if k in d:
         return d[k]
     if district:
-        return d.get(k + "@" + norm_ac(district))
+        hit = d.get(k + "@" + norm_ac(district))
+        if hit is None:      # "South 24 Parganas" = "southtwentyfourpargan" (the file spells the number and cuts long names)
+            dk = _dist_key(district)
+            hit = next((v for kk, v in d.items() if kk.startswith(k + "@") and _dist_key(kk.split("@", 1)[1]) == dk), None)
+        return hit
     return None
+
+
+def _dist_key(s):
+    return norm_ac(re.sub(r"\b24\b", "twentyfour", s or ""))[:12]

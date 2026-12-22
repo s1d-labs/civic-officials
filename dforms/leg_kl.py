@@ -13,6 +13,9 @@ import re
 
 from dforms import _esw, _leg
 from dforms.ero_kl import ALIAS as ERO_ALIAS
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "leg_kl"
 URL = "https://niyamasabha.nic.in/index.php/content/member_contacts"
@@ -36,13 +39,15 @@ def ac(name):
 def parse(html, url):
     recs = []
     for table in _esw.soup(html).find_all("table"):
-        rows = _esw.grid(table)
+        tp = []
+        rows = _esw.grid(table, pos=tp)
         if not rows or "constituency" not in " ".join(rows[0]).lower():
             continue
-        for row in rows[1:]:
+        for row, pos in zip(rows[1:], tp[1:]):
             row = row + [""] * (5 - len(row))
             m = re.match(r"\s*(.+?)\s*\|?\s*\(\s*(.+)\)\s*$", row[1])
             if not m:
+                provenance.skip_row(row, 'skip: not m')
                 continue
             name, const = m.group(1).strip(" |"), m.group(2).strip()
             const = re.sub(r"\s*\(\s*(SC|ST)\s*\)\s*", r" (\1)", const).strip()
@@ -53,7 +58,7 @@ def parse(html, url):
             recs.append(_leg.member(MODULE, "KL", "AC", no, name, constituency=const, source=url, phone=phone,
                                     email=row[4], residence_address=row[2].replace(" | ", ", "),
                                     office_address=office if re.search(r"[A-Za-z]{3,}", office) else "",
-                                    house="Kerala Legislative Assembly", term="16th KLA"))
+                                    house="Kerala Legislative Assembly", term="16th KLA", src_pos=pos))
     return recs
 
 

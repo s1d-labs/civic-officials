@@ -5,7 +5,11 @@ import re
 
 from bs4 import BeautifulSoup
 
+from dforms import _civic
 from dforms._police import clean, gz, phones, rec, slug, uniq
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 M = "police_la"
 URL = "https://police.ladakh.gov.in/pages/policestations.html"
@@ -23,11 +27,13 @@ def parse(html, url=URL):
         for tr in t.find_all("tr"):
             c = [clean(td.get_text(" ", strip=True)) for td in tr.find_all("td")]
             if len(c) < 4 or not c[0] or c[0].lower().startswith("name of"):
+                provenance.skip_row(tr, 'skip: len(c) < 4 or not c[0] or c[0].lower().startswith("name of")')
                 continue
             station, name, rank, contact = c[:4]
             recs.append(rec(M, f"{slug(district or '')}:{slug(station)}", area=station, office_type=post_kind,
                             post="SHO" if post_kind == "police station" else "Officer in charge", name=name, rank=rank,
                             phone=phones(contact), state="LA", district=district, source=url))
+            recs[-1][1]["src_pos"] = _civic.tr_pos(tr)
     return uniq(recs)
 
 

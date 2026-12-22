@@ -11,6 +11,10 @@ Record ids: dept:ero_dh:DH-DEO-<district>, dept:ero_dh:DH-PC-<no>:ero, dept:ero_
 import re
 
 from dforms import _esw
+from dforms._power import tr_pos
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ero_dh"
 URL = "https://ceodaman.nic.in/organization.aspx"
@@ -56,22 +60,25 @@ def parse(html, url=URL):
                 pc = (int(m.group(1)), m.group(2).strip())
                 continue
             if pc is None or not texts:
+                provenance.skip_row(tr, 'skip: pc is None or not texts')
                 continue
             roles = [_role(x) for x in texts]
             if all(r != "none" for r in roles):
                 cols = [r for r, n in zip(roles, spans) for _ in range(n)]
                 continue
-            col = 0
+            col, tp = 0, tr_pos(tr)
             for text, n in zip(texts, spans):
                 role = cols[col] if col < len(cols) else None
                 col += n
                 if not role or not text:
+                    provenance.skip_line(text, 'skip: not role or not text')
                     continue
                 o = officer(text)
                 if not o["name"]:
+                    provenance.skip_line(text, 'skip: not o["name"]')
                     continue
                 f = dict(dept="elections", designation=o["designation"], name=o["name"], phone=o["phone"], email=o["email"],
-                         address=o["address"], state="DH", source=url)
+                         address=o["address"], state="DH", source=url, src_pos=dict(tp, col=col - n + 1))
                 if role == "deo":
                     dist = re.sub(r"(?i)^collector\s*,?\s*", "", o["designation"]).strip(" ,")
                     key = f"DH-DEO-{_esw.slug(dist)}"
@@ -82,6 +89,7 @@ def parse(html, url=URL):
                     f.update(level="pc", area=f"{pc[0]} - {pc[1]}", office_id=office,
                              post="Electoral Registration Officer" if role == "ero" else "Assistant Electoral Registration Officer")
                 if key in seen:
+                    provenance.skip_line(text, 'skip: key in seen')
                     continue
                 seen.add(key)
                 recs.append(_esw.record(MODULE, key, **f))

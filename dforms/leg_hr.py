@@ -4,9 +4,11 @@ are thin: 5 phones, 6 emails and 5 addresses of 90 (the Hindi list of 2026-11-11
 """
 from dforms import _leg_neva
 
+METHOD = "html cards (NeVA member list, div.search-item)"     # source trail (provenance.py): how this reader reads its sources
+
 MODULE = "leg_hr"
 HOST = "hrla.neva.gov.in"
-ALIAS = {}
+ALIAS = {"mehem": "Meham", "punhana": "Punahana", "kharkhoda": "Kharkhauda"}     # NeVA spellings -> dforms/ac_no.json (60, 81, 30)
 
 
 def items(get=None):

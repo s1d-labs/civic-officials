@@ -13,6 +13,9 @@ Records: level "ward" (one per ward and wing) and "zone" (CSI, house tax). Recor
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "html cards"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward2n_bhavnagar"
 BODY, LGD, STATE, DISTRICT = "Bhavnagar Mahanagar Palika", "251165", "GJ", "Bhavnagar"
@@ -76,19 +79,21 @@ def parse_swm(html, p, seen):
             wline = next((h for h in heads if re.match(r"(?i)ward\s*no", h)), "")
             ward, wname = _ward_no(wline)
             if not ward:
+                provenance.skip_row(card, 'skip: not ward')
                 continue
             wards.append(ward)
             nm, _, ic = _name(heads[0] if heads and heads[0] != wline else "")
             recs.append(_ward.record(MODULE, f"swm:ward-{ward}", seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT, level="ward",
                                      area=f"Ward {ward} {wname}".strip(), zone=zname, wards=[ward], post="Sanitary Inspector",
                                      name=nm, phone=phone, email=email, address=addr, lat=lat or None, lon=lon or None,
-                                     wing="sanitation", in_charge=True if ic else None, source=p["url"]))
+                                     wing="sanitation", in_charge=True if ic else None, source=p["url"], src_pos=_ward.nth(card)))
         m = re.match(r"(.*?)\s*\b(CSI|C\.S\.I\.?)\s*$", head)
         if m:
             nm, _, ic = _name(m.group(1))
             recs.append(_ward.record(MODULE, f"swm:{_esw.slug(zone)}:csi", seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT,
                                      level="zone", area=zname, zone=zname, wards=wards, post="Chief Sanitary Inspector", name=nm,
-                                     wing="sanitation", vacant=None if nm else True, source=p["url"]))
+                                     wing="sanitation", vacant=None if nm else True, source=p["url"],
+                                     src_pos=dict(_ward.nth(h4), text=_esw.clean(h4.get_text(" ")))))
     return recs
 
 
@@ -98,13 +103,14 @@ def parse_drainage(html, p, seen):
         heads, addr, lat, lon, phone, email = _card(card)
         ward, wname = _ward_no(heads[0] if heads else "")
         if not ward:
+            provenance.skip_row(card, 'skip: not ward')
             continue
         nm, post, ic = _name(heads[1] if len(heads) > 1 else "")
         post = {"SSI": "Sub Sanitary Inspector (Drainage)"}.get((post or "").upper().replace(".", ""), "Drainage Ward In-charge")
         recs.append(_ward.record(MODULE, f"drainage:ward-{ward}", seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT, level="ward",
                                  area=f"Ward {ward} {wname}".strip(), wards=[ward], post=post, name=nm, phone=phone, email=email,
                                  address=addr, lat=lat or None, lon=lon or None, wing="sewerage", in_charge=True if ic else None,
-                                 source=p["url"]))
+                                 source=p["url"], src_pos=_ward.nth(card)))
     return recs
 
 
@@ -119,6 +125,7 @@ def parse_officials(html, p, seen):
             continue
         m = re.match(r"(?i)house\s*tax\s+(east|west|central|north|south)$", section or "")
         if not m:
+            provenance.skipped('skip: not m')
             continue
         zone = f"{m.group(1).title()} Zone"
         f = {}
@@ -133,7 +140,7 @@ def parse_officials(html, p, seen):
         recs.append(_ward.record(MODULE, f"officials:{_esw.slug(zone)}:{_esw.slug(post)}", seen, body=BODY, lgd=LGD, state=STATE,
                                  district=DISTRICT, level="zone", area=f"House Tax {zone}", zone=zone, post=post, name=nm,
                                  phone=_esw.phones(f.get("land line number", ""), f.get("mobile number", "")),
-                                 email=f.get("email", ""), wing="revenue", source=p["url"]))
+                                 email=f.get("email", ""), wing="revenue", source=p["url"], src_pos=_ward.nth(box)))
     return recs
 
 

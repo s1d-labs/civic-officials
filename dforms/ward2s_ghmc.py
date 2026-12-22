@@ -16,6 +16,9 @@ dept:ward2s_ghmc:<section slug>:<zone or circle slug>:<post slug>:<name slug>.
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward2s_ghmc"
 BODY, LGD, STATE, DISTRICT = "Greater Hyderabad Municipal Corporation", "251664", "TG", "Hyderabad"
@@ -48,24 +51,28 @@ def parse(html, p):
         section = _esw.clean(h.get_text(" ")) if h else ""
         if not section or SKIP.search(section):
             continue
-        g = _esw.grid(t)
+        gp = []
+        g = _esw.grid(t, pos=gp)
         if not g:
             continue
         head = [_esw.clean(c).lower() for c in g[0]]
         if not any(c.startswith("name") for c in head) or not any("designation" in c for c in head) or not any(c in ("zone", "circle") for c in head):
             continue
-        for r in g[1:]:
+        for r, rp in zip(g[1:], gp[1:]):
             row = dict(zip(head, [_esw.clean(c) for c in r]))
             name, post = _ward.col(row, "name"), _ward.col(row, "designation")
             zone, circle = row.get("zone", ""), row.get("circle", "")
             contact, mail = _ward.col(row, "contact"), _ward.col(row, "email", "emaii")
             if not post or not (name or contact or mail):
+                provenance.skip_row(r, 'skip: not post or not (name or contact or mail)')
                 continue
             if HEAD_OFFICE.search(zone) and HEAD_OFFICE.search(circle):
+                provenance.skip_row(r, 'skip: HEAD_OFFICE.search(zone) and HEAD_OFFICE.search(circle)')
                 continue
             circle = "" if HEAD_OFFICE.search(circle) else circle
             zone = "" if HEAD_OFFICE.search(zone) or zone.lower() == "zonal office" else zone
             if not circle and not zone and not re.search(r"(?i)zone", row.get("circle", "")):
+                provenance.skip_row(r, 'skip: not circle and not zone and not re.search(r"(?i)zone", row.get("cir...')
                 continue
             if not zone and re.search(r"(?i)\bzone\b", circle):      # "Zonal Office" | "Khairathabad Zone"
                 zone, circle = circle, ""
@@ -79,7 +86,7 @@ def parse(html, p):
             recs.append(_ward.record(MODULE, key, seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT, level=level, area=area,
                                      zone=f"{zone} Zone" if zone else None, post=post, name=name, phone=f"{contact} {mail}",
                                      email=f"{mail} {contact}", source=p["url"], wing=_wing(section, post), section=section.title(),
-                                     circles=circles if circles and len(circles) > 1 else None))
+                                     circles=circles if circles and len(circles) > 1 else None, src_pos=rp))
     return recs
 
 

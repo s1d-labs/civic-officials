@@ -11,6 +11,10 @@ import re
 from bs4 import BeautifulSoup
 
 from dforms import _power, _util2_east
+from dforms._power import tr_pos
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "power2_cesc"
 URL = "https://www.cesc.co.in/HTcustomerLogin/groCgro"
@@ -30,11 +34,13 @@ def parse(html, url=URL):
     for tb in soup.find_all("table"):
         block = None
         for tr in tb.find_all("tr"):
+            out.src = {"src_pos": tr_pos(tr)}
             tds = tr.find_all("td")
             if len(tds) == 1:
                 block = _power.clean(tds[0].get_text(" ", strip=True))
                 continue
             if len(tds) < 3 or not block:
+                provenance.skip_row(tr, 'skip: len(tds) < 3 or not block')
                 continue
             cell = {td.get("data-label", str(i)): td for i, td in enumerate(tds)}
             who = _lines(next((v for k, v in cell.items() if k.startswith("For both")), tds[1]))
@@ -47,6 +53,7 @@ def parse(html, url=URL):
             out.add(f"{_power.slug(block)}:{name}", "state", "CESC licence area (Kolkata and Howrah)",
                     post=f"{kind}{' (' + matter + ')' if matter else ''}: {post}", name=name, email_=mail, address=addr,
                     district="Kolkata")
+    out.src = {}
     return out.recs
 
 

@@ -8,7 +8,10 @@ Record id dept:power_kpdcl:<division>:<sub-division>:<designation>.
 """
 from bs4 import BeautifulSoup
 
-from dforms._power import Out, cells, clean, phone, raw
+from dforms._power import tr_pos, Out, cells, clean, phone, raw
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MOD = "power_kpdcl"
 URL = "https://kpdcl.jk.gov.in/page/SGpLSUxqeFdPSG82c2g0ZzhlRHRVQT09"
@@ -39,12 +42,15 @@ def parse(html, url=URL):
             continue
         ix = {h: i for i, h in enumerate(head)}
         for tr in trs[1:]:
+            out.src = {"src_pos": tr_pos(tr)}
             c = cells(tr)
             if len(c) != len(head):
+                provenance.skip_row(tr, 'skip: len(c) != len(head)')
                 continue
             g = lambda k: clean(c[ix[k]]) if k in ix else None  # noqa: E731
             lvl = level(g("office"))
             if not lvl:
+                provenance.skip_row(tr, 'skip: not lvl')
                 continue
             area = {"subdivision": g("sub-division"), "division": g("division"), "circle": g("circle")}.get(lvl) or g("sub-division")
             par = {"circle": g("circle") if lvl in ("division", "subdivision") else None,
@@ -52,6 +58,7 @@ def parse(html, url=URL):
             out.add(f"{g('division')}:{g('sub-division')}:{g('rank/designation')}", lvl, area, post=g("rank/designation"),
                     name=g("name"), phone_=phone(g("phone")), district=g("district"), parents=par,
                     office_type=g("office"), office=g("sub-division"))
+    out.src = {}
     return out.recs
 
 

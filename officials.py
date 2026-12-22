@@ -10,6 +10,8 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
+import provenance
+
 # Link text or address of a page that lists officials or their contacts (English, Hindi, Kannada, Tamil, Bengali, Marathi words).
 LINK_WORDS = re.compile(
     r"who'?\s*'?s[\s_-]*who|who[\s_-]*is[\s_-]*who|whoswho|whos-who|directory|telephone|contact|officer|official|key[\s_-]*person|"
@@ -63,37 +65,63 @@ def deobfuscate(s):
 
 
 FIELD = {
-    "name": re.compile(r"^(name|officer|officer'?s? name|name of (the )?officer|नाम|नाव|अधिकाऱ्याचे नाव|अधिकारी का नाम|ಹೆಸರು|பெயர்|ନାମ)$", re.I),
+    # "NAME (SRIYUTHS)", "ಹೆಸರು (ಶ್ರೀಯುತರು)": a bracket after the word is allowed
+    "name": re.compile(r"^(name|officer|officer'?s? name|name of (the )?officers?|नाम|नाव|अधिकाऱ्याचे नाव|अधिकारी का नाम|ಹೆಸರು|பெயர்|ନାମ)"
+                       r"(\s*\([^)]*\))?$", re.I),
     "designation": re.compile(r"(designation|post|पद|ಹುದ್ದೆ|பதவி|ପଦବୀ)", re.I),
     "email": re.compile(r"(e-?mail|ई-?मेल|ಇಮೇಲ್|ଇମେଲ)", re.I),
-    "phone": re.compile(r"(phone|mobile|contact|tel|फ़ोन|फोन|मोबाइल|दूरध्वनी|भ्रमणध्वनी|ದೂರವಾಣಿ|தொலைபேசி|ଦୂରଭାଷ|ଦୁରଭାଷ|ମୋବାଇଲ)", re.I),
+    "phone": re.compile(r"(phone|mobile|\bmob\b|\bmo\.?\s*no|contact|tel|फ़ोन|फोन|मोबाइल|दूरध्वनी|भ्रमणध्वनी|ದೂರವಾಣಿ|தொலைபேசி|ଦୂରଭାଷ|ଦୁରଭାଷ|ମୋବାଇଲ)", re.I),
     "address": re.compile(r"(address|पता|ವಿಳಾಸ|முகவரி|ଠିକଣା)", re.I),
     # the office or department a row is about (lists without a post column: "Name of Office", "Department Name", "विभाग नाम")
     "department": re.compile(r"(department|^office$|name of (the )?office$|office name|विभाग|ବିଭାଗ|କାର୍ଯ୍ୟାଳୟ)", re.I),
 }
 
 
+TITLED = re.compile(r"^(shri|smt|sri|sh|dr|kum|km|ms|mrs|mr|श्री|श्रीमती|ಶ್ರೀ|ಶ್ರೀಮತಿ|திரு|திருமதி)\b\.?\s*\S", re.I)
+PHONE_CELL = re.compile(r"^(?:\+?91[\s-]*)?(?:0\d{2,4}[\s-]?\d{6,8}|[6-9]\d{4}[\s-]?\d{5})(?:\s*[,/]\s*.*)?$")
+
+
 def normalise(cells):
-    """Map a row's {header: value} to the common fields name/designation/email/phone/address (keeps the raw cells too)."""
+    """Map a row's {header: value} to the common fields name/designation/email/phone/address (keeps the raw cells too).
+    Several phone columns ("OFFICE PHONE NUMBER", "DEPT ISSUED MOB NO.") are joined. A row whose headers name no person or
+    phone (a data row taken as the header row, "col0" ...) gets them from the cells: a titled cell ("Shri. Rajkumar Lehre") is the
+    name, a phone-shaped cell the phone (2026-11-13, found by the reader audit)."""
     out = {}
     for h, v in cells.items():
         v = " ".join(str(v or "").split())
         for f, rx in FIELD.items():
-            if f not in out and rx.search(h or ""):
-                out[f] = deobfuscate(v) if f == "email" else v
+            if rx.search(h or ""):
+                if f == "phone" and out.get("phone") is not None and v and v not in out["phone"]:
+                    out["phone"] = f"{out['phone']}, {v}" if out["phone"] else v
+                elif f not in out:
+                    out[f] = deobfuscate(v) if f == "email" else v
+                else:
+                    continue
                 break
+    vals = [" ".join(str(v or "").split()) for v in cells.values()]
+    if not out.get("name"):
+        n = next((v for v in vals if TITLED.match(v) and len(v) <= 80 and not re.search(r"\d{5}", v)), "")
+        if n:
+            out["name"] = n
+    if not out.get("phone"):
+        ph = next((v for v in vals if PHONE_CELL.match(v)), "")
+        if ph:
+            out["phone"] = ph
     return out
 
 
 def tables(html):
-    """Every table with a header row: [{"caption", "headers", "rows": [{header: cell}]}]."""
+    """Every table with a header row: [{"caption", "headers", "rows": [{header: cell}], "pos": [{"table": n, "row": m}, ...]}].
+    "pos" (source trail) runs parallel to "rows": "table" = the table's place among the page's <table> elements (1-based, document
+    order, nested tables counted); "row" = the row's <tr> number inside that table (1-based, header row counted)."""
     soup = BeautifulSoup(html, "lxml")
     out = []
-    for t in soup.find_all("table"):
+    for ti, t in enumerate(soup.find_all("table"), 1):
         cap = t.find("caption")
         trs = t.find_all("tr")
         if not trs:
             continue
+        first = 1
         head = [" ".join(c.get_text(" ", strip=True).split()) for c in trs[0].find_all(["th", "td"])]
         title = ""
         # a title row above the header row (one cell, often with colspan: "District Administration" | Sl no. | Name | ...):
@@ -101,16 +129,42 @@ def tables(html):
         if len(trs) > 2 and sum(1 for h in head if h) == 1:
             nxt = [" ".join(c.get_text(" ", strip=True).split()) for c in trs[1].find_all(["th", "td"])]
             if sum(1 for h in nxt if h) >= 2 and any(rx.search(h) for h in nxt for rx in FIELD.values()):
-                title, head, trs = next(h for h in head if h), nxt, trs[1:]
-        if not any(head) or len(head) < 2:
+                title, head, trs, first = next(h for h in head if h), nxt, trs[1:], 2
+        if len(head) >= 2 and not any(rx.search(h) for h in head for rx in FIELD.values()) and \
+                any(TITLED.match(h) for h in head) and any(PHONE_CELL.match(h) for h in head):
+            # the first row is a data row ("01 | Shri. Rajkumar Lehre | Inspector, SHO, Basantpur | 94791-93816"): no header
+            rows = [{f"col{i}": v for i, v in enumerate(head)}]
+            nos = [{"table": ti, "row": 1}]
+            for n, tr in enumerate(trs[1:], 2):
+                cells = [" ".join(c.get_text(" ", strip=True).split()) for c in tr.find_all(["td", "th"])]
+                if any(cells):
+                    rows.append({f"col{i}": v for i, v in enumerate(cells)})
+                    nos.append({"table": ti, "row": n})
+                else:
+                    provenance.skipped("empty")
+            provenance.given(len(rows))
+            out.append({"caption": " ".join(cap.get_text(" ", strip=True).split()) if cap else title, "headers": [], "rows": rows,
+                        "pos": nos})
             continue
-        rows = []
-        for tr in trs[1:]:
+        if not any(head) or len(head) < 2:
+            # no header row: a layout table, or data the readers do not see; rows with 2+ filled cells are counted as left out
+            n_data = sum(1 for tr in trs[1:] if sum(1 for c in tr.find_all(["td", "th"]) if c.get_text(strip=True)) >= 2)
+            if n_data >= 2:
+                provenance.skipped("table without header row", n_data)
+            continue
+        provenance.skipped("header", first)        # the header row (and the title row above it)
+        rows, nos = [], []
+        for n, tr in enumerate(trs[1:], first + 1):
             cells = [" ".join(c.get_text(" ", strip=True).split()) for c in tr.find_all(["td", "th"])]
             if any(cells):
                 rows.append({(head[i] if i < len(head) and head[i] else f"col{i}"): v for i, v in enumerate(cells)})
+                nos.append({"table": ti, "row": n})
+            else:
+                provenance.skipped("empty")
+        provenance.given(len(rows))
         if rows:
-            out.append({"caption": " ".join(cap.get_text(" ", strip=True).split()) if cap else title, "headers": head, "rows": rows})
+            out.append({"caption": " ".join(cap.get_text(" ", strip=True).split()) if cap else title, "headers": head, "rows": rows,
+                        "pos": nos})
     return out
 
 
@@ -176,8 +230,8 @@ def pubutility(html):
     """S3WaaS "public utility" cards (e.g. /public-utility-category/municipality/ on district sites): one card per office, with
     the office's name as heading and lines "Phone : ...", "Email : ...", "Website : ..." and an address. Returns [{"caption", "rows"}]."""
     soup = BeautifulSoup(html, "lxml")
-    rows = []
-    for ul in soup.select("ul.pubutility-list"):
+    rows, pos = [], []
+    for k, ul in enumerate(soup.select("ul.pubutility-list"), 1):
         box = ul.find_parent(["div", "li", "article"])
         head = box.find(["h2", "h3", "h4", "h5", "strong"]) if box else None
         cells = {"Office": " ".join(head.get_text(" ", strip=True).split()) if head else ""}
@@ -188,10 +242,12 @@ def pubutility(html):
                 cells[m.group(1).title()] = deobfuscate(m.group(2)) if m.group(1).lower().startswith("e") else m.group(2)
             elif t:
                 cells.setdefault("Address", t)
-        if any(v for k, v in cells.items() if k != "Office"):
+        if any(v for h, v in cells.items() if h != "Office"):
             rows.append(cells)
+            pos.append({"selector": "ul.pubutility-list", "card": k})
     title = soup.find("h1")
-    return [{"caption": " ".join(title.get_text(" ", strip=True).split()) if title else "public utility", "rows": rows}] if rows else []
+    return [{"caption": " ".join(title.get_text(" ", strip=True).split()) if title else "public utility", "rows": rows,
+             "pos": pos}] if rows else []
 
 
 PHONE = re.compile(r"^(?:\+?91[\s-]*)?(?:0\d{2,4}[\s-]?\d{6,8}|[6-9]\d{9})(?:\s*[,/]\s*(?:\+?91[\s-]*)?\d{10})*$")
@@ -209,11 +265,12 @@ def text_people(html):
         t.decompose()
     lines = [" ".join(x.split()) for x in soup.get_text("\n").split("\n")]
     lines = [x for x in lines if x]
-    rows = []
+    rows, pos = [], []
     for i, ln in enumerate(lines):
         if i >= 2 and PHONE.match(ln) and ROLE.search(lines[i - 1]) and not ROLE.search(lines[i - 2]) and len(lines[i - 2]) <= 60:
             cell = {"Name": lines[i - 2], "Designation": lines[i - 1], "Phone": ln}
             if i + 1 < len(lines) and re.match(r"^(ward\s*no\.?\s*)?\d{1,3}$", lines[i + 1], re.I):
                 cell["Ward"] = re.sub(r"\D", "", lines[i + 1])
             rows.append(cell)
-    return [{"caption": "people", "rows": rows}] if len(rows) >= 2 else []
+            pos.append({"text_line": i - 1, "line_text": lines[i - 2]})     # 1-based among the page's non-empty text lines
+    return [{"caption": "people", "rows": rows, "pos": pos}] if len(rows) >= 2 else []

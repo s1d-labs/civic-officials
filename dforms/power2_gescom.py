@@ -14,7 +14,10 @@ import re
 
 from bs4 import BeautifulSoup
 
-from dforms._power import Out, cells, clean, email, pdf_pages, phone, raw
+import provenance
+from dforms._power import tr_pos, Out, cells, clean, email, pdf_pages, phone, raw
+
+METHOD = "html table + pdf text (pypdf layout)"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "power2_gescom"
 BASE = "https://gescom.karnataka.gov.in/"
@@ -32,20 +35,23 @@ def parse_table(html, level, url):
         head = None
         for tr in tb.find_all("tr"):
             c = [clean(x) or "" for x in cells(tr)]
+            tpos = tr_pos(tr)
             low = [x.lower() for x in c]
             if "designation" in low:
                 head = low
                 continue
             if not head or len(c) < len(head):
+                provenance.skip_row(tr, 'skip: not head or len(c) < len(head)')
                 continue
             d = dict(zip(head, c))
             place = d.get("place/district") or d.get("place") or c[0]
             post = d.get("designation")
             if not place or not post:
+                provenance.skip_row(tr, 'skip: not place or not post')
                 continue
             area = re.sub(r"\s*\b(DIVISION|DVN|CIRCLE|ZONE)\b\s*$", "", place, flags=re.I) or place
             out.add(f"{level}:{place}:{post}", level, area, post=re.sub(r"\s+El$", " (Elec.)", post),
-                    phone_=phone(d.get("mobile")), office_name=place)
+                    phone_=phone(d.get("mobile")), office_name=place, src_pos=tpos, method="html table")
     return out.recs
 
 
@@ -67,25 +73,28 @@ def _area(name):
 def parse_emails(pages, url):
     out = Out(MODULE, "KA", url, discom="GESCOM")
     level = kind = None
-    for pg in pages:
-        for line in pg.splitlines():
+    for pn, pg in enumerate(pages, 1):
+        for ln, line in enumerate(pg.splitlines(), 1):
             m = re.match(r"\s*Sl\s*no\s+(.+?)\s{2,}Webmail ID", line, re.I)
             if m:
                 level, kind = _block_level(m.group(1))
                 continue
             m = re.match(r"\s*(\d{1,3})\s+(\S.*)$", line)
             if not m or not level:
+                provenance.skip_line(line, 'skip: not m or not level')
                 continue
             parts = [p for p in re.split(r"\s{2,}", m.group(2).strip()) if p]
             mails = [p for p in parts if "@" in p or re.search(r"gmail\.?com$", p)]
             name = " ".join(p for p in parts if p not in mails and p != "_")
             if not name:
+                provenance.skip_line(line, 'skip: not name')
                 continue
             area = name if kind in ("corporate", "vigilance", "construction") else _area(name)
             post = {"zone": "Chief Engineer (Elec.)", "circle": "Superintending Engineer (Elec.)",
                     "division": "Executive Engineer (Elec.)", "subdivision": "Assistant Executive Engineer (Elec.)"}.get(kind)
             out.add(f"email:{kind}:{m.group(1)}:{name}", level, area, post=post or name, email_=email(" ".join(mails)),
-                    office_name=name, office_id=m.group(1))
+                    office_name=name, office_id=m.group(1), src_pos=provenance.line_pos(pn, ln, line),
+                    method="pdf text (pypdf layout)")
     return out.recs
 
 

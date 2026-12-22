@@ -24,11 +24,17 @@ import time
 from urllib.parse import urljoin, urlsplit
 
 import requests
+from scrape_hub_client import HubRejected
 from bs4 import BeautifulSoup
 
+import archive_first
+import provenance
 from certs_trust import trust
 from forms.aspnet import LegacyTLS, insecure_retry
 
+# readers whose items end "failed" (not "done" with 0 records) when the server never answered in their attempts; payload
+# "fail_hard": true does the same for one item, payload "max_attempts" sets the attempts (default 3)
+FAIL_HARD_READERS = {"wm2_wfs"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; s1d-labs public records; +https://labs.s1d.me)"}
 stop = False
 
@@ -93,13 +99,13 @@ def kl_body(p, get):
     files = [(f"councillors/KL/body-{p['lb_id']}.html.gz", gzip.compress(r.content), "application/gzip")]
     soup = BeautifulSoup(r.text, "lxml")
     rows = []
-    for tr in soup.select("table tr"):
+    for n, tr in enumerate(soup.select("table tr"), 1):
         a = tr.find("a", href=re.compile(r"wyr/view/\d+"))
         tds = [" ".join(td.get_text(" ", strip=True).split()) for td in tr.find_all("td")]
         if a and tds:
-            rows.append((urljoin(p["url"], a["href"]), tds))
+            rows.append((urljoin(p["url"], a["href"]), tds, n))
     recs = []
-    for url, tds in rows:
+    for url, tds, n in rows:
         if stop:
             break
         m = get(url)
@@ -107,7 +113,10 @@ def kl_body(p, get):
             continue
         d = kl_member(m.text)
         d.update({"type": "councillor", "state": "KL", "url": url, "list_url": p["url"], "lb_id": p["lb_id"],
-                  "row_ml": tds, "election": d.get("election") or "General Election -2025"})
+                  "row_ml": tds, "election": d.get("election") or "General Election -2025",
+                  # the fields come from the member's detail page; row_ml from row n of the body's ward list
+                  **provenance.at(m, url), "src_pos": {"selector": "detail page labels", "list_row": n},
+                  "method": "html page (labels on the member's detail page)"})
         key = d.get("ward_code") or f"{p['lb_id']}:{d.get('ward_no') or len(recs)}"
         recs.append((f"councillor:KL:{key}", d))
     return recs, files, "" if recs else ("no members" if not rows else "member pages did not answer")
@@ -125,7 +134,8 @@ def pdf(p, get):
     except Exception as e:
         return [], files, f"pdf: {type(e).__name__}"
     recs = [(f"councillor-pdf:{p['state']}:{key}:p{i}", {"type": "councillor_pdf_page", "state": p["state"], "url": p["url"], "page": i,
-             "text": text, "file": files[0][0], **{k: p[k] for k in ("label", "election", "body") if k in p}})
+             "text": text, "file": files[0][0], **{k: p[k] for k in ("label", "election", "body") if k in p},
+             "src_pos": {"page": i}, "method": "pdf text (pypdf, one record per page)"})
             for i, text in enumerate(pages, 1)]
     return recs, files, "" if recs else "empty pdf"
 
@@ -133,9 +143,13 @@ def pdf(p, get):
 def seed(p, get):
     """List a state's queue items through the hub (no direct requests from a box): cforms/<module>.py items(get) -> one record."""
     mod = importlib.import_module("cforms." + p["module"])
-    items = mod.items(get)
-    return ([(f"seed:{p['module']}", {"type": "seed_items", "module": p["module"], "items": items, "url": p.get("url", "")})], [],
-            "" if items else "no items")
+    import inspect
+    items = mod.items(get, p) if len(inspect.signature(mod.items).parameters) > 1 else mod.items(get)
+    rec = {"type": "seed_items", "module": p["module"], "items": items, "url": p.get("url", "")}
+    if getattr(mod, "LAST_LISTING", None):
+        rec["listing"] = list(mod.LAST_LISTING)       # every row the search listed (for a person to check what it skipped)
+    rid = f"seed:{p['module']}" + (f":{p['tag']}" if p.get("tag") else "")
+    return [(rid, rec)], [], "" if items else "no items"
 
 
 KINDS = {"kl-body": kl_body, "pdf": pdf, "seed": seed}
@@ -150,6 +164,31 @@ def run(item, get):
     return KINDS[p["kind"]](p, get)
 
 
+def https_refused(url, e):
+    """An https address whose port 443 refuses the connection (not a timeout): worth one try over http."""
+    if not url.startswith("https://") or isinstance(e, requests.exceptions.ConnectTimeout):
+        return False
+    m = str(e).lower()
+    return "refused" in m or "couldn't connect" in m
+
+
+def reader_of(p):
+    """The module that reads this item: dforms.<reader> (depts), cforms.<xx> (form-<xx>), else the built-in kind."""
+    if p.get("reader"):
+        return "dforms." + p["reader"]
+    k = p.get("kind", "")
+    if k.startswith("form-"):
+        return "cforms." + k.split("-", 1)[1]
+    if k == "seed" and p.get("module"):
+        return "dforms." + p["module"]
+    return "councillors." + k if k else ""
+
+
+def reader_method(p):
+    """The reader module's METHOD constant ("pdf text", "ocr", "html table" ...), when it has one and is loaded."""
+    return getattr(sys.modules.get(reader_of(p)), "METHOD", "") or ""
+
+
 def main(run_fn=None, task="councillors"):
     """The pool loop; depts.py reuses it with its own run_fn and failure kind."""
     run_fn = run_fn or run
@@ -162,8 +201,19 @@ def main(run_fn=None, task="councillors"):
     s = requests.Session()
     s.verify = trust()
     s.headers.update(HEADERS)
+    af = archive_first.from_env()        # ARCHIVE_FIRST=1 + read key in the project env: saved copy before the live site
+    live_only = [af is None]
+    trail = provenance.Trail(task, project, getattr(hub, "run_id", ""))     # source trail: every response read, copied once
 
     def get(url, method="GET", data=None, headers=None):
+        if not live_only[0] and archive_first.plain_get(method, data, headers):
+            r = af.lookup(url)
+            hub.metric("archive_hit" if r is not None else "archive_miss")
+            if r is not None:
+                if not r.encoding or r.encoding.lower() == "iso-8859-1":
+                    r.encoding = r.apparent_encoding or "utf-8"
+                trail.note(r, url, method, data)
+                return r
         t = time.time()
         try:
             try:
@@ -183,6 +233,14 @@ def main(run_fn=None, task="councillors"):
                     # the records of this item get tls_unverified
                     hub.metric("tls_unverified_retry")
                     r = insecure_retry(s, url, method, data=data, headers=headers, timeout=(20, 90))
+            except requests.exceptions.ConnectionError as e:
+                # port 443 refused (Karnataka *.mrc.gov.in town sites serve plain http only): the same page over http,
+                # as whoswho.py does; the trail notes the http address
+                if not https_refused(url, e):
+                    raise
+                hub.metric("https_refused_http_retry")
+                url = "http://" + url[len("https://"):]
+                r = s.request(method, url, data=data, headers=headers, timeout=(20, 90))
         except requests.RequestException:
             hub.metric("http_error")
             hub.error()
@@ -190,13 +248,14 @@ def main(run_fn=None, task="councillors"):
         hub.metric("n_http")
         hub.metric("t_http_s", time.time() - t)
         time.sleep(max(0.5, hub.settings.get("delay_ms", 0) / 1000))
-        if r.status_code != 200:
+        if r.status_code != 200 and not (method == "PROPFIND" and r.status_code == 207):    # 207: a WebDAV folder listing
             hub.metric(f"http_{r.status_code}")
             if r.status_code in (403, 429, 503):
                 hub.block()
             return None
         if not r.encoding or r.encoding.lower() == "iso-8859-1":
             r.encoding = r.apparent_encoding or "utf-8"
+        trail.note(r, url, method, data)
         return r
     get.hub = hub      # readers that keep their source files in the bucket (cforms/tn.py) read them back through the hub
 
@@ -214,13 +273,30 @@ def main(run_fn=None, task="councillors"):
                 break
             item = items[0]
             url = item["payload"].get("url", "")
-            if item.get("attempts", 0) > 3:
-                hub.failure(task, item["key"], "gave up after 3 attempts", url=url)
-                hub.complete([item["key"]], "done", fetched=0)
+            tries = int(item["payload"].get("max_attempts") or 3)
+            if item.get("attempts", 0) > tries:
+                hub.failure(task, item["key"], f"gave up after {tries} attempts", url=url)
+                # a layer server or page that never answered is no finished item (last-gaps 2026-11-15: three WB AMRUT WFS items
+                # ended "done" with 0 records): such items end "failed"; the hub stops retrying them after its attempt cap
+                hard = item["payload"].get("fail_hard") or item["payload"].get("reader") in FAIL_HARD_READERS
+                hub.complete([item["key"]], "failed" if hard else "done", fetched=0,
+                             **({"error": f"gave up after {tries} attempts (no answer)"} if hard else {}))
                 continue
             before = set(getattr(s, "unverified_hosts", ()))
+            if af:
+                af.reset()
+            trail.begin(item, reader_of(item["payload"]))
             try:
                 recs, files, why = run_fn(item, get)
+                if why and not recs and af and af.used:
+                    # failed on saved copies (a postback needs a live session, or the copy is a different page): once more live
+                    hub.metric("archive_retry_live")
+                    live_only[0] = True
+                    try:
+                        recs, files, why = run_fn(item, get)
+                    finally:
+                        live_only[0] = False
+                    af.reset()
             except ModuleNotFoundError as e:
                 if not str(getattr(e, "name", "") or "").startswith(("dforms.", "cforms.", "forms.")):
                     raise
@@ -235,20 +311,35 @@ def main(run_fn=None, task="councillors"):
                     (urlsplit(url).hostname or "") in s.unverified_hosts:
                 for _, data in recs:     # fetched without a certificate check: say so on every record of the item
                     data["tls_unverified"] = True
+            if af and af.used:
+                for _, data in recs:     # read (partly) from archive.s1d.me copies: the newest capture time used
+                    data["archived_at"] = max(af.used)
+            n_data = len(recs)
+            recs, files = trail.finish(recs, files, reader_method(item["payload"]))
+            n_skip = sum((trail.row_counts.get("rows_skipped") or {}).values())
+            if n_skip:          # data rows a reader left out (the reasons are on the trail record)
+                hub.metric("rows_skipped", n_skip)
+            # the hub accepts only plain path characters: a reader's file name with %28, spaces or brackets was refused (422) and
+            # the refusal stopped the whole worker (2026-11-14, st_tr_dirs)
+            files = [(re.sub(r"[^A-Za-z0-9._/-]+", "-", f[0]), *f[1:]) for f in files]
             for attempt in range(5):
                 try:
-                    if files:
-                        hub.upload_many(files)
+                    for i in range(0, len(files), 100):      # source copies can make many files: links in chunks
+                        hub.upload_many(files[i:i + 100])
                     for rid, data in recs:
                         hub.record(rid, data)
-                    if why and not recs:
+                    if why and not n_data:
                         hub.failure(task, item["key"], why, url=url)
                         hub.complete([item["key"]], "failed", error=why)
                     else:
-                        hub.complete([item["key"]], "done", fetched=len(recs))
+                        hub.complete([item["key"]], "done", fetched=n_data)
                     break
                 except requests.RequestException:  # same item again after a pause; records are keyed, so a repeat is harmless
                     time.sleep(30 * (attempt + 1))
+                except HubRejected as e:   # the hub refused this item's data: the item fails, the worker goes on
+                    hub.failure(task, item["key"], f"hub refused: {e}"[:200], url=url)
+                    hub.complete([item["key"]], "failed", error=f"hub refused: {e}"[:200])
+                    break
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])
@@ -261,13 +352,19 @@ def local(payload, run_fn=None):
     s.headers.update(HEADERS)
 
     def get(url, method="GET", data=None, headers=None):
-        r = s.request(method, url, data=data, headers=headers, timeout=(20, 90))
+        try:
+            r = s.request(method, url, data=data, headers=headers, timeout=(20, 90))
+        except requests.exceptions.ConnectionError as e:
+            if not https_refused(url, e):
+                raise
+            r = s.request(method, "http://" + url[len("https://"):], data=data, headers=headers, timeout=(20, 90))
         time.sleep(1)
         if r.status_code == 200 and (not r.encoding or r.encoding.lower() == "iso-8859-1"):
             r.encoding = r.apparent_encoding or "utf-8"
         return r if r.status_code == 200 else None
+    provenance.rows_reset()
     recs, files, why = (run_fn or run)({"key": "local", "payload": json.loads(payload)}, get)
-    print(json.dumps({"why": why, "records": len(recs), "files": [f[0] for f in files]}))
+    print(json.dumps({"why": why, "records": len(recs), "files": [f[0] for f in files], **provenance.rows(len(recs))}))
     for rid, d in recs[:3]:
         print(rid, {k: d.get(k) for k in ("name", "position", "party", "ward_no", "ward_name", "ward_code", "phone", "body", "page")})
 

@@ -10,6 +10,10 @@ Record ids: dept:water_hp:HP-JSV-<slug of post>.
 import re
 
 from dforms import _esw, _water
+from dforms._power import tr_pos
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "water_hp"
 URL = "https://services.hp.gov.in/hpcivil/TelephoneDirectory/GetDataViewPV"
@@ -41,6 +45,7 @@ def parse(html, url=URL):
             office = _esw.clean(tds[0].get_text(" "))
             continue
         if len(tds) < 2:
+            provenance.skip_row(tr, 'skip: len(tds) < 2')
             continue
         nm = tds[0].select_one(".fs-5")
         badge = tds[0].select_one(".badge")
@@ -49,16 +54,19 @@ def parse(html, url=URL):
         if name == post:                         # rows without an officer repeat the post in the name line
             name = ""
         if not post or (SKIP.match(post) and not name):
+            provenance.skip_row(tr, 'skip: not post or (SKIP.match(post) and not name)')
             continue
         o, res, mail = label(tds[1], "(O):"), label(tds[1], "(R):"), label(tds[1], "(@):")
         phone = _esw.phones(o, res if len(re.sub(r"\D", "", res)) >= 10 else "")
         email = _esw.emails(mail)
         if not (name or phone or email):
+            provenance.skip_row(tr, 'skip: not (name or phone or email)')
             continue
         area = RANK.sub("", post).strip(" ,-") or office
         key = _water.unique(f"HP-JSV-{_esw.slug(post)}", seen)
         recs.append(_esw.record(MODULE, key, dept="water", level=_water.level_of(post, "state"), area=area, post=post, name=name,
-                                phone=phone, email=email, state="HP", office_id=key, org=ORG, office=office, source=url))
+                                phone=phone, email=email, state="HP", office_id=key, org=ORG, office=office, source=url,
+                                src_pos=tr_pos(tr)))
     return recs
 
 

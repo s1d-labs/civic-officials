@@ -10,6 +10,9 @@ items(get) reads the live list page when get is given; items() without get gives
 import re
 
 from dforms import _leg
+import provenance
+
+METHOD = "html page (member detail: .mla-info-bx and .personal-detail table)"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "leg_ga"
 BASE = "https://www.goavidhansabha.gov.in/"
@@ -67,13 +70,16 @@ def parse(html, url):
             f[k] = _na(tds[1].get_text(" "))
             if k == "email":            # some members' addresses are shown only as images
                 email_images = [i["src"] for i in tds[1].find_all("img") if i.get("src")]
+        else:
+            provenance.skip_row(tr, 'skip: not (len(tds) >= 2)')
     seat, note = _leg.ac_seat("GA", no, cons)
     return [_leg.member(MODULE, "GA", "AC", seat, name, constituency=cons, party=party.get("alt", "") if party else "",
                         source=url, email=f.get("email", ""), phone_office=f.get("official", ""),
                         phone_residence=f.get("residence", ""), mobile=f.get("personal", ""), fax=f.get("fax", ""),
                         office_address=f.get("office", ""), permanent_address=f.get("permanent", ""),
                         residence_address=f.get("present", ""), designation=_leg.clean(desig.get_text(" ")) if desig else "",
-                        seat_no=int(no) if no else None, note=note, email_images=", ".join(email_images))]
+                        seat_no=int(no) if no else None, note=note, email_images=", ".join(email_images),
+                        src_pos={"selector": ".mla-info-bx, .personal-detail tr"})]
 
 
 def fetch(p, get):

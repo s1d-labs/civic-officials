@@ -29,6 +29,9 @@ import re
 import urllib.parse
 
 from dforms import _esw
+import provenance
+
+METHOD = "arcgis feature layer (json query)"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "civic_health_in"
 LAYER = "https://livingatlas.esri.in/server/rest/services/LivingAtlas/IND_Hospital_Directory/MapServer/0"
@@ -119,12 +122,13 @@ def in_india(lat, lon):
 def parse(doc, url=LAYER, layer="directory"):
     recs = []
     tag = LAYERS[layer][1]
-    for f in doc.get("features") or []:
+    for fi, f in enumerate(doc.get("features") or []):
         a = f.get("attributes") or {}
         oid = a.get("objectid")
         if layer == "centres":
             name = val(a.get("facilityname"))
             if oid is None or not name:
+                provenance.skipped("no objectid or name")
                 continue
             g = f.get("geometry") or {}
             lat, lon = g.get("y"), g.get("x")
@@ -137,10 +141,11 @@ def parse(doc, url=LAYER, layer="directory"):
                                     state=STATE.get(st.lower(), st), state_name=st, district=val(a.get("districtname")),
                                     subdistrict=val(a.get("subdistrictname")), office_id=f"{tag}-{oid}",
                                     lat=round(lat, 6) if ok else None, lon=round(lon, 6) if ok else None,
-                                    source=f"{CENTRES}?objectid={oid}"))
+                                    source=f"{CENTRES}?objectid={oid}", src_pos={"key": "features", "index": fi, "objectid": oid}))
             continue
         name = val(a.get("health_facility_name"))
         if oid is None or not name:
+            provenance.skipped("no objectid or name")
             continue
         addr = ", ".join(x for x in (val(a.get(k)) for k in ("address", "street", "landmark", "locality")) if x)
         pin = val(a.get("posatalcode"))
@@ -152,7 +157,8 @@ def parse(doc, url=LAYER, layer="directory"):
                                 phone=landline(val(a.get("landline_number")), pin, addr), address=", ".join(x for x in (addr, pin) if x),
                                 pin=pin, state=STATE.get(st.lower(), st), state_name=st, district=val(a.get("district_name")),
                                 block=val(a.get("block_name")), subdistrict=val(a.get("taluka_name")), office_id=f"{tag}-{oid}",
-                                lat=lat if ok else None, lon=lon if ok else None, source=f"{LAYER}?objectid={oid}"))
+                                lat=lat if ok else None, lon=lon if ok else None, source=f"{LAYER}?objectid={oid}",
+                                src_pos={"key": "features", "index": fi, "objectid": oid}))
     return recs
 
 

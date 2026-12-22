@@ -11,6 +11,10 @@ Record ids: dept:water_rj:RJ-PHED-<slug of designation>-<slug of place> (a count
 import re
 
 from dforms import _esw, _water
+from dforms._water import pgrid
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "water_rj"
 URL = "https://phedwater.rajasthan.gov.in/content/raj/water/public-health-engineering-department/en/directory0.html"
@@ -59,7 +63,7 @@ def parse(html, url=URL):
     soup = _esw.soup(html)
     recs, seen = [], set()
     for t in soup.find_all("table"):
-        rows = _esw.grid(t)
+        rows = pgrid(t)
         if not rows:
             continue
         col = columns(rows[0])
@@ -69,6 +73,7 @@ def parse(html, url=URL):
             c = {k: (row[i] if i < len(row) else "") for k, i in col.items()}
             post = blank(c.get("post"))
             if not post or SKIP.match(post):
+                provenance.skip_row(row, 'skip: not post or SKIP.match(post)')
                 continue
             name, own = person(c.get("name", ""))
             std = re.sub(r"\D", "", c.get("std", ""))
@@ -77,6 +82,7 @@ def parse(html, url=URL):
             phone = _esw.phones(own, blank(c.get("mobile")), office, blank(c.get("resi")) if len(re.sub(r"\D", "", c.get("resi", ""))) >= 10 else "")
             email = _esw.emails(blank(c.get("email")))
             if not (phone or email or name):
+                provenance.skip_row(row, 'skip: not (phone or email or name)')
                 continue
             place = _esw.clean(re.sub(r"\d{6,}", "", blank(c.get("place")))) or blank(c.get("district"))
             level = _water.level_of(post, "state")
@@ -92,7 +98,8 @@ def parse(html, url=URL):
             key = _water.unique(f"RJ-PHED-{_esw.slug(post)}-{_esw.slug(place)}", seen)
             recs.append(_esw.record(MODULE, key, dept="water", level=level, area=area, post=post, name=name, phone=phone, email=email,
                                     state="RJ", district=blank(c.get("district")).title() or None,
-                                    office_id=f"RJ-PHED-{_esw.slug(post)}-{_esw.slug(place)}", org=ORG, place=place, source=url))
+                                    office_id=f"RJ-PHED-{_esw.slug(post)}-{_esw.slug(place)}", org=ORG, place=place, source=url,
+                                    src_pos=row.pos))
     return recs
 
 

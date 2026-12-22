@@ -11,6 +11,9 @@ Gujarati), zone. Record ids: dept:ward_vadodara:w<NN>:<post slug>:<name slug>.
 import re
 
 from dforms import _esw, _ward
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "ward_vadodara"
 BODY, LGD, STATE, DISTRICT = "Vadodara Municipal Corporation", "251209", "GJ", "Vadodara"
@@ -30,6 +33,7 @@ def parse_wing(html, p):
             post, name, phone = _ward.col(r, "designation"), _ward.col(r, "name"), _ward.col(r, "mobile")
             m = re.search(r"\(\s*WARD\s*0*(\d+)\s*\)", post, re.I)
             if not m or not (name or phone):
+                provenance.skip_row(r, 'skip: not m or not (name or phone)')
                 continue
             w = m.group(1)
             post = _esw.clean(post[:m.start()] + post[m.end():])
@@ -37,7 +41,7 @@ def parse_wing(html, p):
                                      state=STATE, district=DISTRICT, level="ward", area=f"Ward {w}", post=post, name=name,
                                      phone=phone, wards=[w], wing="administration" if _ward.role_of(post) == "head" else
                                      p.get("kind") if p.get("kind") in ("engineering", "revenue") else None,
-                                     source=p["url"]))
+                                     source=p["url"], src_pos=r.pos))
     return recs
 
 
@@ -47,6 +51,7 @@ def parse_offices(html, p):
         for r in rows:
             w = _ward.wards_of(_ward.col(r, "ward"))
             if not w:
+                provenance.skip_row(r, 'skip: not w')
                 continue
             zone_en, _, zone_gu = _ward.col(r, "zone").partition("|")
             zone = f"{zone_en.strip()} Zone"
@@ -55,7 +60,7 @@ def parse_offices(html, p):
             recs.append(_ward.record(MODULE, f"w{int(w[0]):02d}:ward-office", seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT,
                                      level="ward", area=f"Ward {w[0]}", post="Ward Office", address=en, address_regional=gu or None,
                                      zone=zone, zone_regional=zone_gu.strip() or None, wards=w, wing="administration",
-                                     source=p["url"]))
+                                     source=p["url"], src_pos=r.pos))
     return recs
 
 

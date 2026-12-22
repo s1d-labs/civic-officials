@@ -8,7 +8,11 @@ No address, no residence, no constituency office. One queue item = the whole pag
 """
 import re
 
+from dforms._trail import tr_pos
 from dforms import _leg
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "leg_br"
 URL = "https://vidhansabha.bihar.gov.in/Knowyourmla.html"
@@ -29,13 +33,14 @@ def parse(html, url=URL):
         tds = tr.find_all("td", recursive=False)
         cells = [_leg.clean(td.get_text(" ")) for td in tds]
         if len(cells) < 7 or not cells[0].strip().isdigit():
+            provenance.skip_row(tr, 'skip: len(cells) < 7 or not cells[0].strip().isdigit()')
             continue
         no, cons, name, gender, party, mobile = cells[0], cells[2], cells[3], cells[4], cells[5], cells[6]
         email = cells[7] if len(cells) > 7 else ""
         seat, note = _leg.ac_seat("BR", no, cons)
         recs.append(_leg.member(MODULE, "BR", "AC", seat, name, constituency=cons, party=party, source=url, mobile=mobile,
                                 email=email, seat_no=int(no), gender=gender.strip("_ "), note=note,
-                                email_note=EMAIL_NOTE if _leg.emails(email) else ""))
+                                email_note=EMAIL_NOTE if _leg.emails(email) else "", src_pos=tr_pos(tr)))
     return recs
 
 

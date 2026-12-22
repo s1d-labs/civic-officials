@@ -13,7 +13,11 @@ import re
 
 from bs4 import BeautifulSoup
 
+from dforms import _civic
 from dforms._police import ascii_digits, clean, email, gz, phones, rec, slug, uniq
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 M = "police_hr"
 URL = "https://haryanapolice.gov.in/static/DistrictTelephone"
@@ -69,10 +73,12 @@ def parse_state(html, url=URL):
                 district, section = None, h.title().rstrip(".")
             continue
         if len(c) != 5 or not re.match(r"^\d+\.?$", c[0] or "") or not c[1]:
+            provenance.skip_row(tr, 'skip: len(c) != 5 or not re.match(r"^\\d+\\.?$", c[0] or "") or not c[1]')
             continue
         st = c[1]
         recs.append(rec(M, f"{slug(district or section or 'haryana')}:{slug(st)}", area=st, office_type=section, post="SHO (station CUG)",
-                        phone=ph(c[3], c[2]), email=mail(c[4]), state="HR", district=district, last_updated=last, source=url))
+                        phone=ph(c[3], c[2]), email=mail(c[4]), state="HR", district=district, last_updated=last, source=url,
+                        src_pos=_civic.tr_pos(tr)))
     return uniq(recs)
 
 
@@ -105,6 +111,7 @@ def parse_sho(html, district, url):
             if len(c) == len(head) - 1 and not re.match(r"^\d+\.?$", c[0] or ""):
                 c = [""] + c
             if len(c) != len(head) or not c[st_i]:
+                provenance.skip_row(tr, 'skip: len(c) != len(head) or not c[st_i]')
                 continue
             cell = lambda i: c[i] if i is not None and c[i] not in ("-", "--") else None  # noqa: E731
             st, who = c[st_i], cell(name_i)
@@ -118,7 +125,8 @@ def parse_sho(html, district, url):
             is_post = post_table or bool(re.match(r"^P\.?P\b", st, re.I))
             recs.append(rec(M, f"sho:{slug(district)}:{slug(st)}", area=st, office_type="police post" if is_post else "police station",
                             post="Officer in charge" if is_post else "SHO", name=who, rank=rank, phone=ph(cell(mob_i), cell(tel_i)),
-                            mhc_mobile=ph(cell(mhc_i)), email=mail(cell(mail_i)), state="HR", district=district.title(), source=url))
+                            mhc_mobile=ph(cell(mhc_i)), email=mail(cell(mail_i)), state="HR", district=district.title(), source=url,
+                            src_pos=_civic.tr_pos(tr)))
     return uniq(recs)
 
 

@@ -19,6 +19,9 @@ from urllib.parse import urlparse
 
 from dforms import _civic, _esw
 from dforms.police_s3waas import last_updated
+import provenance
+
+METHOD = "html table (judges, contact tables) + html text blocks (contact page)"     # source trail (provenance.py): how this reader reads its sources
 
 MODULE = "court_dcourts"
 SUB = re.compile(r"sub[- ]?divisional|\bsdjm\b|\bsdm\b|outlying|taluk|taluka|tehsil|tahsil|munsif|munsiff|gram nyayalaya|"
@@ -57,6 +60,7 @@ def town_of(district, *texts):
     dn = re.sub(r"[^a-z]", "", (district or "").lower())
     for t in texts:
         if not t:
+            provenance.skipped("empty")
             continue
         for seg in reversed(re.split(r"[,(]", t.rstrip(" .)"))):
             seg = _esw.clean(seg).strip(" .-")
@@ -94,7 +98,8 @@ def judges(html, url, p):
     lu = last_updated(html)
     soup = _esw.soup(html)
     recs, seen = [], set()
-    for t in soup.select("table"):
+    for tno, t in enumerate(soup.select("table"), 1):
+        all_trs = t.find_all("tr")
         cap = t.find("caption")
         est = _esw.clean(cap.get_text(" ")) if cap else ""
         est = "" if GENERIC_CAP.match(est) else est
@@ -109,6 +114,7 @@ def judges(html, url, p):
         for tr in rows:
             tds = tr.find_all(["td", "th"], recursive=False)
             if len(tds) < 2:
+                provenance.skip_row(tds, "short row")
                 continue
             f, prof = {}, None
             for k, td in zip(kinds, tds):
@@ -121,6 +127,7 @@ def judges(html, url, p):
             name = None if vac else name
             if (not name or name.lower() in ("name", "-", "--")) and not vac:
                 if not f.get("designation"):
+                    provenance.skipped("no name and no designation")
                     continue
                 name = None
             key = _esw.slug(f"{host}:j:{est[:60]}:{name or f.get('designation')}")[:180]
@@ -132,7 +139,8 @@ def judges(html, url, p):
                 post=f.get("designation"), name=name, vacant=vac or None,
                 establishment=est, room=f.get("room"), location=f.get("location"), profile=prof,
                 phone=_esw.phones(f.get("phone") or ""), email=_esw.emails(f.get("email") or ""),
-                state=p.get("state"), district=p.get("district"), office_id=key, source=url, last_updated=lu, kind="judge"))
+                state=p.get("state"), district=p.get("district"), office_id=key, source=url, last_updated=lu, kind="judge",
+                src_pos={"table": tno, "row": all_trs.index(tr) + 1 if tr in all_trs else None}, method="html table"))
     return recs
 
 
@@ -162,7 +170,8 @@ def lines_of(node):
 def contact_tables(node, url, p, lu, host, seen):
     recs = []
     for t in node.find_all("table"):
-        g = _esw.grid(t)
+        gpos = []
+        g = _esw.grid(t, pos=gpos)
         if len(g) < 2:
             continue
         hi = next((i for i, r in enumerate(g[:3]) if {"email", "phone"} & set(col_kinds(r))
@@ -170,10 +179,11 @@ def contact_tables(node, url, p, lu, host, seen):
         if hi is None:
             continue
         kinds = col_kinds(g[hi])
-        for row in g[hi + 1:]:
+        for row, rp in zip(g[hi + 1:], gpos[hi + 1:]):
             f = {k: v for k, v in zip(kinds, row) if k}
             ph, em = _esw.phones(f.get("phone", "")), _esw.emails(" ".join(row))
             if not (ph or em):
+                provenance.skip_row(row, "no phone or email")
                 continue
             office = f.get("designation") or f.get("location") or f.get("name") or next(
                 (c for c in row if c and not re.fullmatch(r"[\d. ]+", c) and "@" not in c and "[at]" not in c), "")
@@ -184,7 +194,8 @@ def contact_tables(node, url, p, lu, host, seen):
                 MODULE, key, dept="courts", level="subdivision" if town else level_of(office, f.get("address")), area=office,
                 post=office, name=name, town=town,
                 phone=ph, email=em, address=f.get("address"), state=p.get("state"), district=p.get("district"), office_id=key,
-                source=url, last_updated=lu, kind="office"))
+                source=url, last_updated=lu, kind="office", src_pos={**rp, "selector": "#row-content table"},
+                method="html table"))
         t.decompose()
     return recs
 
@@ -208,7 +219,8 @@ def contacts(html, url, p):
     seen = set()
     recs = contact_tables(node, url, p, lu, host, seen)
     blocks, cur = [], []
-    for ln in lines_of(node):
+    lines = lines_of(node)
+    for ln in lines:
         has = any(CONTACT.search(x) for x in cur)
         if cur and has and HEAD.search(ln) and not CONTACT.search(ln) and len(ln) < 160:
             blocks.append(cur)
@@ -216,13 +228,16 @@ def contacts(html, url, p):
         cur.append(ln)
     if cur:
         blocks.append(cur)
-    for b in blocks:
+    at = 1
+    for bno, b in enumerate(blocks, 1):
+        first, at, first_text = at, at + len(b), b[0]   # source trail: 1-based line of the block's first line in the page text lines
         text = " | ".join(b)
         ll = [float(m.group(2)) for m in LATLON.finditer(text)]
         b = [LATLON.sub(" ", x) for x in b]
         ph, em = _esw.phones(*[x for x in b if not re.search(r"(?i)pin|^\s*\d{6}\s*$", x) or re.search(r"(?i)ph|mob|tel", x)]), \
             _esw.emails(text)
         if not (ph or em):
+            provenance.skipped("no phone or email")
             continue
         office = next((x for x in b if HEAD.search(x) and not CONTACT.search(x) and not NAME_LINE.match(x)), b[0])
         name, post = None, None
@@ -241,7 +256,9 @@ def contacts(html, url, p):
             lat=next((x for x in ll if 6 < x < 37.6), None), lon=next((x for x in ll if 68 < x < 97.5), None),
             post=post or office, name=name, phone=ph, email=em,
             address=adr[:400], text=text[:1000], state=p.get("state"), district=p.get("district"), office_id=key, source=url,
-            last_updated=lu, kind="office"))
+            last_updated=lu, kind="office",
+            src_pos={"selector": "#row-content text lines (tables taken out)", "block": bno, "line": first, "line_text": first_text},
+            method="html text block"))
     return recs
 
 
@@ -257,6 +274,8 @@ def fetch(p, get):
             continue
         files.append(_esw.keep(MODULE, f"{host}-{path.strip('/')}", r.content))
         got = parse(r.text, u, p)
+        for _, d in got:
+            d["src_url"] = u
         if not got:
             why.append(f"no rows {path}")
         recs += got

@@ -17,7 +17,10 @@ import re
 
 from bs4 import BeautifulSoup
 
-from dforms._power import Out, cells, clean, phone, raw, pdf_pages, slug
+from dforms._power import Out, cells, tr_pos, clean, phone, raw, pdf_pages, slug
+import provenance
+
+METHOD = "html table + pdf text (pypdf layout, one record per page)"     # source trail (provenance.py): how this reader reads its sources
 
 URL = "https://www.mahadiscom.in/en/executive-engineer-of-msedcl/"
 NOT_AREA = re.compile(r"admin|safety|testing|cgrf|civil|enquiry|training|vigilance|store|project|it\b|planning|quality|"
@@ -31,7 +34,9 @@ def parse_ee(html, source=URL):
     mode, zone, seen = None, None, set()
     for tr in soup.find_all("tr"):
         c = cells(tr)
+        tpos = tr_pos(tr)
         if len(c) < 4:
+            provenance.skip_row(tr, 'skip: len(c) < 4')
             continue
         if c[0] == "Executive Engineer Name":
             mode = c[1].lower()
@@ -41,14 +46,16 @@ def parse_ee(html, source=URL):
             zone = clean(where)
             continue
         if mode != "circle" or not clean(div) or NOT_AREA.search(div):
+            provenance.skip_row(tr, 'skip: mode != "circle" or not clean(div) or NOT_AREA.search(div)')
             continue
         key = (slug(where), slug(div), re.sub(r"\D", "", mob or ""))
         if key in seen:                  # the page holds the whole list twice (two accordion copies); one division is also
+            provenance.skip_row(tr, 'skip: key in seen')
             continue                     # listed twice in a circle with the same phone ("Latur | Latur | 7875762011")
         seen.add(key)
         name = re.sub(r"\s*\(I/C\)\s*$", " (I/C)", name)
         out.add(f"division-{where}-{div}", "division", div, post="Executive Engineer", name=name, phone_=phone(mob),
-                parents={"zone": zone, "circle": where})
+                parents={"zone": zone, "circle": where}, src_pos=tpos, method="html table")
     return out.recs
 
 
@@ -61,7 +68,8 @@ def pdf_records(content, p):
         out.append((f"dept:power_msedcl:pdf-{slug(zone)}-p{i}",
                     {"type": "dept_pdf_page", "dept": "electricity", "discom": "MSEDCL", "state": "MH", "zone": zone, "page": i,
                      "text": text, "source": p["url"], "file": f"depts/power/power_msedcl/{slug(zone)}.pdf",
-                     "levels": ["zone", "circle", "division", "subdivision"]}))
+                     "levels": ["zone", "circle", "division", "subdivision"], "src_pos": {"page": i},
+                     "method": "pdf text (pypdf layout, one record per page)"}))
     return out
 
 

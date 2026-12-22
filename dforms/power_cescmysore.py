@@ -12,7 +12,10 @@ import re
 
 from bs4 import BeautifulSoup
 
-from dforms._power import Out, cells, clean, email, phone, raw, slug
+from dforms._power import tr_pos, Out, cells, clean, email, phone, raw, slug
+import provenance
+
+METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
 
 BASE = "https://cescmysore.karnataka.gov.in/"
 SECTION = re.compile(r"^Section\s*Officer\s*-?\s*(.+?)\s*(?:\b(AE|JE|AEE)\b\.?)?\s*$", re.I)
@@ -47,8 +50,10 @@ def parse(html, page_level, url, district=None):
         if "Screen Reader" in t or "Document Type" in t:
             continue
         for tr in tb.find_all("tr"):
+            out.src = {"src_pos": tr_pos(tr)}
             c = [x for x in cells(tr)]
             if not any(c):
+                provenance.skip_row(tr, 'skip: not any(c)')
                 continue
             if len(c) == 1 or (len([x for x in c if x]) == 1 and not re.match(r"^\d+$", c[0])):
                 txt = next(x for x in c if x)
@@ -65,10 +70,12 @@ def parse(html, page_level, url, district=None):
                 head = low
                 continue
             if not head or not cur:
+                provenance.skip_row(tr, 'skip: not head or not cur')
                 continue
             d = dict(zip(head, c))
             post = clean(d.get("designation"))
             if not post:
+                provenance.skip_row(tr, 'skip: not post')
                 continue
             mob = d.get("mobile number") or d.get("mobile")
             ph = phone(mob, d.get("landline"))
@@ -87,6 +94,7 @@ def parse(html, page_level, url, district=None):
             else:
                 out.add(f"{cur}:{office[cur]}:{post}", cur, office[cur], post=post, phone_=ph, email_=mail, address=addr,
                         district=district, parents=par)
+    out.src = {}
     return out.recs
 
 
