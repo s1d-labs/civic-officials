@@ -4,3 +4,6 @@ __pycache__/
 .venv
 seeds/audit_items.json
 seeds/bundle_items.json
+.venv/
+.pytest_cache/
+.DS_Store
