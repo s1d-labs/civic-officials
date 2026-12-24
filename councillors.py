@@ -106,7 +106,7 @@ def kl_body(p, get):
         if a and tds:
             rows.append((urljoin(p["url"], a["href"]), tds, n))
     recs = []
-    for url, tds, n in rows:
+    for i, (url, tds, n) in enumerate(rows):
         if stop:
             break
         m = get(url)
@@ -118,7 +118,7 @@ def kl_body(p, get):
                   # the fields come from the member's detail page; row_ml from row n of the body's ward list
                   **provenance.at(m, url), "src_pos": {"selector": "detail page labels", "list_row": n},
                   "method": "html page (labels on the member's detail page)"})
-        key = d.get("ward_code") or f"{p['lb_id']}:{d.get('ward_no') or len(recs)}"
+        key = d.get("ward_code") or f"{p['lb_id']}:{d.get('ward_no') or i}"      # i, not len(recs): the same id on every attempt
         recs.append((f"councillor:KL:{key}", d))
     if recs and len(recs) < len(rows):
         return recs, files, f"{len(rows) - len(recs)} of {len(rows)} member pages were not read"
@@ -341,6 +341,8 @@ def main(run_fn=None, task="councillors"):
                         note = f"partial after {tries} attempts: {why}" if why else ""
                         if note:
                             hub.failure(task, item["key"], note, url=url)
+                        else:       # complete now: the reason of an earlier attempt is no longer true
+                            hub.clear_failure(task, item["key"])
                         hub.complete([item["key"]], "done", error=note, fetched=n_data)
                     break
                 except requests.RequestException:  # same item again after a pause; records are keyed, so a repeat is harmless

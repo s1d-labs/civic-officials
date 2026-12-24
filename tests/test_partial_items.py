@@ -25,6 +25,7 @@ def work(tmp_path, monkeypatch):
     monkeypatch.setattr(councillors, "stop", councillors.stop)      # main() may replace it
     failures = []
     monkeypatch.setattr(scrape_hub_client.HubClient, "failure", lambda self, kind, key, reason="", **k: failures.append(reason))
+    monkeypatch.setattr(scrape_hub_client.HubClient, "clear_failure", lambda self, kind, key: failures.append(f"cleared {kind} {key}"))
 
     def go(run, **payload):
         item = {"key": "a-1", "payload": {"reader": "t", "url": "http://a.test/", **payload}, "status": "pending", "attempts": 0,
@@ -52,7 +53,7 @@ def offices(n):
 
 def test_partial_item_is_tried_again_until_complete(work):
     q, recs, failures, tries = work(lambda n: (offices(2), [], "only 2 of 3 offices") if n == 1 else (offices(3), [], ""))
-    assert tries == [1, 2] and failures == ["only 2 of 3 offices"]
+    assert tries == [1, 2] and failures == ["only 2 of 3 offices", "cleared depts a-1"]
     assert q["status"] == "done" and q["fetched"] == 3 and "Office 2" in recs
 
 
@@ -85,3 +86,19 @@ def test_kl_body_names_the_member_pages_it_did_not_read():
     pages = {base: table, **{f"http://a.test/public/wyr/view/{i}": "<p>Ward Number / Name</p><p>Ward No. %d (A)</p>" % i for i in (1, 3)}}
     recs, _, why = councillors.kl_body({"url": base, "lb_id": "1"}, lambda u, **k: Resp(pages[u]) if u in pages else None)
     assert len(recs) == 2 and why == "1 of 3 member pages were not read"
+
+
+def test_kl_body_keeps_the_record_ids_when_a_member_page_is_missing():
+    class Resp:
+        def __init__(self, text):
+            self.text, self.content, self.url = text, text.encode(), "http://a.test/"
+            self.status_code, self.headers = 200, {}
+
+    base = "http://a.test/public/wyrw/1"
+    table = "<table>" + "".join(f'<tr><td>{i}</td><td><a href="/public/wyr/view/{i}">x</a></td></tr>' for i in (1, 2, 3)) + "</table>"
+    pages = {base: table, **{f"http://a.test/public/wyr/view/{i}": "<p>no ward label</p>" for i in (1, 2, 3)}}
+
+    def ids(missing=""):
+        return [rid for rid, _ in councillors.kl_body({"url": base, "lb_id": "1"}, lambda u, **k: None if u == missing else Resp(pages[u]))[0]]
+    assert ids() == ["councillor:KL:1:0", "councillor:KL:1:1", "councillor:KL:1:2"]
+    assert ids("http://a.test/public/wyr/view/2") == ["councillor:KL:1:0", "councillor:KL:1:2"]
