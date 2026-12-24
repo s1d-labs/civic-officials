@@ -106,7 +106,7 @@ def kl_body(p, get):
         if a and tds:
             rows.append((urljoin(p["url"], a["href"]), tds, n))
     recs = []
-    for i, (url, tds, n) in enumerate(rows):
+    for url, tds, n in rows:
         if stop:
             break
         m = get(url)
@@ -118,7 +118,8 @@ def kl_body(p, get):
                   # the fields come from the member's detail page; row_ml from row n of the body's ward list
                   **provenance.at(m, url), "src_pos": {"selector": "detail page labels", "list_row": n},
                   "method": "html page (labels on the member's detail page)"})
-        key = d.get("ward_code") or f"{p['lb_id']}:{d.get('ward_no') or i}"      # i, not len(recs): the same id on every attempt
+        # no ward number: the place in the list, not len(recs), so a retry gives the same id
+        key = d.get("ward_code") or f"{p['lb_id']}:{d.get('ward_no') or rows.index((url, tds, n))}"
         recs.append((f"councillor:KL:{key}", d))
     if recs and len(recs) < len(rows):
         return recs, files, f"{len(rows) - len(recs)} of {len(rows)} member pages were not read"
