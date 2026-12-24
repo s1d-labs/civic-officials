@@ -42,9 +42,9 @@ import os
 import random
 import re
 import shutil
-import signal
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from urllib.parse import urlsplit
@@ -65,7 +65,7 @@ STORED = {".pdf", ".zip", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".gz", ".xls
 FREE_MARGIN = 512 * 1024 * 1024
 LINKS_PER_CALL = 100            # the hub's read-urls takes at most 100 keys
 CHUNK = 1 << 20
-stop = False
+stop = threading.Event()     # main() swaps in scrape_hub_client.stop_flag(), set on SIGINT / SIGTERM
 
 README = """Saved source copies of civic-officials (cityofficials.s1d.me)
 ==============================================================
@@ -101,11 +101,6 @@ Public records
 
 Build: {built} UTC. Shards: {shards}. Files: {files}. Original bytes: {bytes}.
 """
-
-
-def on_signal(*_):
-    global stop
-    stop = True
 
 
 def host_of(url):
@@ -202,7 +197,7 @@ def write_shard(path, shard, rows, fetch, metric=None):
     rows = sorted(rows, key=lambda r: (r[2], r[0]))
     with zipfile.ZipFile(path, "w", allowZip64=True) as zf:
         for i in range(0, len(rows), LINKS_PER_CALL):
-            if stop:
+            if stop.is_set():
                 raise InterruptedError("stopped by signal")
             batch = rows[i:i + LINKS_PER_CALL]
             for r, raw in fetch(batch):
@@ -422,17 +417,17 @@ def run_index(item, hub, bucket, project):
 
 
 def main():
+    global stop
     import requests
-    from scrape_hub_client import HubClient
+    from scrape_hub_client import HubClient, stop_flag
     project = os.environ["SCRAPE_POOL_PROJECT"]
     deadline = time.time() + float(os.environ.get("SCRAPE_MAX_HOURS", "1")) * 3600 - 600
     workdir = os.environ.get("BUNDLE_DIR") or tempfile.gettempdir()
     hub = HubClient(project, job_index=int(os.environ.get("SCRAPE_JOB_INDEX", 0)), total_jobs=int(os.environ.get("SCRAPE_TOTAL_JOBS", 1)))
-    signal.signal(signal.SIGINT, on_signal)
-    signal.signal(signal.SIGTERM, on_signal)
+    stop = stop_flag()
     bucket = Bucket(hub, requests.Session())
     try:
-        while time.time() < deadline and not stop:
+        while time.time() < deadline and not stop.is_set():
             if hub.settings.get("paused"):
                 time.sleep(30)
                 continue
@@ -458,7 +453,7 @@ def main():
                 hub.complete([item["key"]], "done", fetched=n)
             else:
                 hub.complete([item["key"]], "failed", error=err)
-        hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
+        hub.close("finished" if not stop.is_set() else "failed", "" if not stop.is_set() else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])
         raise

@@ -6,11 +6,12 @@ from family import FAMILY, PROBES, PROJECTS
 
 print("health checks:", set_probes(FAMILY, PROBES))
 
+
 def route(p):
     """Owner decision 2026-11-12: the India pool servers no longer scrape. Work that family.py marks geo and/or proxy "IN" runs on
     GitHub runners through the hub's Mumbai proxies (proxy="IN", geo cleared); the rest runs on GitHub runners directly."""
     if p.get("geo") or p.get("proxy"):
-        return {"geo": "", "proxy": "IN"}
+        return {"geo": "", "proxy": p.get("proxy") or "IN"}
     return {}
 
 

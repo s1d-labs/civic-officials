@@ -35,9 +35,9 @@ import json
 import os
 import re
 import shutil
-import signal
 import sys
 import tempfile
+import threading
 import time
 
 TASK = "osm"
@@ -52,12 +52,7 @@ LICENSE = {"license": "ODbL-1.0", "license_url": "https://opendatacommons.org/li
            "note": "A public database that holds this data with other data must be shared under the ODbL."}
 FREE_MARGIN = 2 * 1024 ** 3
 CHUNK = 8 << 20
-stop = False
-
-
-def on_signal(*_):
-    global stop
-    stop = True
+stop = threading.Event()     # main() swaps in scrape_hub_client.stop_flag(), set on SIGINT / SIGTERM
 
 
 class Stopped(Exception):
@@ -65,7 +60,7 @@ class Stopped(Exception):
 
 
 def check_stop():
-    if stop:
+    if stop.is_set():
         raise Stopped("stopped by signal")
 
 
@@ -360,7 +355,7 @@ def download(session, hub, url, path, attempts=3):
                 size = int(r.headers.get("Content-Length") or 0)
                 with open(path, "wb") as f:
                     for b in r.iter_content(CHUNK):
-                        if stop:
+                        if stop.is_set():
                             raise Stopped("stopped by signal")
                         f.write(b)
                         md5.update(b)
@@ -444,19 +439,19 @@ def _pyosmium_version():
 
 
 def main():
+    global stop
     import requests
-    from scrape_hub_client import HubClient
+    from scrape_hub_client import HubClient, stop_flag
     from bundle import Bucket
     project = os.environ["SCRAPE_POOL_PROJECT"]
     deadline = time.time() + float(os.environ.get("SCRAPE_MAX_HOURS", "1")) * 3600 - 900
     hub = HubClient(project, job_index=int(os.environ.get("SCRAPE_JOB_INDEX", 0)), total_jobs=int(os.environ.get("SCRAPE_TOTAL_JOBS", 1)))
-    signal.signal(signal.SIGINT, on_signal)
-    signal.signal(signal.SIGTERM, on_signal)
+    stop = stop_flag()
     session = requests.Session()
     session.headers["User-Agent"] = "s1d-labs civic-officials osm task (+https://github.com/s1d-labs/civic-officials)"
     bucket = Bucket(hub, requests.Session())
     try:
-        while time.time() < deadline and not stop:
+        while time.time() < deadline and not stop.is_set():
             if hub.settings.get("paused"):
                 time.sleep(30)
                 continue
@@ -482,7 +477,7 @@ def main():
                 hub.complete([item["key"]], "done", fetched=n)
             else:
                 hub.complete([item["key"]], "failed", error=err)
-        hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
+        hub.close("finished" if not stop.is_set() else "failed", "" if not stop.is_set() else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])
         raise

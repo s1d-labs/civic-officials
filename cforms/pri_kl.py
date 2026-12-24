@@ -112,7 +112,7 @@ def fetch_sec(p, get):
     rows = ward_rows(r.text, p["url"])
     recs = []
     for n, wno, wname, mname, post_ml, party, resv, murl in rows:
-        if councillors.stop:
+        if councillors.stop.is_set():
             break
         d = {**base(p), "ward_no": wno, "ward_name_regional": wname, "name_regional": mname, "post_regional": post_ml or None,
              "party": party, "reservation_regional": resv, "list_url": p["url"]}
