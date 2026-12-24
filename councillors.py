@@ -18,8 +18,8 @@ import io
 import json
 import os
 import re
-import signal
 import sys
+import threading
 import time
 from urllib.parse import urljoin, urlsplit
 
@@ -36,12 +36,7 @@ from forms.aspnet import LegacyTLS, insecure_retry
 # "fail_hard": true does the same for one item, payload "max_attempts" sets the attempts (default 3)
 FAIL_HARD_READERS = {"wm2_wfs"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; s1d-labs public records; +https://labs.s1d.me)"}
-stop = False
-
-
-def on_signal(*_):
-    global stop
-    stop = True
+stop = threading.Event()     # main() swaps in scrape_hub_client.stop_flag(), set on SIGINT / SIGTERM
 
 
 def tokens(html):
@@ -106,7 +101,7 @@ def kl_body(p, get):
             rows.append((urljoin(p["url"], a["href"]), tds, n))
     recs = []
     for url, tds, n in rows:
-        if stop:
+        if stop.is_set():
             break
         m = get(url)
         if m is None:
@@ -191,13 +186,13 @@ def reader_method(p):
 
 def main(run_fn=None, task="councillors"):
     """The pool loop; depts.py reuses it with its own run_fn and failure kind."""
+    global stop
     run_fn = run_fn or run
-    from scrape_hub_client import HubClient
+    from scrape_hub_client import HubClient, count_request, stop_flag
     project = os.environ["SCRAPE_POOL_PROJECT"]
     deadline = time.time() + float(os.environ.get("SCRAPE_MAX_HOURS", "1")) * 3600 - 300
     hub = HubClient(project, job_index=int(os.environ.get("SCRAPE_JOB_INDEX", 0)), total_jobs=int(os.environ.get("SCRAPE_TOTAL_JOBS", 1)))
-    signal.signal(signal.SIGINT, on_signal)
-    signal.signal(signal.SIGTERM, on_signal)
+    stop = stop_flag()
     s = requests.Session()
     s.verify = trust()
     s.headers.update(HEADERS)
@@ -242,16 +237,12 @@ def main(run_fn=None, task="councillors"):
                 url = "http://" + url[len("https://"):]
                 r = s.request(method, url, data=data, headers=headers, timeout=(20, 90))
         except requests.RequestException:
-            hub.metric("http_error")
-            hub.error()
+            count_request(hub, None)                             # http_error
             return None
-        hub.metric("n_http")
-        hub.metric("t_http_s", time.time() - t)
+        listing = method == "PROPFIND" and r.status_code == 207    # a WebDAV folder listing: a good answer, counted like a 200
+        count_request(hub, 200 if listing else r.status_code, time.time() - t)   # n_http, t_http_s, http_<code>, block on 403/429/503
         time.sleep(max(0.5, hub.settings.get("delay_ms", 0) / 1000))
-        if r.status_code != 200 and not (method == "PROPFIND" and r.status_code == 207):    # 207: a WebDAV folder listing
-            hub.metric(f"http_{r.status_code}")
-            if r.status_code in (403, 429, 503):
-                hub.block()
+        if r.status_code != 200 and not listing:
             return None
         if not r.encoding or r.encoding.lower() == "iso-8859-1":
             r.encoding = r.apparent_encoding or "utf-8"
@@ -260,7 +251,7 @@ def main(run_fn=None, task="councillors"):
     get.hub = hub      # readers that keep their source files in the bucket (cforms/tn.py) read them back through the hub
 
     try:
-        while time.time() < deadline and not stop:
+        while time.time() < deadline and not stop.is_set():
             if hub.settings.get("paused"):
                 time.sleep(30)
                 continue
@@ -340,7 +331,7 @@ def main(run_fn=None, task="councillors"):
                     hub.failure(task, item["key"], f"hub refused: {e}"[:200], url=url)
                     hub.complete([item["key"]], "failed", error=f"hub refused: {e}"[:200])
                     break
-        hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
+        hub.close("finished" if not stop.is_set() else "failed", "" if not stop.is_set() else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])
         raise

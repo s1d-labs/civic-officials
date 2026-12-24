@@ -53,8 +53,8 @@ import io
 import json
 import os
 import re
-import signal
 import sys
+import threading
 import time
 import unicodedata
 import zipfile
@@ -89,12 +89,7 @@ EMAIL = re.compile(r"(?i)[a-z0-9._%+\-]+\s*(?:@|\[\s*at\s*\]|\(\s*at\s*\)|\{\s*a
                    r"\(\s*dot\s*\))\s*[a-z0-9\-]+)+")
 DIGIT_JOIN = re.compile(r"(?<=\d)[ \t\-–/().]{1,3}(?=\d)")
 DATE = re.compile(r"(?<!\d)\d{1,2}[./\-]\d{1,2}[./\-](?:19|20)\d{2}(?!\d)")
-stop = False
-
-
-def on_signal(*_):
-    global stop
-    stop = True
+stop = threading.Event()     # main() swaps in scrape_hub_client.stop_flag(), set on SIGINT / SIGTERM
 
 
 # ---- text helpers
@@ -625,13 +620,13 @@ def bad_copy(s, raw):
 # ---- the pool loop
 
 def main():
+    global stop
     import requests
-    from scrape_hub_client import HubClient
+    from scrape_hub_client import HubClient, stop_flag
     project = os.environ["SCRAPE_POOL_PROJECT"]
     deadline = time.time() + float(os.environ.get("SCRAPE_MAX_HOURS", "1")) * 3600 - 300
     hub = HubClient(project, job_index=int(os.environ.get("SCRAPE_JOB_INDEX", 0)), total_jobs=int(os.environ.get("SCRAPE_TOTAL_JOBS", 1)))
-    signal.signal(signal.SIGINT, on_signal)
-    signal.signal(signal.SIGTERM, on_signal)
+    stop = stop_flag()
     s = requests.Session()
 
     def fetch(src):
@@ -651,7 +646,7 @@ def main():
             return None
         return r.content
     try:
-        while time.time() < deadline and not stop:
+        while time.time() < deadline and not stop.is_set():
             if hub.settings.get("paused"):
                 time.sleep(30)
                 continue
@@ -669,7 +664,7 @@ def main():
                 hub.complete([item["key"]], "failed", error="; ".join(errors)[:200])
             else:
                 hub.complete([item["key"]], "done", fetched=n)
-        hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
+        hub.close("finished" if not stop.is_set() else "failed", "" if not stop.is_set() else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])
         raise
@@ -679,7 +674,7 @@ def run_item(item, fetch, record, failure=None, metric=None):
     """Audit every source of one item. fetch(source) -> the stored (gzip) bytes or None. Returns (records written, errors)."""
     n, errors = 0, []
     for s in item["payload"].get("sources", []):
-        if stop:
+        if stop.is_set():
             break
         raw = fetch(s)
         why = "copy not in the bucket" if raw is None else ""

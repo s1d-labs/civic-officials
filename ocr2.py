@@ -19,23 +19,18 @@ import hashlib
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 import requests
 
 DPI = 300
-stop = False
+stop = threading.Event()     # main() swaps in scrape_hub_client.stop_flag(), set on SIGINT / SIGTERM
 _reader = {}
 BEST = "https://github.com/tesseract-ocr/tessdata_best/raw/main/script/{}.traineddata"
-
-
-def on_signal(*_):
-    global stop
-    stop = True
 
 
 def sh(cmd):
@@ -160,7 +155,7 @@ def read_item(p, pdf_bytes):
         with open(pdf, "wb") as f:
             f.write(pdf_bytes)
         for page in p["pages"]:
-            if stop:
+            if stop.is_set():
                 break
             png = render(pdf, page, tmp)
             if not png:
@@ -191,14 +186,14 @@ def fetch_doc(hub, key):
 
 
 def main():
-    from scrape_hub_client import HubClient
+    global stop
+    from scrape_hub_client import HubClient, stop_flag
     project = os.environ["SCRAPE_POOL_PROJECT"]
     deadline = time.time() + float(os.environ.get("SCRAPE_MAX_HOURS", "1")) * 3600 - 600
     hub = HubClient(project, job_index=int(os.environ.get("SCRAPE_JOB_INDEX", 0)), total_jobs=int(os.environ.get("SCRAPE_TOTAL_JOBS", 1)))
-    signal.signal(signal.SIGINT, on_signal)
-    signal.signal(signal.SIGTERM, on_signal)
+    stop = stop_flag()
     try:
-        while time.time() < deadline and not stop:
+        while time.time() < deadline and not stop.is_set():
             if hub.settings.get("paused"):
                 time.sleep(30)
                 continue
@@ -232,7 +227,7 @@ def main():
                 try:
                     for rid, data in recs:
                         hub.record(rid, data)
-                    if not recs or (why and stop):
+                    if not recs or (why and stop.is_set()):
                         hub.failure("ocr2", item["key"], why or "stopped", doc=p.get("doc"))
                         hub.complete([item["key"]], "failed", error=(why or "stopped")[:200])
                     elif len(recs) < len(p["pages"]):
@@ -242,7 +237,7 @@ def main():
                     break
                 except requests.RequestException:
                     time.sleep(30 * (attempt + 1))
-        hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
+        hub.close("finished" if not stop.is_set() else "failed", "" if not stop.is_set() else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])
         raise
