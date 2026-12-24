@@ -32,8 +32,9 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; s1d-labs public records; +htt
 PLAIN_UA = "s1d-labs-public-records/1.0 (+https://labs.s1d.me)"
 MAX_PAGES = 25          # pages fetched per site (home page and candidates; AJAX pages are counted apart)
 MAX_AJAX = 300          # ww_pages calls per site
-# A site that fails from a GitHub runner usually refuses foreign IPs: it goes to the -in project (Indian proxies), which retries.
-RETRY = os.environ.get("SCRAPE_POOL_PROJECT", "").endswith(("-in", "-geo", "-platforms", "-found", "-bigcities"))
+# A failed site is tried MAX_ATTEMPTS times, then the item is closed as given up. This holds for the direct projects too (their sites also
+# go to the -in project): the hub counts every failed item as work, so a project that never takes its failed items back gets workers that
+# start, find nothing and exit, without end (districts, dm-abroad, police, ulbs: 80,000 empty starts a day, 2026-12-25).
 MAX_ATTEMPTS = 3
 # A web server's own placeholder, not the site: through the Indian proxies an https failure fell back to http:// and got these
 # pages (193 sites in civic-officials-in, 2026-11-09: Rajasthan, Assam, Odisha district portals), which ended as "done" with 0 rows.
@@ -239,14 +240,14 @@ def main():
                 if hub.settings.get("paused"):
                     items = None
                 else:
-                    items = hub.claim(1, steal=True, retry_failed=RETRY)
+                    items = hub.claim(1, steal=True, retry_failed=True)
             if items is None:
                 time.sleep(30)
                 continue
             if not items:
                 return
             item = items[0]
-            if item.get("attempts", 0) > MAX_ATTEMPTS:     # down from India too (checked 2026-11-09): stop spending proxy time on it
+            if item.get("attempts", 0) > MAX_ATTEMPTS:     # stop spending runner and proxy time on it
                 with lock:
                     hub.failure("site", item["key"], f"gave up after {MAX_ATTEMPTS} attempts", url=item["payload"]["url"])
                     hub.complete([item["key"]], "done", fetched=0)
