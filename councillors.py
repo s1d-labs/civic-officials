@@ -8,6 +8,7 @@ body or one file. Payload: {"url", "kind", "state", ...}. Kinds:
   ("seed_items"); civic-india/hub_register.sh then queues them. Readers that can list their bodies offer items(get).
 - "form-<xx>": a state reader in cforms/<xx>.py (Punjab, Rajasthan, Telangana, Himachal ...): fetch(payload, get) with
   get(url, method="GET", data=None, headers=None) on one requests session (cookies kept), returning (records, files, why).
+  Records together with a reason (why) = a partial answer: it is stored and the item is tried again, up to "max_attempts".
 Records: one per member ("councillor:<state>:<ward code or body:ward>"). Every answer is kept in the bucket under councillors/<state>/.
 `python councillors.py --local '<payload json>'` runs one item without the hub.
 """
@@ -119,6 +120,8 @@ def kl_body(p, get):
                   "method": "html page (labels on the member's detail page)"})
         key = d.get("ward_code") or f"{p['lb_id']}:{d.get('ward_no') or len(recs)}"
         recs.append((f"councillor:KL:{key}", d))
+    if recs and len(recs) < len(rows):
+        return recs, files, f"{len(rows) - len(recs)} of {len(rows)} member pages were not read"
     return recs, files, "" if recs else ("no members" if not rows else "member pages did not answer")
 
 
@@ -279,7 +282,8 @@ def main(run_fn=None, task="councillors"):
                 # a layer server or page that never answered is no finished item (last-gaps 2026-11-15: three WB AMRUT WFS items
                 # ended "done" with 0 records): such items end "failed"; the hub stops retrying them after its attempt cap
                 hard = item["payload"].get("fail_hard") or item["payload"].get("reader") in FAIL_HARD_READERS
-                hub.complete([item["key"]], "failed" if hard else "done", fetched=0,
+                # no fetched=0 here: an earlier attempt can have stored a part of the records, and their count stays on the item
+                hub.complete([item["key"]], "failed" if hard else "done",
                              **({"error": f"gave up after {tries} attempts (no answer)"} if hard else {}))
                 continue
             before = set(getattr(s, "unverified_hosts", ()))
@@ -328,11 +332,16 @@ def main(run_fn=None, task="councillors"):
                         hub.upload_many(files[i:i + 100])
                     for rid, data in recs:
                         hub.record(rid, data)
-                    if why and not n_data:
+                    # records and a reason = a partial answer: what was read is stored and the item is tried again. The last attempt
+                    # ends it "done", because some sources never give the rest
+                    if why and (not n_data or item.get("attempts", 0) < tries):
                         hub.failure(task, item["key"], why, url=url)
-                        hub.complete([item["key"]], "failed", error=why)
+                        hub.complete([item["key"]], "failed", error=why, fetched=n_data or None)
                     else:
-                        hub.complete([item["key"]], "done", fetched=n_data)
+                        note = f"partial after {tries} attempts: {why}" if why else ""
+                        if note:
+                            hub.failure(task, item["key"], note, url=url)
+                        hub.complete([item["key"]], "done", error=note, fetched=n_data)
                     break
                 except requests.RequestException:  # same item again after a pause; records are keyed, so a repeat is harmless
                     time.sleep(30 * (attempt + 1))
