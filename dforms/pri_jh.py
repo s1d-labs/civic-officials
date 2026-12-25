@@ -20,7 +20,7 @@ Items (task depts):
   (Tesseract hin+eng on the ruled grid, cforms/hr.py, one image per column: the same reader as cforms/ce_jh.py, which reads
   the municipal Prapatra-23). GitHub runners, no proxy, never this server.
 Records (type pri_member, dforms/_pri.py): one per person. src_pos = {"page", "row", "y", "conf", "cells"}.
-Record ids: pri:pri_jh:<district slug>:<level>:<constituency key>[:<n>].
+Record ids: pri:pri_jh:<district slug>:<level>:<constituency key>[:p<page>r<row>] (page and row: no number read, or a repeated key).
 """
 import concurrent.futures
 import hashlib
@@ -181,7 +181,10 @@ def build(found):
     for d in found:
         rid = record_id(d)
         k = seen[rid] = seen.get(rid, 0) + 1
-        out.append(_pri.record(MODULE, rid + (f":{k}" if k > 1 else ""), **d))
+        # no constituency number read, or an id that this item has already: the row's page and place, because the same id can
+        # come from another 10-page item of the district and would replace this record
+        at = d["src_pos"]
+        out.append(_pri.record(MODULE, rid + (f":p{at['page']}r{at['row']}" if k > 1 or rid.endswith("row") else ""), **d))
     return out
 
 

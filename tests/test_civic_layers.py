@@ -621,3 +621,10 @@ def test_health_py(monkeypatch):
     p = seed("civic_health_py")[0]["payload"]
     got, _, why = m.fetch(p, fake_get({p["url"]: "civic_health_py_layout.txt"}))
     assert len(got) == len(recs) == 12 and not why
+
+
+def test_pollst_hr_number_up_keeps_the_columns():
+    m = mod("civic_pollst_hr")
+    lines = ["     Naloi        Govt. School       Village Naloi", "   12             East Wing"]
+    up = m.number_up(lines)
+    assert up[0].startswith("12   Naloi") and up[1] == " " * 18 + "East Wing"

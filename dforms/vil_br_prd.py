@@ -15,7 +15,8 @@ How a row is read (pdftotext -layout, else pypdf layout): a line that starts wit
 into cells at gaps of 2+ spaces, and every phone number (6-12 digits) is cut out as a cell of its own. The text cells before the
 first phone are [block,] gram panchayat, secretary (3+ cells: the first is the block; 2: no block). After that, each name cell and
 the phone after it belong to the next post in the order above. A post without a phone keeps its name; a phone without a name
-keeps the phone. Rows with no name at all (phones only: the names stand on other lines in a few sheets) are counted, not kept.
+keeps the phone. Rows with no name at all (phones only: the names stand on other lines in a few sheets) are counted (rows_skipped
+of the trail record), not kept.
 A heading line is a line that is not a row and has "BPRO" in it: it starts a section; its text before "BPRO" gives district and
 block when it has two cells ("District…Araria", "Block…Araria", "जिला-SUPAUL", "प्रखंड - Raghopur"); the 10-digit number after
 "BPRO" is the BPRO's mobile (kept on each record of the section as bpro_phone, with the heading text).
@@ -190,11 +191,13 @@ def parse(text, url=""):
                 row = split_row(m.group(2))
                 if row is None:
                     stats["rows_without_names"] += 1
+                    provenance.skipped("phones without a name")
                     continue
                 row.update(page=pg, line=ln, raw=raw, serial=m.group(1))
                 cur["rows"].append(row)
             elif m:
                 stats["rows_without_names"] += 1
+                provenance.skipped("phones without a name")
             elif re.search(r"(?i)bpro", raw):
                 d, b, ph = heading(raw)
                 sections.append(cur)
@@ -266,7 +269,7 @@ def fetch(p, get):
     if f.content[:5] != b"%PDF-":
         return [], files, "the list file is not a PDF"
     files.append((f"depts/{MODULE}/ps_ea_ta_acc.pdf", f.content, "application/pdf"))
-    recs, stats = parse(_field.pdf_text(f.content), link)
+    recs, _ = parse(_field.pdf_text(f.content), link)
     src = provenance.at(f, link)
     for _, d in recs:
         d.update(src)

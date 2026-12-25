@@ -62,6 +62,15 @@ def links(html, base):
     return off, teh
 
 
+def pdf_words(html, base):
+    """{pdf address (as _field.pdf_links gives it): the 300 characters before its first link + the link's own text}."""
+    out = {}
+    for m in re.finditer(r'(?is)<a[^>]+href="([^"]+\.pdf)"[^>]*>(.*?)</a>', html or ""):
+        out.setdefault(urljoin(base, m.group(1).replace("&amp;", "&")),
+                       html[max(0, m.start(1) - 300):m.start(1)] + " " + re.sub(r"<[^>]+>", " ", m.group(2)))
+    return out
+
+
 def read_pdf(content, url, p, host):
     recs, has_text = V.parse(content, url, dict(p, tag=p.get("tag")))
     out = []
@@ -99,9 +108,10 @@ def fetch(p, get):
         html = a.text
         q = dict(p, tag=tag, page=u)
         recs += V.parse_html(html, q, u, module=MODULE)
+        near = pdf_words(html, u)
         for f in _field.pdf_links(html, u):
             fu = urlparse(f)
-            words = unquote(fu.path) + " " + html[max(0, html.find(f) - 300):html.find(f)]
+            words = unquote(fu.path) + " " + near.get(f, "")
             if f in seen_pdf or NOT_LINK.search(unquote(fu.path)) or not (LINK.search(words) or u in off):
                 continue
             seen_pdf.add(f)

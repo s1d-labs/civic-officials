@@ -59,7 +59,7 @@ def test_sikkim_fetch_pages():
         asked.append(u)
         return R(pages[u]) if u in pages else None
     recs, files, why = st_sk_portal.fetch(st_sk_portal.items()[0]["payload"], get)
-    assert not why and len(files) >= 5 and st_sk_portal.EMP.format(n=3) in asked
+    assert why.startswith("no answer from employees page 3, ") and len(files) >= 5 and st_sk_portal.EMP.format(n=3) in asked
     assert len(recs) == 70 + 12 + 6 + 4 + 4
 
 

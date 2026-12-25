@@ -115,9 +115,10 @@ def ocr_cells(pdf, pg, boxes, tmp, dpi=400):
         with open(base + ".pgm", "rb") as f:
             img = f.read()
     except OSError:
-        return ["" for _ in boxes]
+        img = b""
     m = re.match(rb"P5\s+(\d+)\s+(\d+)\s+255\s", img)
     if not m:
+        tess.FAILED.append(f"page {pg} (no page image)")          # the item's reason: these cells were not read
         return ["" for _ in boxes]
     width, height, off = int(m.group(1)), int(m.group(2)), m.end()
     paths = []

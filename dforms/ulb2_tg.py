@@ -212,10 +212,11 @@ def fetch_tgnew(p, get):
     if not slug:
         return [], [_esw.keep(MODULE, _esw.slug(p["body"]) + "-home", r.content)], "no town slug"
     base = p["url"].rstrip("/") + "/" + slug + "/"
-    recs, files, seen = [], [], set()
+    recs, files, seen, lost = [], [], set(), []
     for page in ("chairperson", "organizational-chart", "contact"):
         a = get(base + page)
         if a is None:
+            lost.append(page)
             continue
         files.append(_esw.keep(MODULE, f"{_esw.slug(p['body'])}-{page}", a.content))
         if page == "contact":
@@ -231,7 +232,7 @@ def fetch_tgnew(p, get):
                                         method="html page (contact)", **dict(common(p), source=base + page)))
         else:
             recs += cards(a.text, dict(p, page_url=base + page), page, seen)
-    return recs, files, "" if recs else "no rows"
+    return recs, files, f"no answer from {', '.join(lost)}" if lost else "" if recs else "no rows"
 
 
 def parse_ghmc(html, p):

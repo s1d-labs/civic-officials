@@ -10,7 +10,8 @@
   party, votes, runner-up, runner-up party, runner-up votes, difference. Each cell is printed as separate text runs at fixed x
   positions (one run per wrapped line), so the runs are put into columns by x and into rows by the S.No runs. All 250 wards
   (the scan above gave 127; MyNeta 248: no winner for 162 Tigri and 178 Tughlakabad Extension). Same record ids as the scan,
-  so these records replace its OCR rows. No OCR.
+  and the hub keeps the last write: so the seed file lists only this source, not the scan (its three items were
+  dl-mcd2022-p1, -p7 and -p13). No OCR.
 - "bye2025": Delhi Gazette list of the 12 wards of the bye-election of 30.11.2025. The Hindi half is in a legacy font; the
   English half has a clean text layer, read with pdftotext -layout.
 The 2022 winner of a ward that had a bye-election gets the id suffix "-2022" (payload bye_wards); the bye winner holds the
@@ -45,6 +46,8 @@ def party(s):
         return "Bharatiya Janata Party"
     if re.search(r"AAM|AADM|ADMI|AAP", t):
         return "Aam Aadmi Party"
+    if re.search(r"NATIONALISTC", t):
+        return "Nationalist Congress Party"
     if re.search(r"CONG|NATIONALC|^INDIANNATIONAL$", t):
         return "Indian National Congress"
     if re.search(r"FORWARD|BLOC", t):
@@ -170,10 +173,12 @@ def parse_row(text):
 
 
 def scan_page(p, pdf, page, tmp, state):
+    """state: {"last": the last ward read, "unread": rows seen since then that could not be read}."""
     out = []
     for k, text in enumerate(strips(hr.render(pdf, page, tmp), tmp, page, p.get("lang", "eng")), 1):
         got = parse_row(text)
         if not got:
+            state["unread"] = state.get("unread", 0) + bool(re.search(r"\d", text))      # the heading row has no digit
             continue
         (sr, wd), wname, res, name, pty = got
         if state.get("last") is None:           # first row of an item that starts inside the file: trust the reading
@@ -182,9 +187,21 @@ def scan_page(p, pdf, page, tmp, state):
             ward = int(wd or sr)
         else:
             nxt = int(state["last"]) + 1
-            # rows run 1..250 in order and Sr. No = Ward No: take the reading that fits the order, else the order itself
-            ward = next((int(v) for v in (wd, sr) if v and int(v) == nxt), nxt)
-        state["last"] = ward
+            # rows run 1..250 in order and Sr. No = Ward No: take the reading that fits the order (rows that could not be read
+            # leave a gap), or that both columns give, else the order itself; after an unread row the order is not known
+            read, gap = [int(v) for v in (wd, sr) if v], state.get("unread", 0)
+            fits = [v for v in read if nxt <= v <= nxt + gap]
+            if fits:
+                ward = min(fits)
+            elif len(read) == 2 and read[0] == read[1] > nxt:
+                ward = read[0]
+            elif not gap:
+                ward = nxt
+            else:
+                provenance.skipped("ward number not read after an unread row")
+                state["unread"] = gap + 1
+                continue
+        state["last"], state["unread"] = ward, 0
         # source trail: k = the row's place among the page's ruled rows (top to bottom), its OCR text as read
         out.append(record(p, ward, wname, res, name, pty, page, "ocr", {"row": k, "line_text": text}))
     return out

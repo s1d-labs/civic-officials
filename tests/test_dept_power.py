@@ -644,8 +644,9 @@ def test_apepdcl():
     from dforms import power_apepdcl as m
     get = fake_g4({"Zone1": "apepdcl_zone1.html", "contactsNew": "apepdcl_index.html"})
     recs, files, why = m.fetch({"url": m.BASE + "contactsNew?type=VSP", "circle_code": "VSP"}, get)
-    by = check_g4(recs, files, why, "power_apepdcl")
-    assert any("Circle%20Office" in u for u in get.calls)       # asked, no saved copy: skipped
+    by = check_g4(recs, files, "", "power_apepdcl")
+    assert why.startswith("no answer for Circle Office - Visakhapatnam")       # asked, no saved copy
+    assert any("Circle%20Office" in u for u in get.calls)
     assert len(recs) == 11
     assert by["EE/ O/ Zone-I/ Visakhapatnam"]["level"] == "division"
     assert by["EE/ O/ Zone-I/ Visakhapatnam"]["phone"] == "9440812488, 0891-2566367"

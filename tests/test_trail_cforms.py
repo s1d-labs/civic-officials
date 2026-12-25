@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 import provenance
 from cforms import cn_hr, cw_mp, dl, gj, hr, mh, tn, tn_text, upch
 
@@ -251,3 +253,20 @@ def test_aspnet_readers_name_the_answer_by_hash():
     if recs:
         d = recs[0][1]
         assert d["src_pos"] == {"table_id": "GridView1", "row": 2} and d["src_sha256"] == hashlib.sha256(a.encode()).hexdigest()
+
+
+@pytest.mark.parametrize("name", ["mh_gztext", "mh_scan", "mh_np"])
+def test_mh_gazette_readers_name_the_pdf(name, monkeypatch):
+    """The form, the search answer and the PDF have one address: the record names the PDF by its bytes."""
+    import importlib
+    m, pdf = importlib.import_module("cforms." + name), b"%PDF-1.4 x"
+    monkeypatch.setattr(mh, "tools", lambda *a: True)
+    monkeypatch.setattr(mh, "get_pdf", lambda p, get: (pdf, ""))
+    monkeypatch.setattr(m, "parse", lambda f, p: [("councillor:MH:x:1", {"lgd_code": "1"})])
+    p = {"url": mh.SEARCH, "gazette_date": "19/01/2026", "match": "x"}
+    d = m.fetch(p, lambda *a, **k: None)[0][0][1]
+    assert (d["src_url"], d["src_sha256"]) == (mh.SEARCH, hashlib.sha256(pdf).hexdigest())
+    if name == "mh_np":
+        monkeypatch.setattr("cforms.tn.stored", lambda p, get: pdf)
+        d = m.fetch({**p, "stored": "a/b.pdf"}, lambda *a, **k: None)[0][0][1]
+        assert d["src"] == {"sha256": hashlib.sha256(pdf).hexdigest(), "url": mh.SEARCH, "file": "a/b.pdf"} and "src_url" not in d

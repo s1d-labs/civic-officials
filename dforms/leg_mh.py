@@ -6,9 +6,8 @@ Germany. The legislature's NeVA site (mhla.neva.gov.in) lists only 4 members (20
 Names only: AC number and name, member's name, party (pages 2-9 in English; pages 10-19 repeat the schedule in Marathi, which
 the reader skips). No phone, no email, no address. Columns: the reader takes each row's own column starts and adds the wrapped
 lines below it (name and party often take two lines). The notification is from the general election: a later by-election is not
-in it. The reader needs poppler's pdftotext (the India pool servers have it): pypdf's layout puts one space between a long
-name and its party, so the columns run together (2026-11-11: 214 of 288 rows wrong). On a GitHub runner the item fails and
-goes back to the queue (as dforms/leg_mp.py). One queue item = the PDF. Record ids: dept:leg_mh:MH-AC-<no>.
+in it. The reader needs poppler's pdftotext and installs it on a GitHub runner (as dforms/leg_mp.py): pypdf's layout puts one
+space between a long name and its party, so the columns run together (2026-11-11: 214 of 288 rows wrong). One queue item = the PDF. Record ids: dept:leg_mh:MH-AC-<no>.
 """
 import re
 
@@ -28,7 +27,7 @@ DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 
 
 def items(get=None):
-    return [{"key": f"{MODULE}-gazette", "payload": {"reader": MODULE, "url": URL, "state": "MH", "india_only": True}}]     # pdftotext: the India servers have it, the GitHub runners do not
+    return [{"key": f"{MODULE}-gazette", "payload": {"reader": MODULE, "url": URL, "state": "MH", "india_only": True}}]
 
 
 def rows(pages, where=None):
@@ -90,13 +89,14 @@ def parse(pages, url=URL):
 
 
 def fetch(p, get):
-    from dforms import _pdftext
+    from dforms import _pdfcells, _pdftext
     r = get(p["url"])
     if r is None:
         return [], [], "no answer"
     files = [_leg.keep(MODULE, "15-Assembly-24-11-2024", r.content, "pdf")]
     if r.content[:5] != b"%PDF-":
         return [], files, "not a pdf"
+    _pdfcells.ensure_poppler()
     pages, engine = _pdftext.layout_pages(r.content)
     if engine != "pdftotext":
         return [], files, "needs pdftotext: pypdf joins the name and party columns of this PDF"

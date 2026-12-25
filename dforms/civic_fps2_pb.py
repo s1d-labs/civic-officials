@@ -101,15 +101,16 @@ def fetch(p, get):
     if r is None:
         return [], [], "no office list"
     files = [_esw.keep(MODULE, f"afso-{code}", r.content)]
-    recs, seen = [], set()
+    recs, seen, lost = [], set(), []
     for oc, oname in offices(r.text):
         a = get(f"{BASE}/fps_aso_details.action", method="POST", data={"dist_code": code, "office_code": oc, "status": "T"},
                 headers=FORM)
         if a is None:
+            lost.append(oname)
             continue
         files.append(_esw.keep(MODULE, f"fps-{code}-{oc}", a.content))
         for rid, d in _civic.tag(parse(a.text, code, oc, oname, district), a, f"{BASE}/fps_aso_details.action"):
             if rid not in seen:                               # a shop shows once, under its first office
                 seen.add(rid)
                 recs.append((rid, d))
-    return recs, files, "" if recs else "no rows"
+    return recs, files, f"no answer for {', '.join(lost)}" if lost else "" if recs else "no rows"

@@ -159,6 +159,15 @@ def roles(cells):
     return out
 
 
+def name_source(recs, content):
+    """Source trail of get_pdf(): the PDF is the answer of the third request to the same search url (POST "View"), so each record
+    names it by its bytes."""
+    sha = hashlib.sha256(content).hexdigest()
+    for _, d in recs:
+        d.update({"src_url": SEARCH, "src_sha256": sha})
+    return recs
+
+
 def get_pdf(p, get):
     """Search the gazette's day, find the notice by its listed text, post its "View" back: the PDF bytes or None."""
     from bs4 import BeautifulSoup
@@ -350,8 +359,4 @@ def fetch(p, get):
         with open(pdf, "wb") as f:
             f.write(content)
         recs = parse(pdf, p)
-    # the PDF is the answer of the third request to the same search url (POST "View"): name it by its bytes
-    sha = hashlib.sha256(content).hexdigest()
-    for _, d in recs:
-        d.update({"src_url": SEARCH, "src_sha256": sha})
-    return recs, files, "" if recs else "no members read"
+    return name_source(recs, content), files, "" if recs else "no members read"

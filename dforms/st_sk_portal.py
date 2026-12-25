@@ -107,21 +107,26 @@ def items(get=None):
 
 
 def fetch(p, get):
-    files, recs = [], []
+    files, recs, lost = [], [], []
     t = get(TEL)
     phones = {}
     if t is not None and t.status_code == 200:
         files.append(_esw.keep(MODULE, "telephone-directory", t.content))
         phones, recs = parse_tel(t.text, TEL)
+    else:
+        lost.append("telephone-directory")
     h = get(p.get("url") or HOD)
-    if h is None or h.status_code != 200:
-        return recs, files, "head-of-departments page: no answer"
-    files.append(_esw.keep(MODULE, "head-of-departments", h.content))
-    recs = parse_hod(h.text, p.get("url") or HOD, phones) + recs
+    if h is not None and h.status_code == 200:
+        files.append(_esw.keep(MODULE, "head-of-departments", h.content))
+        recs = parse_hod(h.text, p.get("url") or HOD, phones) + recs
+    else:
+        lost.append("head-of-departments")
     d = get(DC)
     if d is not None and d.status_code == 200:
         files.append(_esw.keep(MODULE, "district-collectors", d.content))
         recs += parse_dc(d.text, DC)
+    else:
+        lost.append("district-collectors")
     e = get(EMP_FIRST)
     if e is not None and e.status_code == 200:
         files.append(_esw.keep(MODULE, "employees-1", e.content))
@@ -132,7 +137,10 @@ def fetch(p, get):
             u = EMP.format(n=n)
             r = get(u)
             if r is None or r.status_code != 200:
+                lost.append(f"employees page {n}")
                 continue
             files.append(_esw.keep(MODULE, f"employees-{n}", r.content))
             recs += parse_emp(r.text, u)
-    return recs, files, "" if recs else "no rows"
+    else:
+        lost.append("employees")
+    return recs, files, f"no answer from {', '.join(lost)}" if lost else "" if recs else "no rows"

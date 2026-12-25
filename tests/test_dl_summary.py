@@ -28,3 +28,23 @@ def test_summary_rows_and_numbers():
     assert r[ids + "163-2022"]["status"].startswith("seat filled again")
     for d in r.values():
         assert int(d["votes"]) - int(d["runner_up_votes"]) == int(d["margin"])
+
+
+def test_scan_keeps_the_ward_number_after_an_unread_row(monkeypatch):
+    """Each unread row moved the ward number of every row below it down by one."""
+    row = "{0} {1} NARELA GENERAL RAM LAL AAM AADMI PARTY".format
+    monkeypatch.setattr(dl.hr, "render", lambda *a: "")
+
+    def wards(*texts):
+        monkeypatch.setattr(dl, "strips", lambda *a: texts)
+        return [d["ward_no"] for _, d in dl.scan_page({"url": "u"}, "x", 1, "", {"last": 0})]
+    assert wards("Sr. No Ward No Name", row(1, 1), "2 2 BAN", row(3, 3), row(4, 4)) == ["1", "3", "4"]
+    assert wards(row(1, 1), "2 2 BAN", row(8, 3), row(4, 9)) == ["1", "3", "4"]         # one of the two columns is misread
+    assert wards(row(1, 1), "2 2 BAN", row(9, 8), row(4, 4)) == ["1", "4"]              # no number that fits: left out, not guessed
+    assert wards(row(1, 1), row(7, 9), row(3, 3)) == ["1", "2", "3"]                    # no unread row: the order gives the number
+
+
+def test_the_scan_does_not_replace_the_summary():
+    import json
+    seeds = json.loads((DATA.parent.parent / "seeds" / "ocr_councillors_dl.json").read_text())
+    assert [i["key"] for i in seeds] == ["dl-bye2025", "dl-summary2022"]

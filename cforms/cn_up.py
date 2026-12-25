@@ -37,7 +37,8 @@ SOURCES = {
     "gorakhpur": {"url": "https://gorakhpurnagarnigam.up.gov.in/parsadlist.aspx", "body_en": "Gorakhpur", "body": "नगर निगम गोरखपुर",
                   "district": "Gorakhpur"}}
 PARTIES = [(r"भ0?\s*जा0?\s*पा0?|भा0?\s*ज0?\s*पा0?|भाजपा", "Bharatiya Janata Party"), (r"^स0?\s*पा0?$|समाजवादी", "Samajwadi Party"),
-           (r"ब0?\s*स0?\s*पा0?|बसपा", "Bahujan Samaj Party"), (r"कांग्रेस|कॉंग्रेस", "Indian National Congress"),
+           (r"ब0?\s*स0?\s*पा0?|बसपा", "Bahujan Samaj Party"), (r"(राष्ट्रवादी|नेशन\S*स्ट)\s*क", "Nationalist Congress Party"),
+           (r"कांग्रेस|कॉंग्रेस", "Indian National Congress"),
            (r"निर्दलीय", "Independent"), (r"आप$|आम आदमी", "Aam Aadmi Party"), (r"ए0?\s*आई0?\s*एम", "AIMIM")]
 # Kruti Dev text: father/husband words and party words that anchor the Lucknow columns
 KD_FATHER = re.compile(r"(?<!\S)(Jh|Lo0|Lo-|Jherh|eks0|Mk0|lS0)\s")

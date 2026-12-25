@@ -298,6 +298,8 @@ def fix_party(s):
     s = clean(s)
     if re.search(r"Bh\w*\s*J\w*|Janat|Bharat", s, re.I):
         return "Bharatiya Janata Party"
+    if re.search(r"Nationalist\s*Cong", s, re.I):
+        return "Nationalist Congress Party"
     if re.search(r"Cong|Nation\w* C", s, re.I):
         return "Indian National Congress"
     if re.search(r"Indep|ndep|ndcp", s, re.I):

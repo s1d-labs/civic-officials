@@ -2,7 +2,7 @@
 copies of ahilyanagar.maharashtra.gov.in/en/ and /en/circle-officer-and-talathi/ (saved 2026-11-12) and the Jamkhed tahsil PDF
 (tests/data/vil_mh_talathi_jamkhed.pdf) standing in for every tahsil PDF. No test touches the network."""
 
-from esw_common import ROOT, fake_get, mod
+from esw_common import Answer, ROOT, fake_get, mod
 
 M = "vil_portal"
 HOME = "https://ahilyanagar.maharashtra.gov.in/en/"
@@ -38,3 +38,18 @@ def test_html_patwari_table():
     s = [d for _, d in recs if d["level"] == "village"]
     assert len(s) == 1 and s[0]["post"] == "Patwari" and s[0]["area"] == "12 - बरगी" and s[0]["name"] == "रामलाल पटेल"
     assert s[0]["phone"] == "9425012345" and s[0]["villages"] == ["बरगी", "खमरिया"] and s[0]["state"] == "MP"
+
+
+def test_pdfs_are_chosen_by_their_own_link():
+    """A relative link was looked up by its absolute address, so any PDF of a page with the word Talathi was taken; the text of a link
+    did not count."""
+    u, page = "https://x.nic.in/", "https://x.nic.in/tahsil/"
+    html = (f'<a href="{page}">Tahsil</a>', "<p>Talathi office</p>" + "." * 400 + '<a href="/a.pdf">Budget</a>' + "." * 400
+            + '<a href="/b.pdf">Talathi</a>' + "." * 400 + '<a href="https://x.nic.in/c.pdf?a=1&amp;b.pdf">Patwari</a>')
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        return Answer(html[url == page].encode(), url) if url in (u, page) else None
+    mod(M).fetch({"url": u}, get)
+    assert asked == [u, page, "https://x.nic.in/b.pdf", "https://x.nic.in/c.pdf?a=1&b.pdf"]

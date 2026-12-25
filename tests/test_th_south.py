@@ -113,7 +113,7 @@ def test_th_tn_officers_with_names_poonamallee():
     # Officers Details with a name column (S.No | name | designation | mobile | e-mail | work), full search answer 2026-11-13:
     # the reader used to keep the first row only (2 of the 8 data rows). Now every row: 6 officers, 2 vacant posts.
     recs, files, why = tn_run("poonamallee", "th_tn_poonamallee_en.json")
-    assert why == ""
+    assert why == "no answer to the search for ஆணையாளர்"               # only the English search is in the fake
     d = {v["post"]: v for _, v in recs if v.get("post_from") == "directory"}
     assert set(d) == {"ASSISTANT EXECUTIVE ENGINEER (I/C)", "ASSISTANT REVENUE OFFICER", "TOWN PLANNING OFFICER", "MANAGER",
                       "ACCOUNTANT", "SANITARY OFFICER", "SANITARY INSPECTOR"}      # the commissioner row: the head record has it

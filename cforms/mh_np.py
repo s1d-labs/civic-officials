@@ -234,8 +234,9 @@ def parse(pdf, p):
 
 
 def fetch(p, get):
-    from cforms.tn import stored
+    from cforms.tn import mark_stored, stored
     content = stored(p, get)
+    from_bucket = content is not None
     if content is None:
         content, why = mh.get_pdf(p, get)
         if content is None:
@@ -249,6 +250,10 @@ def fetch(p, get):
         with open(pdf, "wb") as f:
             f.write(content)
         recs = parse(pdf, p)
+    if from_bucket:
+        mark_stored(recs, p, content)
+    else:
+        mh.name_source(recs, content)
     want = {b["lgd_code"] for b in p.get("bodies") or []}
     got = {r["lgd_code"] for _, r in recs}
     why = "" if recs else "no members read"

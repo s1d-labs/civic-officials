@@ -37,6 +37,11 @@ def test_sub4_kl_block_table():
     recs, files, why = m.fetch(p, get)
     assert why == "" and len(files) == 3
     check_records(recs, "sub4_kl_lsg", "rural_development")
+    no_mail = fake_get({p["url"]: "sub4/kl_b060100_home.html", staff_url: "sub4/kl_b060100_staff.html"})
+    assert m.fetch(p, no_mail)[2] == "no answer from /en/emails"
+    no_staff = fake_get({p["url"]: "sub4/kl_b060100_home.html", f"{KL}/en/emails": "sub4/kl_b060100_emails.html"})
+    recs1, _, why = m.fetch(p, no_staff)                    # the office block and its mailboxes stay
+    assert len(recs1) == 12 and why == "no answer from /en/page/officials-and-employees"
     d = dict(recs)
     head = d["dept:sub4_kl_lsg:b060100:1"]
     assert (head["name"], head["post"], head["level"], head["phone"], head["office_phone"], head["office_email"]) == \

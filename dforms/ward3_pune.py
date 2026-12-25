@@ -82,4 +82,4 @@ def fetch(p, get):
             why.append(f"{name}: not a json list")
             continue
         recs += _ward.tag(parse(rows, url), r, url, METHOD)
-    return recs, files, "; ".join(why) if not recs else ""
+    return recs, files, "; ".join(why)

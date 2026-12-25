@@ -289,10 +289,11 @@ def fetch(p, get):
         return [], [], "no answer"
     home = r.text
     files.append(_esw.keep(MODULE, f"{p['code'].lower()}-home", home))
-    staff = []
+    staff, lost = [], []
     for u in staff_links(home, p["url"], host):
         s = get(u)
         if s is None:
+            lost.append(urlparse(u).path)
             continue
         files.append(_esw.keep(MODULE, f"{p['code'].lower()}-{_esw.slug(urlparse(u).path)}", s.text))
         staff += [(f, sp, u) for f, sp in people(s.text)]
@@ -302,5 +303,7 @@ def fetch(p, get):
     if e is not None:
         files.append(_esw.keep(MODULE, f"{p['code'].lower()}-emails", e.text))
         off, subs = office(e.text)
+    else:
+        lost.append(urlparse(emails_url).path)
     recs = build(p, staff, off, subs, emails_url)
-    return recs, files, "" if recs else "no staff rows"
+    return recs, files, f"no answer from {', '.join(lost)}" if lost else "" if recs else "no staff rows"

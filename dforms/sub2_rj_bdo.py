@@ -31,7 +31,8 @@ METHOD = "pdf text pieces by position (pypdf, ruled columns) + Kruti Dev map"   
 MODULE = "sub2_rj_bdo"
 URL = ("https://jankalyanfile.rajasthan.gov.in/WebMyWayFiles/Department/PDF/DEPTContactDetail/2026/Sep/"
        "DEPTContactDetail373745a5-0193-41ea-9ee3-1629f3edf43a.pdf")
-LIST_DATE = "2026-08-17"
+LIST_DATE = "2026-08-17"        # of the list at URL; a newer list gives its own date (list_date)
+MONTHS = ["जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितम्बर", "अक्टूबर", "नवम्बर", "दिसम्बर"]
 # left borders of the columns (points); the ruled pages put double rules at 77/82, 203/208 ... 977/982
 BORDERS = [0, 80, 205, 268, 350, 426, 502, 574, 624, 671, 741, 781, 833, 2000]
 ROLES = ["sn", "name", "home", "ps_hi", "district", "ps", "cadre", "order", "selection", "mobile", "std", "office", "email"]
@@ -184,7 +185,30 @@ def phones(mobile, std, office):
     return ", ".join(out)
 
 
-def build(rs, source=URL):
+def cadre(parts):
+    """"RRDS-PR" stands in plain capitals between the Kruti Dev values ("vkjMh,l&12" -> "आरडीएस-12")."""
+    t = text(parts)
+    return t if re.fullmatch(r"[A-Z][A-Z0-9 .()/-]*", t) else hindi(parts)
+
+
+def list_date(content):
+    """The date of the list, printed above the table of page 1 ("fnukad 17 vxLr] 2026" = 17 August 2026), as ISO; None when it is not readable."""
+    from pypdf import PdfReader
+
+    from dforms._util2_pdfgrid import page_parts
+    reader = PdfReader(io.BytesIO(content))
+    texts, _, _ = page_parts(reader, reader.pages[0])
+    first = max((y for x, y, t in texts if col(x) == 0 and re.fullmatch(r"\d{1,3}", t.strip())), default=0)
+    head = hindi([t for _, y, t in sorted(texts, key=lambda t: (-t[1], t[0])) if y > first + 12])
+    m = re.search(r"दिनांक\s*:?\s*(\d{1,2})\s*(?:([ऀ-ॿ]+)|[./-]\s*(\d{1,2})\s*[./-])[\s,\]]*(20\d\d)", head)
+    if not m:
+        return None
+    name = (m.group(2) or "").replace("ंब", "म्ब").replace("क्तू", "क्टू")
+    month = MONTHS.index(name) + 1 if name in MONTHS else int(m.group(3) or 0)
+    return f"{m.group(4)}-{month:02d}-{int(m.group(1)):02d}" if 1 <= month <= 12 else None
+
+
+def build(rs, source=URL, date=LIST_DATE):
     recs, seen = [], set()
     for r in rs:
         ps_src = re.sub(r"\s*\(.*?\)\s*", " ", text(r.get("ps"))).strip(" ,.-")
@@ -207,7 +231,7 @@ def build(rs, source=URL):
         recs.append(_esw.record(MODULE, key, dept="rural_development", level="block", area=ps, area_regional=hindi(r.get("ps_hi")),
                                 district=district, district_code=code, state="RJ", name=name,
                                 post="Vikas Adhikari (Block Development Officer)", phone=phone, email=email, source=source,
-                                last_updated=LIST_DATE, vacant=True if vacant else None, cadre=hindi(r.get("cadre")),
+                                last_updated=date, vacant=True if vacant else None, cadre=cadre(r.get("cadre")),
                                 home_district=text(r.get("home")), office=ps_src if ps_src != ps else None,
                                 list_no=r.get("sn"), src_pos=r.get("_pos")))
     return recs
@@ -228,7 +252,7 @@ def fetch(p, get):
         if content[:5] != b"%PDF-":
             return [], [], "not a pdf"
         files = [(f"depts/{MODULE}/vikas-adhikari-list.pdf", content, "application/pdf")]
-    recs = build(rows(content), url)
+    recs = build(rows(content), url, list_date(content) or (LIST_DATE if url == URL else None))
     src = {"src": provenance.file_src(content, url, key)} if key else {"src_url": url}
     for _, d in recs:
         d.update(src)
