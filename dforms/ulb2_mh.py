@@ -51,6 +51,8 @@ DISTRICTS = ("AHILYANAGAR AHMEDNAGAR AKOLA AMRAVATI BEED BHANDARA BULDHANA CHAND
              "SINDHUDURG SOLAPUR THANE WARDHA WASHIM YAVATMAL AURANGABAD").split() + ["CHHATRAPATI SAMBHAJI NAGAR",
                                                                                 "CHHATRAPATI SAMBHAJINAGAR", "CHH. SAMBHAJINAGAR",
                                                                                 "CHH. SAMBHAJI NAGAR"]
+SEC_ROW = re.compile(rf"(?:^|(?<=\s))(\d{{1,3}})\s+{DIVISIONS}\s")
+SEC_ROWS = 288                   # rows of President.pdf
 RES = re.compile(r"^(GEN|GENERAL|BCC|OBC|NAMAPRA|SC|ST)$")
 GENDER = re.compile(r"^(F|M|MALE|FEMALE)$")
 
@@ -90,14 +92,13 @@ def page_starts(content):
 def sec_rows(text, first=1, where=None):
     """[{sr, division, district, body, reservation, name, gender, votes}] from the plain text of President.pdf (rows from Sr. No.
     `first` on; a test sample may start in the middle). where: a list; when given, it gets (character offset, row text) per row."""
-    out, pos, n = [], 0, first
+    out, n = [], first
     starts = []
-    while True:
-        m = re.compile(rf"(?:^|\s){n}\s+{DIVISIONS}\s").search(text, pos)
-        if not m:
-            break
-        starts.append((n, m.start() + (m.group(0)[0].isspace()), m.end(), m.group(1)))
-        pos, n = m.end(), n + 1
+    for m in SEC_ROW.finditer(text):
+        sr = int(m.group(1))
+        if n <= sr < n + 10:         # a row that cannot be read (its number or division word) must not end the list
+            starts.append((sr, m.start(1), m.end(), m.group(2)))
+            n = sr + 1
     for i, (sr, _s, e, div) in enumerate(starts):
         raw = text[_s:starts[i + 1][1] if i + 1 < len(starts) else len(text)]
         chunk = text[e:starts[i + 1][1] if i + 1 < len(starts) else len(text)].split()
@@ -214,6 +215,10 @@ def fetch(p, get, module=MODULE):
             return [], files, "not a PDF"
         if kind == "sec_president":
             recs = parse_sec(r.content, p["url"])
+            got = {d["sec_sr"] for _, d in recs}
+            lost = [str(n) for n in range(1, max(got | {SEC_ROWS}) + 1) if n not in got]
+            if recs and lost:
+                return recs, files, f"{len(lost)} rows not read: Sr. No. {', '.join(lost[:20])}"
         else:
             recs = parse_order(plain_text(r.content)[0], p.get("district"), p["url"], p["state"], module)
     else:

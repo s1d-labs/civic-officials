@@ -180,6 +180,25 @@ def test_ulb2_mh_sec_president_district_words_and_unopposed():
     assert m.LGD[m.lgd_key("SOLAPUR", "MANGALWEDH A")] == "251580" and m.LGD[m.lgd_key("CHH. SAMBHAJI NAGAR", "SILLOD")] == "297092"
 
 
+def test_ulb2_mh_sec_president_goes_on_after_a_row_it_cannot_read(monkeypatch):
+    m = mod(MH)
+    text = (DATA / "ulb2_mh_president.txt").read_text()
+    good = m.sec_rows(text)
+    bad = text.replace(" 4 AMRAVATI ", " 4 AMRAVTI ").replace(" 7 AMRAVATI ", " AMRAVATI ")
+    assert m.sec_rows(bad) == [r for r in good if r["sr"] not in (4, 7)]
+    monkeypatch.setattr(m, "plain_text", lambda content: (bad, None))
+    monkeypatch.setattr(m, "page_starts", lambda content: [0])
+    p = seed_MH(MH)[0]["payload"]
+
+    def get(url):
+        return Answer(b"%PDF-1", url)
+    recs, _, why = m.fetch(p, get)
+    assert len(recs) == 7 and why.startswith("281 rows not read: Sr. No. 4, 7, 10, 11")
+    monkeypatch.setattr(m, "SEC_ROWS", 9)
+    monkeypatch.setattr(m, "plain_text", lambda content: (text, None))
+    assert m.fetch(p, get)[2] == ""
+
+
 def test_ulb2_mh_fetch_not_pdf():
     p = seed_MH(MH)[0]["payload"]
     recs, files, why = mod(MH).fetch(p, fake_get({p["url"]: "ulb2_mh_nashik_mc.html"}))
