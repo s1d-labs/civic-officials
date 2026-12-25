@@ -68,7 +68,7 @@ def test_sub_od_rti_directory():
     r, p = _rti()
     get = fake_get({p["url"]: "sub/od_rti_district2.html", _sec(2089, 10): "sub/od_rti_baliapal_s10.html"})
     recs, files, why = r.fetch(p, get)
-    assert why == "" and files[0][0] == "depts/sub_od_rti/district-2.html.gz"
+    assert why == "no answer for 5 of 6 offices" and files[0][0] == "depts/sub_od_rti/district-2.html.gz"
     _check(recs, "sub_od_rti")
     d = dict(recs)
     t = d["dept:sub_od_rti:OD-03020201:tahasildar"]
@@ -85,7 +85,9 @@ def test_sub_od_rti_pio_fallback():
     get = fake_get({p["url"]: "sub/od_rti_district2.html", _sec(2089, 7): "sub/od_rti_baliapal_s7.html"})
     recs, files, why = r.fetch(p, get)
     d = dict(recs)
-    assert why == "" and len(d) == 3
+    assert why == "no answer for 6 of 6 offices" and len(d) == 3
+    empty = lambda url, method="GET", data=None, headers=None: get(url, method, data, headers) or Answer(b"<html></html>", url)
+    assert r.fetch(p, empty)[2] == ""                   # an office without officer rows is not a missing one
     faa = d["dept:sub_od_rti:OD-03020201:tahasildar"]
     assert faa["rti_role"].startswith("1st Appellate Authority") and faa["phone"] == "8895800985"
     assert d["dept:sub_od_rti:OD-03020201:establishment-officer"]["rti_role"].startswith("Assistant Public Information Officer")

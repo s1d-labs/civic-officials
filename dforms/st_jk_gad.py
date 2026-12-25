@@ -120,17 +120,19 @@ def fetch_list(p, get, kind):
     r = get(url)
     if r is None or r.status_code != 200:
         return [], [], "no answer"
-    files, recs = [_esw.keep(MODULE, f"{kind}-get", r.content)], []
+    files, recs, missed = [_esw.keep(MODULE, f"{kind}-get", r.content)], [], []
     for cadre in (p.get("cadres") or list(CADRES)) if kind == "ias" else [""]:
         html, sel = r.text, {}
         if kind == "ias":
             sel = {"ddlout": cadre}
             r1 = get(url, method="POST", data=post_form(html, "ddlout", {**sel, "ddlPageSize": "10", "ddlPageNumb": "0"}))
             if r1 is None or r1.status_code != 200:
+                missed.append(f"cadre {cadre}")
                 continue
             html = r1.text
         r2 = get(url, method="POST", data=post_form(html, "ddlPageSize", {**sel, "ddlPageSize": "100", "ddlPageNumb": "0"}))
         if r2 is None or r2.status_code != 200:
+            missed.append(f"cadre {cadre}" if cadre else "page 1")
             continue
         html = r2.text
         files.append(_esw.keep(MODULE, f"{kind}-{cadre or 'all'}-1", r2.content))
@@ -138,6 +140,7 @@ def fetch_list(p, get, kind):
         for pg in range(1, min(n_pages(html), MAX_PAGES)):
             rp = get(url, method="POST", data=post_form(html, "ddlPageNumb", {**sel, "ddlPageSize": "100", "ddlPageNumb": str(pg)}))
             if rp is None or rp.status_code != 200:
+                missed.append(f"{f'cadre {cadre} ' if cadre else ''}page {pg + 1}")
                 break
             html = rp.text
             files.append(_esw.keep(MODULE, f"{kind}-{cadre or 'all'}-{pg + 1}", rp.content))
@@ -148,6 +151,8 @@ def fetch_list(p, get, kind):
         if rid not in seen:
             seen.add(rid)
             out.append((rid, d))
+    if missed:
+        return out, files, f"no answer: {', '.join(missed)}"
     return out, files, "" if out else "no rows"
 
 

@@ -6,10 +6,11 @@ import pytest
 
 import councillors
 import directory
-from cforms import br, br_head, ka, pri_ka, pri_kl
+from cforms import br, br_head, cp_gj, ka, pri_ka, pri_kl
 from dforms import (_esw, civic_health_in, court_dcourts, emerg_fire_dl, leg_od, leg_tg, police2n_dir, police3_cg,
-                    police_s3waas, pri_br, pri_mp, pri_uk, psall_s3waas, st_ap_portal, st_br_police,
-                    st_div_pages, st_div_s3waas, sub2_ap, sub2_cg, sub4_mp_jp, ulb2_as, ulb_as, ward2n_pimprichinchwad, water_dl)
+                    police_pb, police_s3waas, pri_br, pri_mp, pri_uk, psall_s3waas, sho_ka, st_ap_portal, st_br_police, st_div_pages,
+                    st_div_s3waas, st_jk_gad, sub2_ap, sub2_cg, sub4_mp_jp, town3_od_wp, ulb2_as, ulb_as, ward2n_pimprichinchwad,
+                    ward3_agra, water_dl)
 from esw_common import DATA, Answer
 
 
@@ -371,3 +372,82 @@ def test_s3waas_police_reads_the_pages_after_a_missing_one(reader):
     del pages[S3_POLICE + "page/2/"]
     recs, _, why = reader.fetch(p, answers(pages))
     assert [d["area"].split()[0] for _, d in recs] == ["Alpha", "Gamma"] and why == f"no answer from page 2 of {S3_POLICE}"
+
+
+# ---- Gujarat councillor contacts
+def test_cp_gj_names_the_pages_without_an_answer():
+    page = "<a onclick=\"openModel('p', '', 'A B', 'Ward 1', 'X', '', '9876543210', '', '')\">".encode()
+    p = {"body": "Bhavnagar", "layout": "bmc", "url": "u"}
+    recs, _, why = cp_gj.fetch(p, answers({"u?page=1": page, "u?page=2": b"<html>"}))
+    assert len(recs) == 1 and why == ""
+    recs, _, why = cp_gj.fetch(p, answers({"u?page=1": page}))
+    assert len(recs) == 1 and why == "no answer from page 2"
+    assert cp_gj.fetch(p, answers({}))[2] == "no answer from page 1"
+
+
+def test_cp_gj_counts_the_surat_members_without_an_answer():
+    d = {k: (DATA / "cp" / f"cp_gj_smc_{k}.html").read_bytes() for k in ("list", "nav", "detail")}
+    details = []
+
+    def get(url, method="GET", data=None, headers=None):
+        k = "list" if url.endswith("Corp_list") else "nav" if url.endswith("Navigate") else "detail"
+        if k == "detail":
+            details.append(url)
+            if len(details) == 1:
+                return None
+        return Answer(d[k], url)
+    p = {"body": "Surat", "layout": "smc", "url": "https://x/Corporation/Corp_list"}
+    n = len(cp_gj.smc_list(d["list"].decode()))
+    recs, _, why = cp_gj.fetch(p, get)
+    assert len(recs) == n - 1 and why == f"1 of {n} member pages did not answer"
+
+
+# ---- town office staff on two pages
+def test_town3_names_the_staff_page_without_an_answer():
+    p = next(i["payload"] for i in town3_od_wp.items() if i["payload"]["site"] == "dhenkanalmunicipality.com")
+    pages = {u: (DATA / "town3" / f"od_dhenkanal_{n}.html").read_bytes() for u, n in zip(p["pages"], (171, 173))}
+    del pages[p["pages"][1]]
+    recs, _, why = town3_od_wp.fetch(p, answers(pages))
+    assert recs and why == f"no answer from {p['pages'][1]}"
+
+
+# ---- Punjab and Karnataka police
+def test_police_pb_names_the_office_type_without_an_answer():
+    url = police_pb.details_url("25883", "PSOC")
+    recs, _, why = police_pb.fetch({"district_code": "25883"}, answers({url: (DATA / "police_pb_psoc.json").read_bytes()}))
+    assert recs and why == "WOMEN_PS: no answer"
+
+
+def test_sho_ka_names_the_page_without_an_answer():
+    base = "https://haveripolice.karnataka.gov.in"
+    p = {"site": "haveripolice", "url": base + "/en", "district": "Haveri", "pages": ["/a/en", "/b/en"]}
+    pages = {base + "/a/en": (DATA / "sho" / "ka_haveri_officers.html").read_bytes()}
+    recs, _, why = sho_ka.fetch(p, answers(pages))
+    assert recs and why == f"no answer from {base}/b/en"
+    pages[base + "/b/en"] = b"<html></html>"
+    assert sho_ka.fetch(p, answers(pages))[2] == ""
+
+
+# ---- Jammu and Kashmir IAS / JKAS lists
+@pytest.mark.parametrize("kind, down, reason", [("kas", 3, "no answer: page 3"), ("ias", 1, "no answer: cadre A"), ("kas", 0, "")])
+def test_jk_gad_names_the_cadre_or_page_without_an_answer(kind, down, reason):
+    html, posts = (DATA / "st_jk_kas_p100.html").read_bytes(), []
+
+    def get(url, method="GET", data=None, headers=None):
+        if method == "POST":
+            posts.append(data)
+        return None if method == "POST" and len(posts) == down else Answer(html, url)
+    recs, _, why = st_jk_gad.fetch({"url": "u", "list": kind, "cadres": ["A", "B"]}, get)
+    assert recs and why == reason
+
+
+# ---- Agra
+def test_agra_zones_page_without_an_answer():
+    contact = ("<table><tr><td></td><td>नाम</td><td>पदनाम</td><td>मोबाइल</td></tr>"
+               "<tr><td></td><td>श्री क</td><td>जोनल अधिकारी छत्ता जोन</td><td>9876543210</td></tr></table>").encode()
+    pages = {ward3_agra.URL: contact}
+    recs, _, why = ward3_agra.fetch({"url": ward3_agra.URL}, answers(pages))
+    assert why == "no answer from the zones-wards page" and recs[0][1]["wards_note"] == "zones-wards page did not answer"
+    pages[ward3_agra.ZONES_URL] = b"<html></html>"
+    recs, _, why = ward3_agra.fetch({"url": ward3_agra.URL}, answers(pages))
+    assert why == "" and recs[0][1]["wards_note"] == "zone not on the zones-wards page"
