@@ -511,6 +511,9 @@ def test_goa():
     assert recs[0][0] == "dept:police_ga:anjuna-police-station"
     assert d["name"] == "SURAJ H. GAWAS" and d["rank"] == "Police Inspector" and d["mobile"] == "7875756027"
     assert d["email"] == "pianjuna@goapolice.gov.in" and d["address"].startswith("Anjuna Police Station")
+    lines = ("Anjuna", "INCHARGE:", "Contact No:", "Mobile No: 7875756027", "Fax No:", "Email: a[at]b[dot]in")
+    d = m.parse('<div class="journal-content-article">' + "".join(f"<p>{x}</p>" for x in lines) + "</div>", url)[0][1]
+    assert d["phone"] == d["mobile"] == "7875756027" and not {"name", "landline", "fax"} & set(d)       # an empty field stays empty
     check_seed(m.M)
 
 
