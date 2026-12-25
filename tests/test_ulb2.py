@@ -459,6 +459,17 @@ def test_ulb2_dl_ndmc():
     assert dict(recs)["dept:ulb2_dl:DL-new-delhi-new-delhi-municipal-council-secretary-d-member"]["role"] == "member"
 
 
+def test_ulb2_nw_office_phone_from_text():
+    """Until 2026-12-25 only the first character of the number was looked at, so a site without a tel: link had no phone."""
+    office = mod("_ulb2_nw").office
+    assert office("<p>Contact No: 01262-248 610 Fax 1</p><p>Phone: 01975-260111</p>") == ("", "01262-248 610")
+    assert office("<p>Phone: 01975-260111</p><a href='tel:01975-260222'>call</a>") == ("", "01975-260222")
+    assert office("<p>Contact us</p>") == ("", "")
+    p = {"url": "https://x.in/", "body": "Meham", "district": "Rohtak"}
+    recs, _, why = mod("_ulb2_nw").crawl(p, lambda u: Answer(b"<h1>Municipal Committee Meham</h1><p>Contact No: 01257-233010</p>", u), "ulb2_hr", "HR")
+    assert why == "" and [(d["post"], d["phone"]) for _, d in recs] == [("Office", "01257-233010")]
+
+
 def test_ulb2_nw_table_rows_phone_columns():
     html = ("<table><tr><th>Name</th><th>Designation</th><th>Phone</th><th>Mobile</th><th>Ward No.</th></tr>"
             "<tr><td>A B</td><td>President</td><td>01972-222222</td><td>9418000000</td><td>--</td></tr>"

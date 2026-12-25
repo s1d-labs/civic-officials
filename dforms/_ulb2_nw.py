@@ -115,7 +115,7 @@ def office(html):
     tels = [a["href"][4:] for a in soup.find_all("a", href=True) if a["href"].lower().startswith("tel:")]
     text = _esw.clean(soup.get_text(" "))
     email = _esw.emails(" ".join(mails)) or _esw.emails(" ".join(re.findall(r"(?i)e-?mail(?:\s*id)?\s*:?\s*(\S+)", text)))
-    phone = _esw.phones(tels[0]) if tels else _esw.phones(" ".join(re.findall(r"(?i)(?:contact\s*(?:no|number)|phone)\s*\.?\s*:?\s*([+\d][\d\s()-]{6,})", text))[:1])
+    phone = _esw.phones(tels[0]) if tels else _esw.phones(*re.findall(r"(?i)(?:contact\s*(?:no|number)|phone)\s*\.?\s*:?\s*([+\d][\d\s()-]{6,})", text)[:1])
     if "x" * 5 in email.lower():
         email = ""
     return email.split(", ")[0] if email else "", phone.split(", ")[0] if phone else ""
