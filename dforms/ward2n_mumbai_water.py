@@ -361,32 +361,40 @@ def created_of(content):
 
 def fetch(p, get):
     code = p["ward"]
-    files, pdfs, lists = [], list(p.get("pdfs") or []), []
+    files, pdfs, lists, lost = [], list(p.get("pdfs") or []), [], []
     if not pdfs:
         r = get(p["url"], headers=UA)
-        if r is not None:
+        if r is None:
+            lost.append(p["url"])
+        else:
             pdfs += water_links(r.text)
             frame = km_frame(r.text)
             if frame:
                 f = get(urljoin(BASE, frame), headers=UA)
-                if f is not None:
+                if f is None:
+                    lost.append("the folder frame")
+                else:
                     files.append(_esw.keep(MODULE, f"{slug(code)}-folder", f.content))
                     pdfs += water_links(f.text)
                     uri = folder_uri(f.text)
                     if uri:                     # the whole folder (the frame shows 15 files a page)
                         d, ents = dav_list(get, uri)
-                        if d is not None:
+                        if d is None:
+                            lost.append("the folder list")
+                        else:
                             files.append(_esw.keep(MODULE, f"{slug(code)}-folder-dav", d.content, "xml"))
                         for name, u, is_dir in ents:
                             if is_dir and WATER.search(name):
                                 d2, sub = dav_list(get, unquote(re.sub(r"^https?://[^/]+/irj/go/km/docs", "", u)))
+                                if d2 is None:
+                                    lost.append(u)
                                 ents += [e for e in sub if not e[2]]
                         pdfs += [u for name, u, is_dir in ents if not is_dir and name.lower().endswith(".pdf") and WATER.search(name)]
                         lists += [u for name, u, is_dir in ents if not is_dir and name.lower().endswith(".pdf") and MAILLIST.search(name)]
     found = bool(pdfs)
     pdfs = list(dict.fromkeys(pdfs)) or ([] if lists else guesses(code))
     recs, seen, tried = [], set(), []
-    for i, u in enumerate(pdfs[:4]):
+    for i, u in enumerate(pdfs):
         a = get(u, headers=UA)
         if a is None or not a.content.startswith(b"%PDF"):
             tried.append(u)
@@ -405,6 +413,8 @@ def fetch(p, get):
             recs += _ward.tag(parse_maillist(a.content, u, code, seen, created_of(a.content)), a, u)
     if not recs and not pdfs and not lists:
         return recs, files, "no water PDF and no employee email list in the ward's KM folder"
-    why = "" if recs else (f"no rows in {len(pdfs) - len(tried)} PDF(s)" if len(tried) < len(pdfs[:4]) else
-                           "no water PDF found: " + ", ".join(tried))
+    if recs:         # a guessed address without a file is no miss; a listed one is
+        lost += tried if found or lists else []
+        return recs, files, f"not read: {', '.join(lost)}" if lost else ""
+    why = f"no rows in {len(pdfs) - len(tried)} PDF(s)" if len(tried) < len(pdfs) else "no water PDF found: " + ", ".join(tried)
     return recs, files, why
