@@ -568,3 +568,16 @@ def test_mp_ocr_gap_round3():
                                     '<td>जिल्हाधिकारी नांदेड अर्धापूर नगर पंचायत</td><td><a href="javascript:__doPostBack(\'g\',\'View$0\')">V</a></td></tr>'
                                     '<tr><td><a href="javascript:__doPostBack(\'g\',\'Page$2\')">2</a></td></tr></table>')
     assert rows[0]["date"] == "25/01/2022" and pages == ["Page$2"]
+
+
+@pytest.mark.parametrize("ocr", [lambda box, tmp: cw_cg.ocr_cells("x.pdf", 2, box, tmp), lambda box, tmp: gj.ocr_boxes("x.pdf", 2, box, tmp, "guj")])
+def test_page_without_an_image_is_in_the_reason(ocr, tmp_path, monkeypatch):
+    """pdftoppm makes a broken page image: before, the cells came back empty and the item ended as done without the names."""
+    import tess
+
+    def pdftoppm(cmd, **k):
+        for n in ("p2", "page2"):
+            (tmp_path / f"{n}.pgm").write_bytes(b"")
+    monkeypatch.setattr(cw_cg.subprocess, "run", pdftoppm)
+    monkeypatch.setattr(tess, "FAILED", [])
+    assert ocr([(0, 0, 9, 9)], str(tmp_path)) == [""] and "page 2" in tess.error_reason()

@@ -232,6 +232,7 @@ def ocr_boxes(pdf, page, boxes, tmp, lang, dpi=300, psm=6):
         img = f.read()
     m = re.match(rb"P5\s+(\d+)\s+(\d+)\s+255\s", img)
     if not m:
+        tess.FAILED.append(f"page {page} (no page image)")
         return ["" for _ in boxes]
     width, height, off = int(m.group(1)), int(m.group(2)), m.end()
     paths = []
