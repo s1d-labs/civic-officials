@@ -64,6 +64,9 @@ def test_mp_diary_division_and_district_grids():
     assert col["post"] == "Collector" and col["email"] == "dmsheopur@nic.in" and col["district_code"] == "431"
     sp = g["dept:st_mp_diary:48:1:4"]
     assert sp["dept"] == "police" and sp["phone"] == "222400" and sp["phone_residence"] == "222401"
+    for grid, office, post in ((r, "लो.नि.वि.", "Chief Engineer / Superintending Engineer PWD"), (g, "लो.नि.वि.", "Executive Engineer PWD"),
+                               (r, "लो.स्वा.यां.", "Chief Engineer / Superintending Engineer PHED"), (g, "लो.स्वा.यां.", "Executive Engineer PHED")):
+        assert {d["post"] for d in grid.values() if d["post_regional"].endswith(office)} == {post}
     codes = {d.get("district_code") for d in g.values()}
     assert len(codes) == 53 and None not in codes     # the page lists 53 of the 55 districts (2026-11-06 copy)
 
