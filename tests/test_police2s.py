@@ -132,6 +132,14 @@ def test_mp_tables():
     check_seed("police2s_mp")
 
 
+def test_police_email_cells():
+    from dforms._police import email
+    assert email("sp@x.gov.in, dsp@x.gov.in") == email("sp[at]x[dot]gov[dot]in dsp[at]x[dot]gov[dot]in") == "sp@x.gov.in, dsp@x.gov.in"
+    assert email("Email: SP@x.in") == email("sp@x.in (Office)") == email("sp @ x.in") == email("sp@x.in.") == "sp@x.in"
+    assert email("adgp-vac@x.gov.inadgp-bieo@x.gov.in") == "adgp-vac@x.gov.in, adgp-bieo@x.gov.in"      # two lines of a PDF cell
+    assert email("-") is None and email("") is None and email(None) is None
+
+
 # --- Telangana: more S3WaaS district pages ---------------------------------------------------------------------------------
 def test_tg_s3waas():
     u = "https://kamareddy.telangana.gov.in/public-utility-category/police/"

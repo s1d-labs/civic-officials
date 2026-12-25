@@ -76,10 +76,20 @@ def phones(*cells):
     return ", ".join(out) or None
 
 
+_EMAIL = re.compile(r"[^@\s:=()<>\[\]\"]+@[^@\s:=()<>\[\]\"]+\.[a-z]{2,}", re.I)
+
+
 def email(s):
-    s = deobfuscate(clean(s) or "")
-    s = re.sub(r"\s+", "", s)
-    return s.lower() if re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", s, re.I) else None
+    """The addresses of a cell, lower case, joined by ", ", or None. Spaces inside a part that is one address are the source's
+    ("sp @ x.in"); other text next to an address ("Email: a@x.in") is left out."""
+    out = []
+    s = re.sub(r"(@[^@\s]+?\.(?:in|com))(?=[^@\s.,;/|][^@\s]*@)", r"\1 ", deobfuscate(clean(s) or ""))    # "a@x.gov.inb@x.gov.in"
+    for part in re.split(r"[,;/|]", s):
+        whole = re.sub(r"\s+", "", part)
+        for e in [whole] if _EMAIL.fullmatch(whole) else _EMAIL.findall(part):
+            if e.lower() not in out:
+                out.append(e.lower())
+    return ", ".join(out) or None
 
 
 def rec(module, key, **f):
