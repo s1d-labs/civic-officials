@@ -4,6 +4,7 @@ THREADS downloads run at once, and the copies come back in the order asked, so a
 are asked once per project for up to LINKS_PER_CALL keys. Only a 404 says that a copy is not in the bucket. Any other answer, or no
 answer, is a temporary fault: the download is tried again after a growing pause, until RETRY_S after the first fault of the call.
 A copy that then still does not come is an Unavailable, and the task must end its item as failed, so that the hub gives it out again.
+While the hub throttles the project (many 403 / 429 / 503 answers in the last minutes, all workers counted), one download runs at once.
 """
 import random
 import threading
@@ -68,7 +69,8 @@ def read(hub, session, wanted, stopped=lambda: False):
             todo, running, held = deque(wanted[i:i + LINKS_PER_CALL]), deque(), 0
             urls = links([k for k, _ in todo])
             while todo or running:
-                while todo and len(running) < 2 * THREADS and (not running or held + todo[0][1] <= MAX_HELD):
+                ahead = 1 if hub.settings.get("throttled") else 2 * THREADS
+                while todo and len(running) < ahead and (not running or held + todo[0][1] <= MAX_HELD):
                     key, size = todo.popleft()
                     running.append((key, size, pool.submit(download, key, urls[key])))
                     held += size

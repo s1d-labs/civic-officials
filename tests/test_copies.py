@@ -65,7 +65,10 @@ def pool(tmp_path, monkeypatch):
     monkeypatch.setattr(copies, "PAUSES", (0, 0))
     for task in (audit, bundle):
         monkeypatch.setattr(task, "stop", task.stop)
+    handlers = {n: signal.getsignal(n) for n in (signal.SIGINT, signal.SIGTERM)}      # main() sets its own
     yield hub
+    for n, h in handlers.items():
+        signal.signal(n, h)
     hub.stop()
 
 
@@ -127,7 +130,7 @@ def test_bundle_shard_with_a_temporary_loss_fails_without_a_state(pool, tmp_path
 class FakeHub:
     """Links that name their number, so an old link and a new one differ."""
     def __init__(self):
-        self.asked, self.metric, self.error = [], lambda *a: None, lambda *a: None
+        self.asked, self.settings, self.metric, self.error = [], {}, lambda *a: None, lambda *a: None
 
     def read_urls(self, project, keys):
         self.asked.append((project, keys))
@@ -160,6 +163,25 @@ def test_read_keeps_the_order_and_limits_downloads_and_bytes(monkeypatch):
     assert [(k, int(b)) for k, b in copies.read(hub, Session(), wanted)] == [(k, i) for i, (k, _) in enumerate(wanted)]
     assert max(most) <= copies.THREADS and max(most) > 1 and max(h for h in held if h != 500) <= 100 and 500 in held
     assert [(p, len(ks)) for p, ks in hub.asked] == [("p0", 50), ("p1", 50), ("p0", 12), ("p1", 11)]
+
+
+def test_one_download_at_once_while_the_hub_throttles():
+    hub, lock, now, most = FakeHub(), threading.Lock(), [], []
+
+    class Session:
+        def get(self, url, timeout):
+            with lock:
+                now.append(url)
+                most.append(len(now))
+            time.sleep(0.002)
+            with lock:
+                now.remove(url)
+            return Answer(200, b"x")
+    wanted = [(f"p/{i}", 1) for i in range(40)]
+    hub.settings = {"throttled": True}
+    assert [k for k, _ in copies.read(hub, Session(), wanted)] == [k for k, _ in wanted] and max(most) == 1
+    hub.settings, most[:] = {"throttled": False}, []
+    assert len(list(copies.read(hub, Session(), wanted))) == 40 and max(most) > 1
 
 
 def test_an_old_link_is_replaced(monkeypatch):
