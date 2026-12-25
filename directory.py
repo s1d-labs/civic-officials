@@ -84,8 +84,8 @@ def run(item, get):
         if fmt == "json":
             try:
                 rows = [flat(o) for o in objects(r.json())]
-            except ValueError:
-                rows = []
+            except ValueError:           # an error page with status 200: fail, so that the source is read again
+                return [], files, "not json"
             n = 0
             for oi, cells in enumerate(rows):
                 embedded = [(k, t) for k, v in cells.items() if "<table" in v for t in tables(v)]

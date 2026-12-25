@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import directory
 from cforms import ka, pri_ka
 from dforms import (_esw, civic_health_in, court_dcourts, leg_od, pri_br, pri_mp, st_ap_portal, st_br_police, sub2_ap, sub2_cg, ulb2_as,
                     ulb_as, water_dl)
@@ -211,3 +212,12 @@ def test_assam_bodies_name_the_members_page_without_an_answer(m):
     del pages[p["members"]]
     recs, _, why = m.fetch(p, answers(pages))
     assert recs and why == "no answer /members"
+
+
+# ---- one-answer sources
+def test_directory_json_source_that_answers_with_an_error_page_fails():
+    item = {"key": "k", "payload": {"url": "u", "fmt": "json"}}
+    recs, files, why = directory.run(item, lambda *a: Answer(b"<html>Service unavailable</html>", "u"))
+    assert recs == [] and files and why == "not json"
+    recs, _, why = directory.run(item, lambda *a: Answer(b"[]", "u"))
+    assert [d["type"] for _, d in recs] == ["source"] and why == ""
