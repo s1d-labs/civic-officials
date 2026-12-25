@@ -14,10 +14,6 @@ def _run():
     return dict(recs)
 
 
-def test_ulb_rj_items_match_seed():
-    assert mod(M).items() == json.loads((ROOT / "seeds" / f"dept_{M}.json").read_text())
-
-
 def test_ulb_rj_town_sites():
     r = _run()
     tonk = r["dept:ulb_rj:RJ--tonk-commissioner-nagar-parishad"]

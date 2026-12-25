@@ -519,13 +519,6 @@ def test_power2_pspcl_offices_ncc_fetch():
     assert recs == [] and why == "not a pdf"
 
 
-def test_power2_pspcl_offices_items():
-    from dforms import power2_pspcl_offices as m
-    seeds = json.loads((ROOT / "seeds" / "dept_power2_pspcl_offices.json").read_text())
-    assert [s["key"] for s in seeds] == [i["key"] for i in m.items()]
-    assert all(s["key"].startswith("power2_pspcl_offices:") and s["payload"]["india_only"] is False for s in seeds)
-
-
 def test_water2_pwssb_fetch():
     from dforms import water2_pwssb as m
     calls = []

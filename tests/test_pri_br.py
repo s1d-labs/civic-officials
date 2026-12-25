@@ -21,15 +21,9 @@ def replay(name):
     return get
 
 
-def test_pri_br_seeds():
-    m = mod("pri_br")
-    seeds = json.loads((ROOT / "seeds" / "dept_pri_br.json").read_text())
-    assert seeds == m.items() and len(seeds) == 356 and len({s["key"] for s in seeds}) == 356
-    assert sum(1 for s in seeds if s["payload"]["mode"] == "result") == 352
-    assert {s["payload"]["post"] for s in seeds if s["payload"]["mode"] == "indirect"} == {"1", "2", "3", "4"}
-    members = json.loads((ROOT / "seeds" / "dept_pri_br_members.json").read_text())
-    assert members == m.member_items() and len(members) == 704
-    assert m.METHOD
+def test_pri_br_member_seeds():
+    """test_seeds.py compares dept_pri_br.json with items(); the members file has its own maker."""
+    assert json.loads((ROOT / "seeds" / "dept_pri_br_members.json").read_text()) == mod("pri_br").member_items()
 
 
 def test_pri_br_lgd_match():

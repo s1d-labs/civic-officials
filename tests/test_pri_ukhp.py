@@ -7,13 +7,6 @@ from pri_common import DATA, ROOT, check_pri, fake_get, mod  # noqa: F401
 UK = "https://secresult.uk.gov.in/"
 
 
-def test_pri_uk_seeds():
-    m = mod("pri_uk")
-    seeds = json.loads((ROOT / "seeds" / "dept_pri_uk.json").read_text())
-    assert seeds == m.items() and len(seeds) == 12 and "050" not in {s["payload"]["district_code"] for s in seeds}
-    assert m.METHOD
-
-
 def test_pri_uk_district_flow():
     m = mod("pri_uk")
     p = m.items()[0]["payload"]
@@ -64,12 +57,6 @@ def _hp_get(result):
 def _hp(post):
     m = mod("pri_hp")
     return m, next(i["payload"] for i in m.items() if i["key"] == f"pri_hp:1312:{post}")
-
-
-def test_pri_hp_seeds():
-    m = mod("pri_hp")
-    seeds = json.loads((ROOT / "seeds" / "dept_pri_hp.json").read_text())
-    assert seeds == m.items() and len(seeds) == 60 and len({s["key"] for s in seeds}) == 60
 
 
 def test_pri_hp_pradhan_flow():

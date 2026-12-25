@@ -60,14 +60,3 @@ def test_kl_corporation_items():
     rid, d = recs[0]
     assert rid == "councillor:KL:C01001" and d["party"] == "CPI(M)" and d["ward_no"] == "001"
     assert d["body"] == "Thiruvananthapuram Municipal Corporation" and d["row_ml"][0] == "001"
-
-
-def test_seed_files():
-    for name in ("councillors_ce_mz.json", "councillors_ce_jh.json", "councillors_ce_kl.json"):
-        items = json.loads((SEEDS / name).read_text())
-        keys = [i["key"] for i in items]
-        assert len(keys) == len(set(keys)) and all(k.startswith("ce-") for k in keys)
-        for i in items:
-            p = i["payload"]
-            assert p["url"].startswith("https://") and p["state"] in ("MZ", "JH", "KL")
-            assert p["kind"] in ("pdf", "form-ce_ne", "kl-body")

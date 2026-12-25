@@ -123,12 +123,3 @@ def test_pb_ludhiana(monkeypatch):
 
 
 # ---- seeds ----
-
-def test_seeds_match_items():
-    for st, mod, n in [("dd", blo2_dd, 3), ("mh", blo2_mh, 8), ("pb", blo2_pb, 13)]:
-        seed = json.loads((ROOT / "seeds" / f"blo2_{st}.json").read_text())
-        assert seed == mod.items() and len(seed) == n
-        assert len({i["key"] for i in seed}) == n
-        for i in seed:
-            assert i["key"].startswith("blo2-") and i["payload"]["kind"] == f"form-blo2_{st}"
-            assert i["payload"]["state"] == st.upper() and i["payload"]["url"].startswith("https://")

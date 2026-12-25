@@ -55,8 +55,3 @@ def test_file_item_lists_ocr_items():
     assert recs[0][0] == "seed:dept:pri_jh:6" and seed["type"] == "seed_items" and seed["pages"] == 23
     assert [i["payload"]["pages"] for i in seed["items"]] == [[1, 10], [11, 20], [21, 23]]
     assert all(i["payload"]["stored"].endswith("/depts/pri_jh/6_koderma.pdf") for i in seed["items"])
-
-
-def test_seed_file():
-    from pri_common import ROOT
-    assert json.loads((ROOT / "seeds/dept_pri_jh.json").read_text()) == M.items()

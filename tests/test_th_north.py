@@ -4,14 +4,7 @@ import re
 from esw_common import *  # noqa: F401,F403
 
 
-def _seed(name):
-    return json.loads((ROOT / "seeds" / f"dept_{name}.json").read_text())
-
-
 # ---- th_jk ----
-def test_th_jk_items_match_seed():
-    s = _seed("th_jk")
-    assert mod("th_jk").items() == s and [i["payload"]["part"] for i in s] == ["jammu", "kashmir"]
 
 
 def test_th_jk_jammu():
@@ -47,9 +40,6 @@ def test_th_jk_kashmir_codes():
 
 
 # ---- th_pb ----
-def test_th_pb_items_match_seed():
-    s = _seed("th_pb")
-    assert mod("th_pb").items() == s and len(s) == 114 and all(i["payload"]["lgd_code"] for i in s)
 
 
 def test_th_pb_cards():
@@ -73,11 +63,6 @@ def test_th_pb_cards():
 def _pages():
     raw = (DATA / "th_up_cug_p01_p02.txt").read_text()
     return [(int(a), b) for a, b in re.findall(r"### page (\d+)\n(.*?)(?=### page |\Z)", raw, re.S)]
-
-
-def test_th_up_cug_items_match_seed():
-    s = _seed("th_up_cug")
-    assert mod("th_up_cug").items() == s and len(s) == 4 and s[-1]["payload"]["last"] == 16
 
 
 def test_th_up_cug_rows():

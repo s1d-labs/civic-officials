@@ -8,11 +8,6 @@ def _seed(key):
     return next(i for i in json.loads((ROOT / "seeds" / f"dept_{M}.json").read_text()) if i["key"] == key)
 
 
-def test_ulb_as_items_match_seed():
-    assert mod(M).items() == json.loads((ROOT / "seeds" / f"dept_{M}.json").read_text())
-    assert len(mod(M).items()) == 103
-
-
 def test_ulb_as_office_staff_and_footer():
     p = _seed("ulb_as-silchar")["payload"]
     get = fake_get({p["url"]: "ulb_as_silchar_office_staff.html", p["members"]: "ulb_as_silchar_members.html"})

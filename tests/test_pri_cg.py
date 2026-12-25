@@ -1,20 +1,12 @@
 """Offline tests of the Chhattisgarh PRI reader (dforms/pri_cg.py, SEC 2025 ZP / JP member PDFs saved 2026-11-13).
 The reader needs poppler's pdftotext; the tests skip when it is missing."""
-import json
 import shutil
 
 import pytest
 
-from pri_common import DATA, ROOT, check_pri, fake_get, mod
+from pri_common import DATA, check_pri, fake_get, mod
 
 pytestmark = pytest.mark.skipif(not shutil.which("pdftotext"), reason="needs pdftotext (poppler)")
-
-
-def test_pri_cg_seeds():
-    m = mod("pri_cg")
-    seeds = json.loads((ROOT / "seeds" / "dept_pri_cg.json").read_text())
-    assert seeds == m.items() and len(seeds) == 2 and m.METHOD
-    assert {s["payload"]["level"] for s in seeds} == {"zp", "ps"}
 
 
 def test_pri_cg_zila_members():

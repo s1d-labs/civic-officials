@@ -52,13 +52,6 @@ def test_pri_rj_wrong_samiti():
     assert recs == [] and "not BAYTOO" in why
 
 
-def test_pri_rj_seeds():
-    seeds = json.loads((ROOT / "seeds" / "dept_pri_rj.json").read_text())
-    assert len(seeds) == 457 and len({s["key"] for s in seeds}) == 457
-    assert {s["payload"]["route"] for s in seeds} == {"direct"} and len({s["payload"]["district"] for s in seeds}) == 41
-    assert mod("pri_rj").METHOD
-
-
 # ---------------------------------------------------------------- Haryana
 
 def _hr(name, p):
@@ -101,14 +94,6 @@ def test_pri_hr_garbled_ps():
     m = mod("pri_hr")
     assert m.garbled([(DATA / "pri" / "hr_ambala_ps_p1.txt").read_text()])
     assert not m.garbled([(DATA / "pri" / "hr_ambala_zp.txt").read_text()])
-
-
-def test_pri_hr_seeds():
-    seeds = json.loads((ROOT / "seeds" / "dept_pri_hr.json").read_text())
-    kinds = [s["payload"]["kind"] for s in seeds]
-    assert len(seeds) == 187 and kinds.count("gp") == 143 and kinds.count("zp") == 22 and kinds.count("ps") == 22
-    assert len({s["key"] for s in seeds}) == 187 and len({s["payload"]["district"] for s in seeds}) == 22
-    assert {s["payload"]["route"] for s in seeds} == {"abroad"}
 
 
 # ---------------------------------------------------------------- Punjab
@@ -184,4 +169,3 @@ def test_pri_hr_full_karnal_two_indents():
     assert len(recs) == 950
     assert _langs(recs) == {"hi:head": 45, "hi:member": 431, "en:head": 45, "en:member": 429}
     assert all(d["name"] and d["body_name"] for _, d in recs)
-

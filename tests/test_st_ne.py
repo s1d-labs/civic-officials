@@ -11,7 +11,6 @@ from dforms import (_field, _state, st_ar_whoswho, st_as_secretaries, st_ml_keyc
                     st_sk_portal, st_tr_dirs, st_tr_portal)
 
 DATA = Path(__file__).parent / "data"
-MODULES = [st_ne_page, st_sk_portal, st_tr_portal, st_tr_dirs, st_ml_keycontacts, st_ar_whoswho, st_as_secretaries, st_mn_police]
 
 
 def page(name):
@@ -28,15 +27,6 @@ def trail_ok(recs):
         assert d["src_url"].startswith("http") and d["src_pos"], rid
         assert d["state_code"] and d["dept"], rid
     assert len({rid for rid, _ in recs}) == len(recs)
-
-
-def test_methods_and_seeds():
-    for m in MODULES:
-        assert m.METHOD
-    for st in ("sk", "tr", "ml", "ar", "as", "mn", "mz"):
-        items = json.loads((ROOT / "seeds" / f"dept_st_{st}.json").read_text())
-        assert items and all(i["payload"]["reader"].startswith("st_") and i["payload"]["route"] in ("abroad", "proxy", "direct")
-                             and "india_only" in i["payload"] for i in items)
 
 
 def test_sikkim():

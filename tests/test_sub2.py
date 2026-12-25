@@ -442,11 +442,6 @@ def _check_east(recs, module, state):
 
 # Uttarakhand: Rural Development Department directory (S3WaaS tabular content)
 
-def test_sub2_uk_seed():
-    m = mod("sub2_uk")
-    seeds = _seeds_east("dept_sub2_uk.json")
-    assert seeds == m.items() and seeds[0]["payload"]["url"] == m.URL
-
 
 def test_sub2_uk_sections():
     m = mod("sub2_uk")

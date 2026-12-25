@@ -18,14 +18,6 @@ def _recs(name, **p):
     return {k: d for k, d in m.parse((D / name).read_bytes(), p)}
 
 
-def test_sub3_wb_seeds():
-    m = mod("sub3_wb")
-    seeds = json.loads((ROOT / "seeds" / "dept_sub3_wb.json").read_text())
-    assert seeds == m.items() and len(seeds) == 28 and len({s["key"] for s in seeds}) == 28
-    assert all(s["payload"]["india_only"] and s["payload"]["route"] == "direct" for s in seeds)
-    assert "Officials/NORTH%2024%20PARGANAS.pdf" in seeds[16]["payload"]["url"]
-
-
 def test_sub3_wb_hooghly():
     r = _recs("hooghly.pdf", file="hooghly", district="Hooghly")
     posts = [d["post"] for d in r.values()]

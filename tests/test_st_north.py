@@ -1,5 +1,4 @@
 """State-level readers, north group (PB, HR, DL, LA, CH, JK, UK): saved archive copies (tests/data/st_*), no network."""
-import json
 import sys
 from pathlib import Path
 
@@ -10,7 +9,6 @@ from dforms import (_state, st_ch_dir, st_dl_police, st_hr_cs, st_jk_gad, st_la_
                     st_pb_whoswho, st_uk_sad)
 
 DATA = Path(__file__).parent / "data"
-MODS = (st_pb_whoswho, st_hr_cs, st_dl_police, st_la_dir, st_ch_dir, st_jk_gad, st_uk_sad, st_nt_commission)
 
 
 def txt(name):
@@ -35,19 +33,6 @@ class Resp:
     @property
     def text(self):
         return self.content.decode("utf-8", "replace")
-
-
-def test_methods_and_seeds():
-    for m in MODS:
-        assert m.METHOD
-    keys = []
-    for f in sorted((ROOT / "seeds").glob("dept_st_*.json")):
-        for it in json.loads(f.read_text()):
-            p = it["payload"]
-            assert p["route"] in ("abroad", "proxy", "direct") and (p["reader"].startswith("st_") or p["reader"] == "rj_jankalyan")
-            assert hasattr(__import__("dforms." + p["reader"], fromlist=["fetch"]), "fetch")
-            keys.append(it["key"])
-    assert len(keys) == len(set(keys)) >= 11
 
 
 def test_division_files():

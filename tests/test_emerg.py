@@ -1,9 +1,8 @@
 """Offline tests of the emergency and disaster service readers (dforms/emerg_<layer>_<xx>.py) and their seeds
 (seeds/dept_emerg_*.json). Samples in tests/data/emerg_*; no test touches the network."""
 import json
-from pathlib import Path
 
-from esw_common import DATA, ROOT, Answer, check_records, fake_get, mod  # noqa: F401
+from esw_common import DATA, Answer, check_records, fake_get, mod
 
 
 def by_id(recs):
@@ -18,12 +17,6 @@ def check_seed(module, prefix):
         assert i["key"].startswith(prefix) and i["payload"]["reader"] == module and i["payload"]["url"].startswith("https://"), i
         assert len(i["payload"].get("state", "")) == 2, i
     return items
-
-
-def test_seeds_have_emerg_keys():
-    for f in sorted((ROOT / "seeds").glob("dept_emerg_*.json")):
-        for i in json.loads(f.read_text()):
-            assert i["key"].startswith("emerg_"), (f.name, i["key"])
 
 
 # ---- Hospitals on S3WaaS public-utility pages (emerg_hosp) ----
@@ -129,16 +122,6 @@ def check_fire(recs, module, state):
     for rid, d in recs:
         assert rid.startswith(f"dept:{module}:") and d["type"] == "dept_office" and d["dept"] == "fire", d
         assert d["layer"] == "emerg_fire" and d["state"] == state and d["source"] and d["level"] and d["area"], d
-
-
-
-
-def test_fire_seeds_have_keys():
-    import glob
-    from pathlib import Path
-    for f in glob.glob(str(Path(DATA).parent.parent / "seeds" / "dept_emerg_fire_*.json")):
-        items = json.loads(Path(f).read_text())
-        assert items and all(i["key"].startswith("emerg_fire_") and i["payload"]["reader"] for i in items), f
 
 
 # ---- Delhi Fire Service (grid PDF + station phone list) ----
@@ -414,15 +397,6 @@ def test_hg_up():
     assert d["level"] == "division" and d["area"] == "Lucknow" and d["email"] == "dtc-hg.lu@up.gov.in"
     assert m.unit("cmdhgpr-up")[2] == "pr" and m.CODES["pr"] == "Pratapgarh" and m.TRAINING["pr"] == "Prayagraj"
     assert len(m.CODES) == 75 and len(m.items()) == 1
-
-
-def test_seed_keys():
-    for f in ROOT.glob("seeds/dept_emerg_ddma_*.json"):
-        for it in json.loads(f.read_text()):
-            assert it["key"].startswith("emerg_ddma_") and it["payload"]["reader"] in f.stem, (f, it["key"])
-    for f in ROOT.glob("seeds/dept_emerg_hg_*.json"):
-        for it in json.loads(f.read_text()):
-            assert it["key"].startswith("emerg_hg_") and it["payload"]["reader"] in f.stem, (f, it["key"])
 
 
 def test_s3waas_subdivision_rows_and_dates():

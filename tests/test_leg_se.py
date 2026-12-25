@@ -20,13 +20,6 @@ def _run(module, routes, payload=None):
     return dict(recs), get
 
 
-def test_seeds_match_items():
-    for st in ("tn", "ap", "py", "od", "as", "ml", "mz", "mn", "tr", "nl", "sk"):
-        m = mod("leg_" + st)
-        assert json.loads((ROOT / "seeds" / f"dept_leg_{st}.json").read_text()) == m.items()
-        assert all(i["key"].startswith("leg_") and i["payload"]["reader"] == "leg_" + st for i in m.items())
-
-
 def test_leg_tn():
     recs, _ = _run("leg_tn", {mod("leg_tn").URL: "tn_list.html"})
     a = recs["dept:leg_tn:TN-AC-14"]

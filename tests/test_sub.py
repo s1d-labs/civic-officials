@@ -1,8 +1,7 @@
 """Offline tests of the sub-district / block office readers (dforms/sub_*.py) on small saved answers in tests/data/sub/.
 State readers by other agents have their own files tests/test_sub_<xx>.py."""
-import json
 
-from esw_common import ROOT, Answer, DATA, check_records, fake_get, mod  # noqa: F401
+from esw_common import Answer, DATA, check_records, fake_get, mod
 
 
 def _s3(url, sample, kind, state, district):
@@ -50,20 +49,6 @@ def test_sdm_samba():
     d = dict(recs)
     r = d["dept:sub_s3waas:samba.gov.in:subdivision:ghagwal"]
     assert r["email"] == "sdm-ghagwal@jk.gov.in" and r["level"] == "subdivision" and r["address"] == "SDM Office, Ghagwal"
-
-
-def test_seed_file():
-    items = json.loads((ROOT / "seeds" / "dept_sub_s3waas.json").read_text())
-    keys = [i["key"] for i in items]
-    assert len(keys) == len(set(keys)) and all(k.startswith("sub_s3waas-") for k in keys)
-    for i in items:
-        p = i["payload"]
-        assert p["reader"] == "sub_s3waas" and p["state"] and p["district"]
-        if p.get("discover"):
-            assert p["url"].endswith("/") and "public-utility" not in p["url"]
-        else:
-            assert p["kind"] in ("tehsil", "block", "subdivision", "circle") and "/public-utility-category/" in p["url"]
-    assert sum(1 for i in items if not i["payload"].get("discover")) >= 25 and len(items) > 700
 
 
 def test_discover_kaushambi():

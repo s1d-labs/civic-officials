@@ -3,10 +3,6 @@
 from esw_common import *  # noqa: F401,F403
 
 # ---- ulb2_br_jh ----
-def test_ulb2_br_items_match_seed():
-    seed = json.loads((ROOT / "seeds" / "dept_ulb2_br.json").read_text())
-    assert mod("ulb2_br").items() == seed and len(seed) == 1 and seed[0]["key"].startswith("ulb2_")
-    assert seed[0]["payload"]["india_only"]
 
 
 def test_ulb2_br_rows():
@@ -42,12 +38,6 @@ def test_ulb2_br_rows():
     assert not any(v["area"] == "Motihari" for k, v in recs)          # a row with no officer gives no record
 
 
-def test_ulb2_jh_items_match_seed():
-    seed = json.loads((ROOT / "seeds" / "dept_ulb2_jh.json").read_text())
-    assert mod("ulb2_jh").items() == seed and len(seed) == 50
-    assert all(i["key"].startswith("ulb2_jh-") and i["payload"]["india_only"] for i in seed)
-
-
 def test_ulb2_jh_giridih():
     m = mod("ulb2_jh")
     p = next(i["payload"] for i in m.items() if i["key"] == "ulb2_jh-giridih-municipal-corporation")
@@ -73,10 +63,6 @@ def test_ulb2_jh_empty_officer_gives_office():
 # ---- ulb2_gj ----
 M_GJ = "ulb2_gj"
 SEED_GJ = json.loads((ROOT / "seeds" / f"dept_{M_GJ}.json").read_text())
-
-
-def test_ulb2_gj_items_match_seed():
-    assert mod(M_GJ).items() == SEED_GJ and len(SEED_GJ) == 1 and SEED_GJ[0]["key"].startswith("ulb2_")
 
 
 def test_ulb2_gj_corporations():
@@ -167,14 +153,6 @@ def seed_MH(m):
     return json.loads((ROOT / "seeds" / f"dept_{m}.json").read_text())
 
 
-def test_ulb2_mh_ga_dd_items_match_seed():
-    for m in (MH, GA, DD):
-        assert mod(m).items() == seed_MH(m)
-        assert all(i["key"].startswith("ulb2_") and i["payload"]["reader"] == m for i in seed_MH(m))
-    assert all(i["payload"]["india_only"] for i in seed_MH(GA))
-    assert not any(i["payload"]["india_only"] for i in seed_MH(MH) + seed_MH(DD))
-
-
 def test_ulb2_mh_sec_president_rows():
     m = mod(MH)
     text = (DATA / "ulb2_mh_president.txt").read_text()
@@ -252,12 +230,6 @@ def seed_MP_CG(m):
     return json.loads((ROOT / "seeds" / f"dept_{m}.json").read_text())
 
 
-def test_ulb2_cg_items_match_seed():
-    s = seed_MP_CG("ulb2_cg")
-    assert mod("ulb2_cg").items() == s and [i["key"] for i in s] == ["ulb2_cg-contacts", "ulb2_cg-elected"]
-    assert s[0]["payload"]["india_only"] and not s[1]["payload"].get("india_only")
-
-
 def test_ulb2_cg_contacts():
     p = seed_MP_CG("ulb2_cg")[0]["payload"]
     recs, files, why = mod("ulb2_cg").fetch(p, fake_get({p["url"]: "ulb2_cg_contacts.html"}))
@@ -297,11 +269,6 @@ def test_ulb2_cg_elected():
     assert sum(1 for _, x in recs if not x.get("lgd_code")) == 1
 
 
-def test_ulb2_mp_items_match_seed():
-    s = seed_MP_CG("ulb2_mp")
-    assert mod("ulb2_mp").items() == s and s[0]["payload"]["india_only"]
-
-
 def test_ulb2_mp_directory():
     m = mod("ulb2_mp")
     recs = m.parse((DATA / "ulb2_mp_directory.txt").read_text())
@@ -332,13 +299,6 @@ def test_ulb2_mp_fetch(monkeypatch):
 # ---- ulb2_ne ----
 def seed_NE(m):
     return json.loads((ROOT / "seeds" / f"dept_{m}.json").read_text())
-
-
-def test_ulb2_ne_items_match_seeds():
-    for m, n in (("ulb2_as", 41), ("ulb2_mn", 1), ("ulb2_sk", 2), ("ulb2_nl", 1)):
-        s = seed_NE(m)
-        assert mod(m).items() == s and len(s) == n
-        assert all(i["key"].startswith("ulb2_") and i["payload"]["reader"] == m for i in s)
 
 
 def test_ulb2_as_same_bodies_as_ulb_as():
@@ -413,13 +373,6 @@ def test_ulb2_ne_no_rows_and_no_answer():
 # ---- ulb2_nw ----
 def seed_NW(m):
     return json.loads((ROOT / "seeds" / f"dept_{m}.json").read_text())
-
-
-def test_ulb2_nw_items_match_seeds():
-    for m, n in (("ulb2_hp", 20), ("ulb2_hr", 4), ("ulb2_la", 2), ("ulb2_dl", 1)):
-        assert mod(m).items() == seed_NW(m) and len(seed_NW(m)) == n, m
-        assert all(i["key"].startswith("ulb2_") for i in seed_NW(m))
-    assert all(i["payload"]["lgd_code"] for m in ("ulb2_hp", "ulb2_hr", "ulb2_la") for i in seed_NW(m))
 
 
 def payload_NW(m, body):
@@ -502,10 +455,6 @@ M_PY = "ulb2_py"
 SEED_PY = json.loads((ROOT / "seeds" / f"dept_{M_PY}.json").read_text())
 
 
-def test_ulb2_py_items_match_seed():
-    assert mod(M_PY).items() == SEED_PY and [i["key"] for i in SEED_PY] == ["ulb2_py-yanam", "ulb2_py-oulgaret"]
-
-
 def test_ulb2_py_yanam():
     p = SEED_PY[0]["payload"]
     recs, files, why = mod(M_PY).fetch(p, fake_get({p["url"]: "ulb2_py_yanam.html"}))
@@ -531,12 +480,6 @@ def test_ulb2_py_oulgaret():
 # ---- ulb2_rj_od ----
 M_RJ_OD = "ulb2_rj"
 SEED_RJ_OD = json.loads((ROOT / "seeds" / f"dept_{M_RJ_OD}.json").read_text())
-
-
-def test_ulb2_rj_items_match_seed():
-    assert mod(M_RJ_OD).items() == SEED_RJ_OD and len(SEED_RJ_OD) == 1
-    p = SEED_RJ_OD[0]["payload"]
-    assert SEED_RJ_OD[0]["key"].startswith("ulb2_") and p["reader"] == M_RJ_OD and p["india_only"] is False
 
 
 def test_ulb2_rj_parse_sample():
@@ -574,14 +517,6 @@ SEED_S3WAAS = json.loads((ROOT / "seeds" / f"dept_{M_S3WAAS}.json").read_text())
 
 def item_S3WAAS(key):
     return next(i["payload"] for i in SEED_S3WAAS if i["key"] == key)
-
-
-def test_ulb2_s3waas_seed():
-    assert mod(M_S3WAAS).items() == SEED_S3WAAS and len(SEED_S3WAAS) > 400
-    keys = [i["key"] for i in SEED_S3WAAS]
-    assert len(keys) == len(set(keys)) and all(k.startswith("ulb2_s3waas-") for k in keys)
-    assert all(i["payload"]["reader"] == M_S3WAAS and i["payload"]["state"] and i["payload"]["district"] for i in SEED_S3WAAS)
-    assert not any("satara" in i["payload"]["url"] for i in SEED_S3WAAS)          # dforms/ulb_mh.py reads Satara
 
 
 def test_ulb2_s3waas_kaimur_name_and_post_in_address():
@@ -646,12 +581,6 @@ SEED_TG = json.loads((ROOT / "seeds" / f"dept_{M_TG}.json").read_text())
 
 def _p_TG(key):
     return next(i["payload"] for i in SEED_TG if i["key"] == key)
-
-
-def test_ulb2_tg_items_match_seed():
-    assert mod(M_TG).items() == SEED_TG and len(SEED_TG) == 38
-    assert all(i["key"].startswith("ulb2_") and i["payload"]["india_only"] for i in SEED_TG)
-    assert all(i["payload"].get("lgd_code") or i["payload"]["kind"] == "ghmc" for i in SEED_TG)
 
 
 def test_ulb2_tg_cdma_chair_and_staff():
@@ -723,10 +652,6 @@ def test_ulb2_tg_ghmc_circles():
 # ---- ulb2_up ----
 M_UP = "ulb2_up"
 SEED_UP = json.loads((ROOT / "seeds" / f"dept_{M_UP}.json").read_text())
-
-
-def test_ulb2_up_items_match_seed():
-    assert mod(M_UP).items() == SEED_UP and SEED_UP[0]["key"] == "ulb2_up-yeida"
 
 
 def test_ulb2_up_yeida():

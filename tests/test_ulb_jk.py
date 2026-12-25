@@ -5,10 +5,6 @@ M = "ulb_jk"
 SEED = json.loads((ROOT / "seeds" / f"dept_{M}.json").read_text())
 
 
-def test_ulb_jk_items_match_seed():
-    assert mod(M).items() == SEED and SEED[0]["payload"]["india_only"] is True
-
-
 def test_ulb_jk_rows():
     recs = mod(M).parse((DATA / "ulb_jk_key_contacts.txt").read_text())
     check_records(recs, M, "town_body")

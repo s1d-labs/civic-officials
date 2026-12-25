@@ -9,12 +9,6 @@ def recs(name, lst):
     return M.records((DATA / "pri" / name).read_bytes(), lst, "u")
 
 
-def test_items():
-    it = M.items()
-    assert len(it) == 7 and len({i["key"] for i in it}) == 7 and M.METHOD
-    assert all(i["payload"]["route"] == "proxy" for i in it)
-
-
 def test_zp_president():
     r = recs("od_zp_president.pdf", "zp_president")
     check_pri(r, "pri_od", "OD")
@@ -77,9 +71,3 @@ def test_fetch_sec_list():
     r, files, why = M.fetch(p, get)
     assert why == "" and len(r) > 60
     assert r[0][1]["src_url"].endswith("_SARPANCH.pdf") and r[0][1]["source"].endswith("/Landing/ElectedSarpanchPSMember")
-
-
-def test_seed_file():
-    import json
-    from pri_common import ROOT
-    assert json.loads((ROOT / "seeds/dept_pri_od.json").read_text()) == M.items()

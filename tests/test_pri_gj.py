@@ -120,15 +120,6 @@ def test_fetch_one_district_with_fake_site():
     assert "https://mahisagardp.gujarat.gov.in/gu/taluka/Kadana/home" not in asked
 
 
-def test_seeds():
-    items = json.loads(SEEDS.read_text())
-    assert len(items) == 33 and len({i["key"] for i in items}) == 33
-    for i in items:
-        p = i["payload"]
-        assert p["kind"] == "form-pri_gj" and p["state"] == "GJ" and p["lgd_code"] and p["route"] == "direct"
-        assert p["url"] == f"https://{p['host']}/"
-
-
 def test_full_member_page_keeps_gujarati_digit_in_names():
     """Manasa taluka panchayat members, the full saved page (bucket copy 8a809cd1..., 2026-11-13): 26 rows, 26 records. The
     typist writes ૫ (digit 5) for પ in 11 names ("૫ટેલ"); before, they became "5ટેલ" and did not match the page."""

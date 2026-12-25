@@ -1,13 +1,10 @@
 """Source trail of the police, emergency and civic layer readers: every record names its position in the source (src_pos) and,
 when the item reads more than one answer, the answer it came from (src_url / src_sha256). Offline, on the saved samples."""
 import json
-from pathlib import Path
 
 import pytest
 
 from esw_common import DATA, mod
-
-ROOT = Path(__file__).resolve().parent.parent
 
 
 def check_lines(recs, pages, n_min=1):
@@ -17,16 +14,6 @@ def check_lines(recs, pages, n_min=1):
         pos = d["src_pos"]
         lines = pages[pos.get("page", 1) - 1].split("\n")
         assert lines[pos["line"] - 1] == pos["line_text"], (rid, pos)
-
-
-def test_methods_present():
-    import importlib
-    for f in sorted((ROOT / "dforms").glob("*.py")):
-        n = f.stem
-        if n.startswith(("police", "emerg_", "civic_")) and n != "police_ka":
-            m = importlib.import_module("dforms." + n)
-            if hasattr(m, "fetch"):
-                assert getattr(m, "METHOD", ""), n
 
 
 def test_emerg_pdf_positions():

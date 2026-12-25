@@ -14,10 +14,6 @@ def _run(kind, sample):
     return dict(recs)
 
 
-def test_ulb_up_items_match_seed():
-    assert mod(M).items() == json.loads((ROOT / "seeds" / f"dept_{M}.json").read_text())
-
-
 def test_ulb_up_fix():
     fix = mod(M).fix
     assert fix("Ůवीण कु मार") == "प्रवीण कुमार"              # conjunct glyph, gap after कु

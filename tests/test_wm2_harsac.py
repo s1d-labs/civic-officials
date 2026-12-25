@@ -33,12 +33,6 @@ def test_gurugram_2023():
     assert rid == "wm2_harsac:6-248576" and d["vintage"] == "2023" and d["wards"] == 3 and d["district"] == "Gurugram"
 
 
-def test_seed_keys_unique():
-    items = json.loads((__import__("pathlib").Path(__file__).parent.parent / "seeds" / "wm2_harsac.json").read_text())
-    assert len({i["payload"]["chunk"] for i in items}) == len(items) == 3
-    assert all(i["payload"]["body"].isdigit() for i in items)
-
-
 def test_no_answer():
     p = seed("wm2_harsac.json", "wm2_harsac-mcf-ward-boundary")
     assert wm2_arcgis_town.fetch(p, FakeGet({})) == ([], [], "no answer")

@@ -29,16 +29,6 @@ def answer_pages(total=3):
     return answer, seen
 
 
-def test_seeds():
-    ps = {k: seed(SEEDS, k) for k in ("wm2_wbamrut-wb-ward-boundary", "wm2_wbamrut-revenue-ward-boundary",
-                                       "wm2_wbamrut-wb-municipal-boundary")}
-    for p in ps.values():
-        assert p["reader"] == "wm2_wfs" and p["state"] == "19" and p["source"] == "wbamrut_wfs"
-        assert p["url"] == "https://nagargispariseva.wb.gov.in/geoserver/WBAMRUT/wfs" and p["layer"].startswith("WBAMRUT:")
-    assert ps["wm2_wbamrut-wb-municipal-boundary"]["kind"] == "town_boundary"
-    assert ps["wm2_wbamrut-revenue-ward-boundary"]["ward_kind"] == "revenue"
-
-
 def test_ward_layer_paged():
     p = dict(seed(SEEDS, "wm2_wbamrut-wb-ward-boundary"), page=2)
     answer, seen = answer_pages()

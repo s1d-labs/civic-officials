@@ -2,9 +2,8 @@
 Samples in tests/data/vil_tn_ddmp_*.txt: pdftotext -layout pages (form feed between pages) of the archive.s1d.me copies of
 2026-11-07 (Trichy pp. 111-113, Namakkal pp. 199-203, Ariyalur pp. 76-77, Coimbatore p. 424, Nagapattinam pp. 202-203).
 No test touches the network."""
-import json
 
-from esw_common import DATA, ROOT, check_records, fake_get, mod
+from esw_common import DATA, check_records, fake_get, mod
 
 M = mod("vil_tn_ddmp")
 
@@ -69,12 +68,3 @@ def test_fetch_refuses_non_pdf():
     url = "http://tnsdma.tn.gov.in/img/document/DDMPPDF/x.pdf"
     r, files, why = M.fetch({"url": url, "district": "Karur"}, fake_get({url: "vil_tn_ddmp_coimbatore.txt"}))
     assert (r, files, why) == ([], [], "not a PDF")
-
-
-def test_seed():
-    items = json.loads((ROOT / "seeds" / "dept_vil_tn_ddmp.json").read_text())
-    assert len(items) == 38 and len({i["key"] for i in items}) == 38
-    for i in items:
-        p = i["payload"]
-        assert p["reader"] == "vil_tn_ddmp" and p["state"] == "TN" and p["district"] and p["url"].endswith(".pdf")
-        assert p["india_only"] is True and p["route"] in ("proxy", "direct")

@@ -6,10 +6,9 @@ answers in tests/data/ward_mumbai/:
   water_t_*         T ward (2026-11-13): page iframe only, KM frame, WebDAV PROPFIND listing, "MCGM employee email id" PDF
   prabhag_topo.json  Vonter/city-officials mumbai/boundaries_bmc_prabhag.json, properties ward + prabhag_no only
 """
-import json
 from pathlib import Path
 
-from esw_common import ROOT, mod
+from esw_common import mod
 
 D = Path(__file__).parent / "data" / "ward_mumbai"
 
@@ -131,14 +130,6 @@ def test_water_links_and_guesses():
                                 "https://portal.mcgm.gov.in/irj/go/km/docs/documents/F%20North%20Ward/Water%20Dept.pdf"]
     recs, files, why = m.fetch({"reader": "ward2n_mumbai_water", "url": "x", "ward": "A", "state": "MH"}, fake_get({}))
     assert recs == [] and why.startswith("no water PDF found")
-
-
-def test_seeds_match_items():
-    for name in ("ward2n_mumbai", "ward2n_mumbai_water"):
-        seed = json.loads((ROOT / "seeds" / f"dept_{name}.json").read_text())
-        assert seed == mod(name).items()
-    keys = [i["key"] for i in json.loads((ROOT / "seeds" / "dept_ward2n_mumbai_water.json").read_text())]
-    assert len(keys) == 24 and "ward2n_mumbai_water-gs" in keys and "ward2n_mumbai_water-kn" not in keys
 
 
 def test_water_t_ward_dav_and_maillist():

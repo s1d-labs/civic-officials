@@ -2,10 +2,8 @@
 Samples in tests/data/civic_*; no test touches the network."""
 import json
 
-import pytest
 
 from esw_common import DATA, ROOT, Answer, check_records, fake_get, mod  # noqa: F401
-
 
 
 # ---- Polling stations (pollst: PY, LD, HR) ----
@@ -98,25 +96,7 @@ def test_pollst_hr_items_from_index():
     assert len(m.items(None)) == len(m.KNOWN)
 
 
-def test_pollst_seed_files():
-    """seeds/dept_civic_pollst_<xx>.json: unique keys that start with the module, a reader that exists, a url and a state."""
-    every = []
-    for f in sorted((ROOT / "seeds").glob("dept_civic_pollst_*.json")):
-        m = f.stem[len("dept_"):]
-        items = json.loads(f.read_text())
-        keys = [i["key"] for i in items]
-        every += keys
-        assert items and len(keys) == len(set(keys)), f
-        for i in items:
-            p = i["payload"]
-            assert i["key"].startswith(m) and p["reader"] == m and p["url"] and p["state"], (f, i)
-            assert hasattr(mod(m), "fetch")
-    assert len(every) == len(set(every)) and len(every) >= 50
-
-
 # ---- Fair price shops (fps: SMART-PDS and AePDS states) ----
-FPS_SP = ["ap", "ar", "as", "br", "cg", "dl", "ga", "hr", "jh", "jk", "la", "mz", "nl", "sk", "tr", "uk", "dh"]
-FPS_JSP = ["kl", "mp", "mh", "ch"]
 
 
 def test_smartpds_district_with_offices():
@@ -248,28 +228,7 @@ def test_fps_jsp_name_faults():
     assert mh["dept:civic_fps_mh:150307770109"]["name"] == "V.S.Nichit"
 
 
-def test_seed_files_b():
-    """Every seeds/dept_civic_fps_*.json / dept_civic_lpg_*.json: unique keys, an existing reader, url and state."""
-    keys = []
-    files = sorted((ROOT / "seeds").glob("dept_civic_fps_*.json")) + sorted((ROOT / "seeds").glob("dept_civic_lpg_*.json"))
-    assert {f.stem[len("dept_civic_fps_"):] for f in files if "fps" in f.stem} >= set(FPS_SP + FPS_JSP)
-    for f in files:
-        m = f.stem[len("dept_"):]
-        items = json.loads(f.read_text())
-        assert items, f
-        for i in items:
-            p = i["payload"]
-            assert i["key"].startswith(m) and len(i["key"]) <= 200
-            assert p["reader"] == m and p.get("url") and p.get("state"), (f, i)
-            keys.append(i["key"])
-        assert hasattr(mod(m), "fetch") and hasattr(mod(m), "items")
-    assert len(keys) == len(set(keys))
-
-
 # ---- Post offices, Common Service Centres, fire stations (post, csc, fire) ----
-MODULES_C = ("civic_post_in", "civic_post_dir_in", "civic_post_s3waas", "civic_csc_kl", "civic_csc_s3waas", "civic_fire_ap",
-           "civic_fire_tn", "civic_fire_py",
-           "civic_fire_s3waas")
 
 
 def check_c(recs, module, dept, layer, person=False):
@@ -288,17 +247,6 @@ def check_c(recs, module, dept, layer, person=False):
 
 def by_id(recs):
     return dict(recs)
-
-
-def test_seed_files_c():
-    for m in MODULES_C:
-        items = json.loads((ROOT / "seeds" / f"dept_{m}.json").read_text())
-        keys = [i["key"] for i in items]
-        assert items and len(keys) == len(set(keys)) and all(k.startswith(m) for k in keys), m
-        for i in items:
-            p = i["payload"]
-            assert p["reader"] == m and p["url"].startswith("https://") and p["state"] and "india_only" in p, i
-        assert items == mod(m).items(), f"seeds/dept_{m}.json is not what {m}.items() gives"
 
 
 def test_post_in():
@@ -501,7 +449,6 @@ def test_fire_s3waas():
 
 
 # ---- Health facilities, urban clinics, anganwadi centres (health, clinic, anganwadi) ----
-MODULES_D = ("civic_health_in", "civic_health_dl", "civic_health_py", "civic_clinic_mumbai", "civic_anganwadi_kl")
 
 
 def check_facilities(recs, module, dept, layer):
@@ -517,18 +464,6 @@ def check_facilities(recs, module, dept, layer):
 
 def seed(module):
     return json.loads((ROOT / "seeds" / f"dept_{module}.json").read_text())
-
-
-@pytest.mark.parametrize("module", MODULES_D)
-def test_seed_files_d(module):
-    items = seed(module)
-    keys = [i["key"] for i in items]
-    assert items and len(keys) == len(set(keys))
-    for i in items:
-        p = i["payload"]
-        assert i["key"].startswith(module) and len(i["key"]) <= 200
-        assert p["reader"] == module and p.get("url") and p.get("state"), i
-        assert hasattr(mod(module), "fetch")
 
 
 def test_health_in():

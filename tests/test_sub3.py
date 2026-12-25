@@ -15,13 +15,6 @@ def _seeds(name, n):
 
 # ---------- Bihar ----------
 
-def test_sub3_br_seeds():
-    m = mod("sub3_br")
-    seeds = _seeds("br", 3)
-    assert seeds == m.items()
-    assert all(s["payload"]["india_only"] is True and s["payload"]["state"] == "BR" for s in seeds)
-    assert {s["payload"]["kind"] for s in seeds} == {"bdo", "co", "dclr"}
-
 
 def test_sub3_br_bdo_pdf_merged_districts():
     m = mod("sub3_br")

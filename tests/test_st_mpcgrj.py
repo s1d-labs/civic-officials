@@ -1,6 +1,5 @@
 """State-level readers for MP, CG, RJ (fork MPCGRJ, 2026-11-13): st_mp_diary, st_div_s3waas, st_html_tables, the division
 files and the seeds. Saved fixtures only; no network."""
-import json
 import sys
 from pathlib import Path
 
@@ -116,15 +115,3 @@ def test_html_tables():
     assert h[0][1]["fax"] == "2227738" and h[0][1]["ip"] == "26623"
     c = st_html_tables.parse(read("st_cg_psc_dir.html"), {"key": "y", "state": "CG", "body": "CGPSC"}, "https://y/")
     assert len(c) == 9 and c[0][1]["post_kind"] == "chairperson" and c[4][1]["phone"] == "0771-2439564, 2331525"
-
-
-def test_seeds():
-    for st, n in (("mp", 33), ("cg", 2), ("rj", 53)):
-        items = json.loads((ROOT / "seeds" / f"dept_st_{st}.json").read_text())
-        assert len(items) == n and len({i["key"] for i in items}) == n
-        for i in items:
-            p = i["payload"]
-            assert p["state"] == st.upper() and p["route"] in ("abroad", "proxy", "direct") and "reader" in p
-            assert isinstance(p["india_only"], bool)
-    for m in (st_mp_diary, st_div_s3waas, st_html_tables):
-        assert m.METHOD

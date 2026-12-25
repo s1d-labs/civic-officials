@@ -87,9 +87,3 @@ def test_fetch_from_pdf():
     assert p["file"] == "zpp"
     recs, files, why = pri_ap.fetch(p, lambda url, **k: R())
     assert why == "" and len(recs) == 65 and files[0][0] == "pri/AP/zpp-state-2021.pdf"
-
-
-def test_items():
-    items = pri_ap.items()
-    assert len(items) == 17 and len({i["key"] for i in items}) == 17
-    assert all(i["payload"]["kind"] == "form-pri_ap" and i["payload"]["url"].startswith("https://sec.ap.gov.in/") for i in items)

@@ -198,16 +198,3 @@ def test_dir_name_filter():
     assert person("Superintendent Of Police") is None and person("Vacant") is None
     assert person("Insp. Srikanta Mula (In-Charge)") == "Insp. Srikanta Mula (In-Charge)"
     assert person("Shri Sushil Kumar") == "Shri Sushil Kumar"
-
-
-def test_seeds_valid():
-    import importlib
-    keys = set()
-    for f in sorted((ROOT / "seeds").glob("dept_police2n_*.json")):
-        for x in json.loads(f.read_text()):
-            assert x["key"].startswith("police2n_") and x["key"] not in keys
-            keys.add(x["key"])
-            p = x["payload"]
-            assert p["reader"].startswith("police2n_") and p["url"].startswith("https://") and p["state"]
-            assert hasattr(importlib.import_module("dforms." + p["reader"]), "fetch")
-    assert len(keys) > 150

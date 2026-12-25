@@ -163,11 +163,3 @@ def test_mh_quarterly_list_amravati_range():
     assert rid == "dept:st_div_postlist:div3-mh-ips-sps-quarterly:1:amravati-range"
     assert d["post"] == "IGP,Amravati Range" and d["name"] == "Shri Mahesh Patil SPS-IPS (2008)" and d["post_kind"] == "igp"
     assert d["phone"] == "0721-2663226, 0721-2663256" and d["division"] == "Amravati Range" and len(d["districts"]) == 5
-
-
-def test_seeds_route_and_keys():
-    assert len(SEEDS) == 25
-    for k, p in SEEDS.items():
-        assert p["route"] in ("abroad", "direct") and (p["route"] == "direct") == p["india_only"]
-        if p["reader"] == "st_div_pages":
-            assert p["all_division"] and p["district_names"]

@@ -15,10 +15,6 @@ def _run():
     return dict(recs)
 
 
-def test_ulb_pb_items_match_seed():
-    assert mod(M).items() == json.loads((ROOT / "seeds" / f"dept_{M}.json").read_text())
-
-
 def test_ulb_pb_rows():
     r = _run()
     ab = r["dept:ulb_pb:PB-fazilka-abohar-executive-officer"]

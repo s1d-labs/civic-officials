@@ -1,9 +1,8 @@
 """Offline tests of the fair price shop readers dforms/civic_fps2_<xx>.py (states not in dforms/civic_fps_*.py) on small saved
 answers in tests/data/fps2/ (saved 2026-11-11; files named *_shape.* are written by hand in the shape the page script reads).
 No test touches the network."""
-import json
 
-from esw_common import DATA, ROOT, Answer, check_records, fake_get, mod  # noqa: F401
+from esw_common import DATA, Answer, check_records, fake_get, mod
 
 
 # ---- SMART-PDS: UP, OD, WB, MN, ML ----
@@ -27,12 +26,6 @@ def _fetch(xx, code, district, routes=None):
                                 "district": district}, get)
     check_records(recs, f"civic_fps2_{xx}", "food_supplies")
     return dict(recs), files, why, get
-
-
-def test_fps2_modules():
-    for xx, (state, base, _) in EAST.items():
-        m = mod(f"civic_fps2_{xx}")
-        assert m.MODULE == f"civic_fps2_{xx}" and m.STATE == state and m.BASE == base and m.INDIA_ONLY is False
 
 
 def test_fps2_manipur_nominee_phones():
@@ -113,19 +106,6 @@ def test_fps2_items_from_district_lists():
         assert len(its) == EAST[xx][2] and all(i["payload"]["url"] == m.BASE and i["payload"]["dist_code"] for i in its)
 
 
-def test_fps2_seeds_east():
-    every = []
-    for xx, (state, base, n) in EAST.items():
-        seeds = json.loads((ROOT / "seeds" / f"dept_civic_fps2_{xx}.json").read_text())
-        assert len(seeds) == n, xx
-        for i in seeds:
-            p = i["payload"]
-            assert i["key"].startswith(f"civic_fps2_{xx}-") and p["reader"] == f"civic_fps2_{xx}" and p["url"] == base
-            assert p["state"] == state and "india_only" not in p
-            every.append(i["key"])
-    assert len(every) == len(set(every)) == 153
-
-
 # ---- Gujarat (ipds FPS dealer list) and Rajasthan (food.rajasthan FPS contact list) ----
 
 GJ_PAGE = "https://ipds.gujarat.gov.in/FpsSale/frm_stateFPS.aspx"
@@ -201,22 +181,6 @@ def test_fps2_rj_districts():
     get = fake_get({("GET", RJ_PAGE): "fps2/fps2_rj_page.html"})
     its = m.items(get)
     assert len(its) == 41 and its[0]["key"] == "civic_fps2_rj-119" and its[0]["payload"]["india_only"] is True
-
-
-def test_fps2_seeds_south():
-    """Seed files: keys start with civic_fps2_<xx>-, are unique, and name an existing reader."""
-    every = []
-    for xx, n in (("gj", 1), ("rj", 41)):
-        items = json.loads((ROOT / "seeds" / f"dept_civic_fps2_{xx}.json").read_text())
-        assert len(items) == n
-        for i in items:
-            p = i["payload"]
-            assert i["key"].startswith(f"civic_fps2_{xx}-") and p["reader"] == f"civic_fps2_{xx}" and p["url"] and p["state"] == xx.upper()
-            assert p["india_only"] is True and hasattr(mod(p["reader"]), "fetch")
-            every.append(i["key"])
-    assert len(every) == len(set(every))
-    rj = json.loads((ROOT / "seeds" / "dept_civic_fps2_rj.json").read_text())
-    assert {"dist_code": "127", "district": "Kota"}.items() <= rj[[i["payload"]["dist_code"] for i in rj].index("127")]["payload"].items()
 
 
 # ---- SMART-PDS hosts found for HP, PY, TG, AN, LD (and TN, not reachable yet) ----
@@ -350,15 +314,3 @@ def test_fps2_jh_helpers():
 
 
 # ---- every fps2 seed file ----
-def test_fps2_all_seed_files():
-    every = []
-    for f in sorted((ROOT / "seeds").glob("dept_civic_fps2_*.json")):
-        mname = f.stem[len("dept_"):]
-        its = json.loads(f.read_text())
-        assert its, f
-        for i in its:
-            p = i["payload"]
-            assert i["key"].startswith(mname + "-") and p["reader"] == mname and p["url"] and p["state"], (f, i)
-            assert hasattr(mod(mname), "fetch")
-            every.append(i["key"])
-    assert len(every) == len(set(every)) and len(every) >= 250

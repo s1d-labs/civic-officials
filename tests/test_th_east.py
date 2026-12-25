@@ -1,10 +1,6 @@
 """town heads, east: Assam DMA Executive Officers list (dforms/th_as.py; rows read by eye from the scan, file checked by sha256)."""
-import json
-from pathlib import Path
 
 from dforms import th_as
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 class Resp:
@@ -51,7 +47,3 @@ def test_th_as_fetch_checks_file():
     assert why == "" and len(recs) == 104
     assert th_as.fetch(p, lambda url, **k: None)[2] == "no answer"
     assert th_as.fetch(p, lambda url, **k: Resp(b"<html>"))[2] == "not a pdf"
-
-
-def test_th_as_seed_matches_items():
-    assert json.loads((ROOT / "seeds/dept_th_as.json").read_text()) == th_as.items()
