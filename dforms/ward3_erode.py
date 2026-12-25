@@ -115,10 +115,11 @@ def parse(pages, p):
 
 
 def fetch(p, get):
-    pages, answers, files = {}, {}, []
+    pages, answers, files, missed = {}, {}, [], []
     for url in p.get("pages") or [p["url"]]:
         r = get(url)
         if r is None:
+            missed.append(url)
             continue
         pages[url], answers[url] = r.text, r
         files.append(_esw.keep(MODULE, url.rstrip("/").rsplit("/", 1)[-1], r.content))
@@ -127,4 +128,6 @@ def fetch(p, get):
     recs = []
     for url, rec in parse(pages, p):
         recs += _ward.tag([rec], answers[url], url)
+    if missed:
+        return recs, files, f"no answer from {', '.join(missed)}"
     return recs, files, "" if recs else "no staff tables"

@@ -88,7 +88,7 @@ def test_tgcdma_suryapet():
 # ---- sho_ka (Karnataka district police sites, <site>.karnataka.gov.in) ----
 def sho_run(site, page):
     provenance.rows_reset()
-    p = item("sho_ka", site)
+    p = {**item("sho_ka", site), "find": False}            # the known page only, not the links of the home page
     base = f"https://{site}.karnataka.gov.in"
     recs, files, why = mod("sho_ka").fetch(p, fake_get({base + p["pages"][0]: f"sho/{page}"}))
     return recs, files, why, provenance.rows(len(recs))

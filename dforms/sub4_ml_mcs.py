@@ -149,17 +149,18 @@ def officers(html):
 
 def fetch(p, get):
     base = p.get("url") or URL
-    pages, files = [], []
+    pages, files, why = [], [], ""
     for n in range(MAX_PAGES):
         url = base if n == 0 else f"{base}?page={n}"
         r = get(url)
         if r is None:
             if n == 0:
                 return [], [], "no answer"
+            why = f"no answer from {url}"
             break
         if not officers(r.text):
             break
         files.append(_esw.keep(MODULE, f"mcs-page-{n}", r.content))
         pages.append((url, r.text))
     recs = build(pages)
-    return recs, files, "" if recs else "no rows"
+    return recs, files, why or ("" if recs else "no rows")

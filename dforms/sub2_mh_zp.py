@@ -100,7 +100,7 @@ def rows_of(html, caption_default="", src=None, pos=None):
     return out
 
 
-def ajax_rows(html, get):
+def ajax_rows(html, get, missed):
     from officials import ajax_rows as parse, pager_blocks
     out = []
     pg = pager_blocks(html, "dir")
@@ -113,6 +113,7 @@ def ajax_rows(html, get):
             r = get(pg["ajaxurl"], method="POST", data={"action": pg["action"], "paged": p, "tax_slug": b["slug"], "type": "next",
                                                        "profile_image": pg["profile"], "filter": pg["filter"], "security": pg["nonce"]})
             if r is None:
+                missed.append(f"{b['name']} page {p}")
                 break
             files.append(_esw.keep(MODULE, f"ajax-{_esw.slug(b['slug'])[:40]}-{p}", r.content, "json"))
             got = parse(r.text)
@@ -129,7 +130,7 @@ def ajax_rows(html, get):
     return out, files
 
 
-def tabular_rows(html, url, get):
+def tabular_rows(html, url, get, missed):
     """Newer S3WaaS directory pages (div.s3waas-tabular-content data-params=<base64 JSON with the page's nonce>): every taxonomy
     section's table is in the page; more pages come from the page's own call `directory_paginate` (termParams, params, pageno), and
     a page that renders no section gives each department from its select box with `directory_tax_filter` (term_id, params)."""
@@ -162,6 +163,7 @@ def tabular_rows(html, url, get):
                                                "pageno": n})
             calls += 1
             if r is None:
+                missed.append(f"table page {n}")
                 break
             files.append(_esw.keep(MODULE, f"tabular-{_esw.slug(sec['data-params'])[:20]}-{n}", r.content, "json"))
             out += [(c or (cap.get_text(" ", strip=True) if cap else ""), row)
@@ -173,6 +175,7 @@ def tabular_rows(html, url, get):
                 continue
             r = get(ajax, method="POST", data={"action": "directory_tax_filter", "term_id": v, "params": params, "pageno": ""})
             if r is None:
+                missed.append(label)
                 continue
             files.append(_esw.keep(MODULE, f"tabular-term-{v}", r.content, "json"))
             out += [(c or label, row) for c, row in answer_rows(r, "", {"action": "directory_tax_filter", "term_id": v})]
@@ -235,16 +238,17 @@ def fetch(p, get):
     files = [_esw.keep(MODULE, f"{host}-directory-p1", r.content)]
     pages = [(url, r.text, provenance.at(r, url))]
     base, more = next_pages(r.text, url)
-    done = {1}
+    done, missed = {1}, []
     for n in sorted(more - done)[:8]:
         m = get(f"{base}page/{n}/")
         if m is None:
-            break
+            missed.append(f"{base}page/{n}/")
+            continue
         files.append(_esw.keep(MODULE, f"{host}-directory-p{n}", m.content))
         pages.append((f"{base}page/{n}/", m.text, provenance.at(m, f"{base}page/{n}/")))
     rows = [(u, row) for u, h, s in pages for row in rows_of(h, src=s)]
-    extra, f2 = ajax_rows(r.text, get)
-    extra3, f3 = tabular_rows(r.text, url, get)
+    extra, f2 = ajax_rows(r.text, get, missed)
+    extra3, f3 = tabular_rows(r.text, url, get, missed)
     files += f2 + f3
     rows += [(url, row) for row in extra + extra3]
     # pages of the same site that name BDOs or panchayat samitis (linked from the directory page)
@@ -259,6 +263,7 @@ def fetch(p, get):
     for u in links[:3]:
         m = get(u)
         if m is None:
+            missed.append(u)
             continue
         files.append(_esw.keep(MODULE, f"{host}-{_esw.slug(urlparse(u).path)[-50:]}", m.content))
         rows += [(u, row) for row in rows_of(m.text, src=provenance.at(m, u))]
@@ -271,4 +276,6 @@ def fetch(p, get):
                 continue
             seen.add(rid)
             recs.append((rid, d))
+    if missed:
+        return recs, files, f"no answer: {', '.join(missed)}"
     return recs, files, "" if recs else "no BDO rows"

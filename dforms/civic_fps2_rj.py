@@ -81,13 +81,16 @@ def fetch(p, get):
     base = form_fields(page.text)
     if "__VIEWSTATE" not in base:
         return [], [], "no form on the page"
-    recs, files = [], []
+    recs, files, missed = [], [], []
     for code, dname in dists:
         form = dict(base)
         form.update({P + "ddl_All_District": code, P + "txtSearch": "", P + "txt_Search": "Search", P + "ddlAreaType": "-1"})
         r = get(url, method="POST", data=form, headers={"Content-Type": "application/x-www-form-urlencoded", "Referer": url})
         if r is None:
+            missed.append(dname or code)
             continue
         files.append(_esw.keep(MODULE, f"district-{code}", r.content))
         recs += _civic.tag(parse(r.text, p.get("district", "") if p.get("dist_code") else "", dname, code, url), r, url)
+    if missed:
+        return recs, files, f"no answer for {', '.join(missed)}"
     return recs, files, "" if recs else "no rows"

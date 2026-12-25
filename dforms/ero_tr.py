@@ -109,6 +109,7 @@ def fetch(p, get):
     html, got = r.text, cards(r.text)
     for c in got:
         c["src"] = provenance.at(r, url)
+    why = ""
     if page == "aero":
         done = {1}
         for _ in range(MAX_PAGES):
@@ -121,10 +122,9 @@ def fetch(p, get):
             d = _form(html)
             d.update({"__EVENTTARGET": target, "__EVENTARGUMENT": ""})
             r = get(url, method="POST", data=d)
-            if r is None:
-                break
-            new, _ = pager(r.text)
-            if new is None or new in done:
+            new, _ = pager(r.text) if r is not None else (None, None)
+            if new is None or new in done:       # no answer, or not the page that was asked for
+                why = f"page {cur + 1} was not read"
                 break
             done.add(new)
             html = r.text
@@ -134,4 +134,4 @@ def fetch(p, get):
                 c["src"], c["pos"] = provenance.at(r, url), dict(c["pos"], list_page=new)
             got += new_cards
     recs = parse(got, page, url)
-    return recs, files, "" if recs else "no rows"
+    return recs, files, why or ("" if recs else "no rows")

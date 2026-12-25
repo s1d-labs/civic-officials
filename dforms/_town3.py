@@ -175,16 +175,17 @@ def fetch(module, p, get, rows=None):
             recs.append((rid, d))
         return r
 
-    for u in p.get("pages", [])[:2]:
-        read(u)
+    missed = [u for u in p.get("pages", [])[:2] if read(u) is None]
     if not recs and n[0] < 3:
         home = read(p["url"], staff=False)
         if home is not None:
             for u in links(home.text, p["url"]):
                 if n[0] >= 3:
                     break
-                if u not in p.get("pages", []):
-                    read(u)
+                if u not in p.get("pages", []) and read(u) is not None:       # a known page under its www. address: not missing
+                    missed = [m for m in missed if urlparse(m)[2:5] != urlparse(u)[2:5]]
     if not n[1]:
         return [], [], "no answer"
+    if missed:
+        return recs, files, f"no answer from {', '.join(missed)}"
     return recs, files, "" if recs else "no staff rows"

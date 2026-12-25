@@ -100,13 +100,18 @@ def test_ero_tr_ero():
 
 def test_ero_tr_aero_pager():
     p = _seed("ero_tr", "ero_tr-aero")
-    recs, get = _run("ero_tr", p, {("GET", p["url"]): "ero_tr_aero_p1.html", ("POST", p["url"]): "ero_tr_aero_p2.html"})
+    get = fake_get({("GET", p["url"]): "ero_tr_aero_p1.html", ("POST", p["url"]): "ero_tr_aero_p2.html"})
+    recs, _, why = mod("ero_tr").fetch(p, get)
+    assert why == "page 3 was not read"                 # the answer to page 3 is page 2 again: the item is tried again
+    check_records(recs, "ero_tr", "elections")
+    recs = dict(recs)
     posts = [c[2]["__EVENTTARGET"] for c in get.calls if c[0] == "POST"]
     assert posts[0] == "ctl00$ContentPlaceHolder1$rptPager$ctl01$lnkPage" and len(posts) <= 2   # page 2, then stop
     a = recs["dept:ero_tr:TR-SD-sabroom:aero:souradip-debnath"]
     assert a["designation"] == "BDO" and a["phone"] == "8415048645" and a["email"] == "bdo.satchand@gmail.com"
     assert a["level"] == "subdivision" and a["area"] == "Sabroom" and a["office_id"] == "TR-SD-sabroom"
     assert len(recs) == 5
+    assert mod("ero_tr").fetch(p, fake_get({("GET", p["url"]): "ero_tr_aero_p1.html"}))[2] == "page 2 was not read"
 
 
 def test_ero_ld():

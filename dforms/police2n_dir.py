@@ -149,4 +149,4 @@ def fetch(p, get, module=M):
     if not recs:
         return recs, files, why
     recs = clean_records(module, recs)
-    return recs, files, "" if recs else "no officer rows"
+    return recs, files, why or ("" if recs else "no officer rows")

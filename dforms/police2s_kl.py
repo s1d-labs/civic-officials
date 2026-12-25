@@ -240,7 +240,7 @@ def fetch(p, get):
     if r is None:
         return [], [], "no answer"
     name = slug(re.sub(r"^https?://", "", url))[:80]
-    files, pages = [gz(M, f"{name}.html", r.content)], [(url, r.text)]
+    files, pages, missed = [gz(M, f"{name}.html", r.content)], [(url, r.text)], []
     if kind == "cards":
         base, nums = page_links(r.text, url)
         done = {0, 1} if "page=" not in url else {int(re.search(r"page=(\d+)", url).group(1))}   # Laravel: ?page=1 is the list itself
@@ -253,6 +253,7 @@ def fetch(p, get):
             u = f"{base}?page={n}"
             x = get(u)
             if x is None:
+                missed.append(str(n))
                 continue
             files.append(gz(M, f"{name}-page-{n}.html", x.content))
             pages.append((u, x.text))
@@ -267,4 +268,6 @@ def fetch(p, get):
             seen.add(k)
             out.append((rid, d))
     recs = uniq(out)
+    if missed:
+        return recs, files, f"no answer from page {', '.join(missed)}"
     return recs, files, "" if recs else "no officers on the page"

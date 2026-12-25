@@ -130,4 +130,4 @@ def fetch(p, get):
             why.append(f"{t}: not json")
             continue
         recs += _civic.tag(parse(rows if isinstance(rows, list) else rows.get("data") or [], code), r, details_url(code, t))
-    return recs, files, "" if recs else ("; ".join(why) or "no stations")
+    return recs, files, "; ".join(why) or ("" if recs else "no stations")

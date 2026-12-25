@@ -73,9 +73,9 @@ def result_pdfs(html, url):
                               and RESULT_PDF.search(u + " " + t) and not NOT_RESULT.search(u + " " + t)))
 
 
-def year_of(text):
+def year_of(text, rx=r"20(2[4-9])"):
     t = (text or "").translate(gj.DIGITS)
-    ys = [int(y) for y in re.findall(r"20(2[4-9])", t)]
+    ys = [int(y) for y in re.findall(rx, t)]
     return 2000 + max(ys) if ys else None
 
 
@@ -107,7 +107,8 @@ def items(get):
             head = reader.pages[0].extract_text() or ""
         except Exception:  # noqa: BLE001
             continue
-        year = year_of(head) or year_of(url)
+        # no year from 2024 on in either: an older year (a past council), else None (a first page without readable text)
+        year = year_of(head) or year_of(url) or year_of(head + " " + url, r"(?<!\d)20([0-2]\d)(?!\d)")
         if year is not None and year < 2025:
             continue
         key = hashlib.sha1(url.encode()).hexdigest()[:12]

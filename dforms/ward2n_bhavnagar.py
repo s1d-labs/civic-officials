@@ -152,14 +152,17 @@ def fetch(p, get):
     r = get(p["url"])
     if r is None:
         return [], [], "no answer"
-    seen, files = set(), [_esw.keep(MODULE, page, r.content)]
+    seen, files, missed = set(), [_esw.keep(MODULE, page, r.content)], []
     recs = PARSERS[page](r.text, p, seen)
     if page == "drainage-ward-offices":
         more = sorted({int(n) for n in re.findall(r'href="\?page=(\d+)"', r.text)} - {1})
         for n in more[:10]:
             r2 = get(f"{p['url']}?page={n}")
             if r2 is None:
+                missed.append(str(n))
                 continue
             files.append(_esw.keep(MODULE, f"{page}-p{n}", r2.content))
             recs += PARSERS[page](r2.text, dict(p, url=f"{p['url']}?page={n}"), seen)
+    if missed:
+        return recs, files, f"no answer from page {', '.join(missed)}"
     return recs, files, "" if recs else "no cards"

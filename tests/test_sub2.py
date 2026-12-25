@@ -459,7 +459,8 @@ def test_sub2_uk_directory_stale_nonce():
     p = m.items()[0]["payload"]
     get = fake_get({m.URL: "sub2/uk_rd_directory.html", ("POST", "https://ukrd.uk.gov.in/wp-admin/admin-ajax.php"): "sub2/uk_rd_paginate_nonce.json"})
     recs, files, why = m.fetch(p, get)
-    assert why == "" and files[0][0] == "depts/sub2_uk/directory.html.gz"
+    assert why == "no answer: District Almora (the page's nonce is stale), District Pithoragarh (the page's nonce is stale)"
+    assert files[0][0] == "depts/sub2_uk/directory.html.gz"
     # page 2 of Almora: stale nonce -> the page once more without the cache (no answer here) -> page 2 of Pithoragarh is tried
     # with the old nonce too
     methods = [(c[0], c[1].split("?")[0]) for c in get.calls]

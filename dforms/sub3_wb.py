@@ -161,7 +161,8 @@ def parse(content, p):
     recs, seen = [], {}
     sec, roles, as_on, cell_cols = None, None, None, None
     for pg in _pdfcells.pages(content):
-        for row, text in zip(pg["rows"], pg["texts"]):
+        for n, (row, text) in enumerate(zip(pg["rows"], pg["texts"]), 1):
+            pos = provenance.line_pos(pg["page"], n, text)       # line = the row among the rows of the page
             filled = [c for c in row if c]
             low = text.lower()
             if len(filled) == 1 and not re.search(r"\d{5}|@", text) and len(text) < 80 and not re.search(r"not\s+applicable", text, re.I):
@@ -184,7 +185,7 @@ def parse(content, p):
                     if rec is not None:
                         base = f"{file}:cell:{rec.pop('_key')}"
                         seen[base] = seen.get(base, 0) + 1
-                        recs.append(_esw.record(MODULE, base if seen[base] == 1 else f"{base}:{seen[base]}", **rec))
+                        recs.append(_esw.record(MODULE, base if seen[base] == 1 else f"{base}:{seen[base]}", src_pos=pos, **rec))
                         continue
             if re.search(r"\bname\b", low) and re.search(r"designation|mobile|address|land", low) and not re.search(r"@", text):
                 roles = [_role(c) if c else None for c in row]
@@ -210,7 +211,7 @@ def parse(content, p):
             base = f"{file}:{sec[0]}:{rec.pop('_key')}"
             seen[base] = seen.get(base, 0) + 1
             key = base if seen[base] == 1 else f"{base}:{seen[base]}"
-            recs.append(_esw.record(MODULE, key, **rec))
+            recs.append(_esw.record(MODULE, key, src_pos=pos, **rec))
     return recs
 
 

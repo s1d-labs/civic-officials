@@ -191,12 +191,14 @@ def fetch(p, get):
         return [], [], "no answer"
     files = [_esw.keep(MODULE, f"district-{p.get('district_id')}", r.content)]
     district = p.get("district") or DISTRICTS.get(int(p.get("district_id", 0)), ("", ""))[1]
-    recs, seen, missing = [], set(), 0
-    for o in wanted(offices(r.text)):
+    recs, seen, failed = [], set(), []
+    todo = wanted(offices(r.text))
+    for o in todo:
         got = []
         for sec in (10, 7):
             a = get(SECTION.format(dept=o["dept_id"], office=o["office_id"], dist=o["dist_id"], sec=sec), method="POST", data={})
             if a is None:
+                failed.append(o["office_id"])
                 continue
             files.append(_esw.keep(MODULE, f"office-{o['office_id']}-s{sec}", a.content))
             rows, upd = staff(a.text)
@@ -206,7 +208,7 @@ def fetch(p, get):
                         provenance.at(a, SECTION.format(dept=o["dept_id"], office=o["office_id"], dist=o["dist_id"], sec=sec)))
             if got:
                 break
-        if not got:
-            missing += 1
         recs += got
+    if failed:
+        return recs, files, f"no answer for {len(set(failed))} of {len(todo)} offices"
     return recs, files, "" if recs else "no rows"

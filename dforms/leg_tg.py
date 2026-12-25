@@ -16,7 +16,7 @@ import base64
 import json
 import re
 
-from dforms import _esw, _leg
+from dforms import _esw, _leg, _trail
 import provenance
 
 METHOD = 'html table (member list) + html member pages'     # source trail (provenance.py): how this reader reads its sources
@@ -60,7 +60,7 @@ def rows(html, kind):
             provenance.skip_row(tr, 'skip: not m')
             continue
         out.append({"no": int(m.group(1)), "constituency": m.group(2).strip(), "name": cells[1], "party": cells[2],
-                    "detail": HOST + a["href"].lstrip("/") if a else "", "group": group})
+                    "detail": HOST + a["href"].lstrip("/") if a else "", "group": group, "pos": _trail.tr_pos(tr)})
     return out
 
 
@@ -89,7 +89,8 @@ def honorific(name):
     return re.sub(r"^(?:(?:sri|smt|kum|shri)(?:\.\s*|\s+))+", "", _esw.clean(name), flags=re.I).strip()
 
 
-def record(row, prof, kind, source):
+def record(row, prof, kind, source, src):
+    """src: where the fields come from: the member's profile page, or the list row when the profile did not answer."""
     phone = re.sub(r"\s*;\s*", ", ", prof.get("Contact Number", ""))
     name = honorific(row["name"])
     if kind == "AC":
@@ -104,7 +105,7 @@ def record(row, prof, kind, source):
                          permanent_address=prof.get("Permanent Address", ""), seat_no=str(row["no"]),
                          profile={k: v for k, v in prof.items() if v and k not in ("Contact Number", "Email Id")} or None,
                          member_id=query(row["detail"]).get("memid") if row["detail"] else None, term=query(row["detail"]).get("termid")
-                         if row["detail"] else None)
+                         if row["detail"] else None, **src)
     if kind == "LC":     # the id has the name as it was cut before ("SRIPAL REDDY" -> pal-reddy): records are stored under it
         key = "TS-LC-" + _esw.slug(re.sub(r"^(?:(?:sri|smt|kum|shri)\.?\s*)+", "", name, flags=re.I))
         rid, d["office_id"] = f"dept:{MODULE}:{key}", key
@@ -127,11 +128,12 @@ def fetch(p, get):
         d = get(row["detail"])
         if d is None:
             missing += 1
-            prof = {}
+            prof, src = {}, {**provenance.at(r, p["url"]), "src_pos": row["pos"]}
         else:
             saved[row["detail"]] = d.text
             prof = profile(d.text)
-        recs.append(record(row, prof, kind, p["url"]))
+            src = {**provenance.at(d, row["detail"]), "src_pos": {"selector": "table tr (th = label, td = value)", "list_row": row["pos"]["row"]}}
+        recs.append(record(row, prof, kind, p["url"], src))
     files.append((f"depts/{MODULE}/profiles-{kind.lower()}.json.gz", __import__("gzip").compress(json.dumps(saved).encode()),
                   "application/gzip"))
     why = "" if recs and not missing else f"{missing} of {len(recs)} profiles did not answer"

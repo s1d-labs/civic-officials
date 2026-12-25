@@ -109,4 +109,4 @@ def fetch(p, get):
         if rid not in seen:
             seen.add(rid)
             out.append((rid, d))
-    return out, files, "; ".join(why) if not out else ""
+    return out, files, "; ".join(why)

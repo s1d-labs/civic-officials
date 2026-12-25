@@ -105,7 +105,7 @@ def test_gp_mh_palghar_cards_and_pages():
     p = next(s["payload"] for s in seeds if s["key"] == "gp_mh_palghar:vikramgad")
     get = fake_get({p["url"]: "gp/mh_palghar_vikramgad_p1.html"})
     recs, files, why = m.fetch(p, get)
-    assert why == "" and len(recs) == 12 and len(get.calls) == 2      # page 2 is linked, not saved here: the item stops there
+    assert why == "no answer from page 2" and len(recs) == 12 and len(get.calls) == 2      # page 2 is linked, not saved here
     check_records(recs, "gp_mh_palghar", "rural_development")
     r = dict(recs)["dept:gp_mh_palghar:vikramgad:wedhi-chari"]
     assert r["name"] == "Umesh Ladakya Guhe" and r["phone"] == "8830083988" and r["email"] == "vpzpvikramgadvedhe@gmail.com"

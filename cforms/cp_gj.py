@@ -137,13 +137,14 @@ def numbered(state, body, recs):
 
 def fetch(p, get):
     body, lgd, layout = p["body"], p.get("lgd_code"), p["layout"]
-    files, recs = [], []
+    files, recs, why = [], [], ""
     if layout == "bmc":
         seen = set()
         for page in range(1, 21):
             url = f"{p['url']}?page={page}"
             r = get(url)
             if r is None:
+                why = f"no answer from page {page}"
                 break
             cards = [c for c in bmc_cards(r.text) if c[0] not in seen]
             if not cards:
@@ -159,10 +160,13 @@ def fetch(p, get):
         if r is None:
             return [], [], "no answer"
         files.append((f"councillors/GJ/cp-{slug(body)}-list.html.gz", gzip.compress(r.content), "application/gzip"))
-        for k, (name, label, action, fields) in enumerate(smc_list(r.text), 1):
+        members, missed = smc_list(r.text), 0
+        for k, (name, label, action, fields) in enumerate(members, 1):
             a = get(urljoin(p["url"], action or "/Corporation/Navigate"), method="POST", data=fields)
             nav = a is not None and smc_form(a.text)
             b = nav and get(urljoin(p["url"], nav[0]), method="POST", data=nav[1])
+            if a is None or (nav and b is None):
+                missed += 1
             d = b and smc_detail(b.text)
             if not d:
                 provenance.skipped('skip: not d')
@@ -174,6 +178,8 @@ def fetch(p, get):
                                extra={"ward_name": d["ward_label"], **provenance.at(b, urljoin(p["url"], nav[0])),
                                       "method": "html page (member detail form)"},
                                pos={"selector": "detail page text", "list_item": k}))
+        if missed:
+            why = f"{missed} of {len(members)} member pages did not answer"
     elif layout == "rmc":
         r = get(p["url"])
         if r is None:
@@ -203,4 +209,4 @@ def fetch(p, get):
     else:
         return [], [], f"unknown layout {layout}"
     recs = useful(recs)
-    return numbered("GJ", body, recs), files, "" if recs else "no members with contacts"
+    return numbered("GJ", body, recs), files, why or ("" if recs else "no members with contacts")

@@ -82,12 +82,15 @@ def kn(line):
 
 
 def blocks(text):
-    """[(serial, [lines])] of the members, in order."""
-    parts = re.split(r"(?m)^\f?\s*(\d{1,3})\.\s+", text)
+    """[(serial, [lines], src_pos of the first line)] of the members, in order."""
+    heads = list(re.finditer(r"(?m)^\f?\s*(\d{1,3})\.\s+", text))
     out = []
-    for i in range(1, len(parts) - 1, 2):
-        lines = [l.strip() for l in parts[i + 1].replace("\f", "\n").splitlines() if l.strip()]
-        out.append((int(parts[i]), lines))
+    for m, end in zip(heads, [n.start() for n in heads[1:]] + [len(text)]):
+        lines = [l.strip() for l in text[m.end():end].replace("\f", "\n").splitlines() if l.strip()]
+        page = text.rfind("\f", 0, m.start(1)) + 1            # the page starts after the last form feed
+        pos = provenance.line_pos(text.count("\f", 0, page) + 1, text.count("\n", page, m.start(1)) + 1,
+                                  text[m.start(1):].split("\n", 1)[0])
+        out.append((int(m.group(1)), lines, pos))
     return out
 
 
@@ -135,7 +138,7 @@ def parse(content, url, as_on=None):
 def parse_text(text, url, as_on=None):
     """Records from the PDF's pdftotext -raw text."""
     recs = []
-    for serial, lines in blocks(text):
+    for serial, lines, pos in blocks(text):
         d = member(serial, lines)
         if not d["name"]:
             provenance.skipped('skip: not d["name"]')
@@ -147,7 +150,7 @@ def parse_text(text, url, as_on=None):
                                address=addrs[0] if addrs else "", name_regional=d["name_regional"],
                                designation=", ".join(d["post"]), second_address=addrs[1] if len(addrs) > 1 else "",
                                fax=ph.get("fax", ""), phone_hostel=ph.get("phone_hostel", ""), serial=serial,
-                               last_updated=as_on, **extra)
+                               last_updated=as_on, src_pos=pos, **extra)
         if ph.get("phone_hostel"):
             rec["phone"] = _leg._join(rec.get("phone", ""), ph["phone_hostel"])
         key = f"KA-LC-{_esw.slug(latin(d['name'])) or serial}"

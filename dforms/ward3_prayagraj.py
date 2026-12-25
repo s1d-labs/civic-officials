@@ -119,10 +119,11 @@ def parse(pages, p=None):
 
 
 def fetch(p, get):
-    pages, resp, files = {}, {}, []
+    pages, resp, files, missed = {}, {}, [], []
     for name in PAGES:
         r = get(url(name))
         if r is None or r.status_code != 200:
+            missed.append(name)
             continue
         pages[name], resp[name] = r.text, r
         files.append(_esw.keep(MODULE, name, r.content))
@@ -131,4 +132,6 @@ def fetch(p, get):
     recs, out = parse(pages, p)
     for name, rs in out:
         _ward.tag(rs, resp[name], url(name), METHOD)
+    if missed:
+        return recs, files, f"no answer from {', '.join(missed)}"
     return recs, files, "" if recs else "no zone table"

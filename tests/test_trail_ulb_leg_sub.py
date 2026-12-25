@@ -20,7 +20,8 @@ NOT_MINE = {"sub2_rj_bdo", "sub2_gj", "sub3_mh_aero"}
 TESTS = ["test_ulb_ap", "test_ulb_ar", "test_ulb_as", "test_ulb_ga", "test_ulb_gj", "test_ulb_hr", "test_ulb_jh", "test_ulb_jk",
          "test_ulb_kl", "test_ulb_mh", "test_ulb_pb", "test_ulb_py", "test_ulb_rj", "test_ulb_tn", "test_ulb_uk",
          "test_ulb_up", "test_ulb2", "test_leg", "test_leg_more", "test_leg_nw", "test_leg_se", "test_sub", "test_sub_ar",
-         "test_sub_as", "test_sub_la", "test_sub_ml", "test_sub_od", "test_sub2", "test_sub3"]
+         "test_sub_as", "test_sub_la", "test_sub_ml", "test_sub_od", "test_sub2", "test_sub3", "test_leg_gj_pb", "test_leg_tg", "test_leg_kalc",
+         "test_sub3_wb"]
 
 
 @pytest.fixture(scope="module")

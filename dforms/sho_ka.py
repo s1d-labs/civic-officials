@@ -236,20 +236,25 @@ def links(html, base):
 def fetch(p, get):
     base = f"https://{p['site']}.karnataka.gov.in"
     urls = [base + x for x in p.get("pages", [])]
-    files, recs, seen, answered = [], [], set(), 0
+    files, recs, seen, answered, missed = [], [], set(), 0, []
     if p.get("find") or not urls:
         r = get(p["url"])
         if r is not None:
             answered += 1
             files.append(_police.gz(MODULE, f"{p['site']}-home", r.content))
             urls += [u for u in links(r.text, base) if u not in urls]
+        else:
+            missed.append(p["url"])
     for u in urls:
         r = get(u)
         if r is None:
+            missed.append(u)
             continue
         answered += 1
         files.append(_police.gz(MODULE, f"{p['site']}-{_police.slug(u.split('.gov.in', 1)[1])}", r.content))
         recs += records(rows(r.text), p["site"], p["district"], u, seen)
     if not answered:
         return [], [], "no answer"
+    if missed:
+        return recs, files, f"no answer from {', '.join(missed)}"
     return recs, files, "" if recs else "no officer rows"

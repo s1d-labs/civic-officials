@@ -15,7 +15,9 @@ D = DATA / "sub3_wb"
 
 def _recs(name, **p):
     m = mod("sub3_wb")
-    return {k: d for k, d in m.parse((D / name).read_bytes(), p)}
+    recs = m.parse((D / name).read_bytes(), {"url": f"https://ceowestbengal.wb.gov.in/{name}", **p})
+    assert all(d["src_pos"]["page"] == d["page"] and d["name"].split()[-1] in d["src_pos"]["line_text"] for _, d in recs)
+    return dict(recs)
 
 
 def test_sub3_wb_hooghly():
@@ -44,7 +46,7 @@ def test_sub3_wb_purulia_bdo_short_form():
 
 def test_sub3_wb_kolkata_not_applicable():
     r = _recs("kolkata_north.pdf", file="kolkata-north", district="Kolkata North")
-    assert not any("Not Applicable" in json.dumps(d) for d in r.values())
+    assert not any("Not Applicable" in json.dumps({**d, "src_pos": None}) for d in r.values())
     ro = r["dept:sub3_wb:kolkata-north:ro:162"]
     assert (ro["ac_name"], ro["name"], ro["service"], ro["email"]) == ("Chowrangee", "Mufti Samim Saukat", "W.B. C.S. (Exe.)",
                                                                        "ero162c@gmail.com")
@@ -91,4 +93,4 @@ def test_sub3_wb_full_district_files_keep_every_officer():
     r = _recs("purulia.pdf", file="purulia", district="Purulia")
     assert r["dept:sub3_wb:purulia:ro:debashis-manna"]["area"] == "Purulia"
     k = _recs("kolkata_north.pdf", file="kolkata-north", district="Kolkata North")
-    assert len(k) == 28 and not any("Not Applicable" in json.dumps(d) for d in k.values())
+    assert len(k) == 28 and not any("Not Applicable" in json.dumps({**d, "src_pos": None}) for d in k.values())

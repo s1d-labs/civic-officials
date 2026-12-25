@@ -242,3 +242,17 @@ def test_mh_old_own_sites():
     assert len(recs) == 4 and dict(recs)["dept:police2s_mh:nagpurrailwaypolice:sdpo-nagpur"]["email"] == "sdporly@gmail.com"
     assert run_old("nagpurrailwaypolice", "www.nagpurrailwaypolice.gov.in", "police-station-incharge")[2].startswith("no station incharge")
     assert run_old("gadchirolipolice", "gadchirolipolice.gov.in", "police-station-incharge")[2] == "the site's page says 'No records yet'"
+
+
+# --- S3WaaS tables: what the station column's own heading says ----------------------------------------------------------------
+def test_s3waas_station_heading_below_a_title_row_and_in_the_table_before():
+    from dforms import police_s3waas as m
+    head = "<tr><th>Name of Thana</th><th>Mobile</th></tr>"
+    title = '<tr><td colspan="2">Contact list of X district</td></tr>'
+    html = (f"<table>{title}{head}<tr><td>Alpha</td><td>9876543210</td></tr></table>"
+            "<table><tr><td>Beta</td><td>9876543211</td></tr></table>")
+    recs = dict(m.records("t", [("u", html)], {"state": "UP", "district": "X"}))
+    assert {(d["area"], d["level"], d["office_type"], d["post"]) for d in recs.values()} == {
+        ("Alpha", "police_station", "police station", "SHO"), ("Beta", "police_station", "police station", "SHO")}
+    recs = dict(m.records("t", [("u", html.replace("Name of Thana", "Office"))], {"state": "UP", "district": "X"}))
+    assert {d["level"] for d in recs.values()} == {"district"}

@@ -120,7 +120,8 @@ def parse(html, p, zones_html=None):
                                         post_regional=post, name=nm, name_regional=nm, phone=ph, department=dept,
                                         address=info.get("address"), wards=[w for w, _ in ws] or None,
                                         ward_names=[f"{w}-{n}" for w, n in ws] or None,
-                                        wards_note=None if ws else "zone not on the zones-wards page",
+                                        wards_note=None if ws else "zones-wards page did not answer" if zones_html is None else
+                                        "zone not on the zones-wards page",
                                         role="head" if en == "Zonal Officer" else None,
                                         wing="revenue" if re.search(r"कर|राजस्व", post) else None, source=p["url"], src_pos=ps)
                     done[k] = last
@@ -145,9 +146,13 @@ def fetch(p, get):
     files = [_esw.keep(MODULE, "contact", r.content)]
     if z is not None and z.status_code == 200:
         files.append(_esw.keep(MODULE, "zones-wards", z.content))
-    recs = parse(r.text, p, z.text if z is not None and z.status_code == 200 else None)
+    else:
+        z = None
+    recs = parse(r.text, p, z.text if z is not None else None)
     _ward.tag(recs, r, p["url"], METHOD)
     for _, d in recs:          # the wards of a zone come from the second page
         if d.get("wards") and z is not None:
             d["wards_src"] = ZONES_URL
+    if z is None:
+        return recs, files, "no answer from the zones-wards page"
     return recs, files, "" if recs else "no officers table"
