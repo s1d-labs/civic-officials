@@ -35,7 +35,7 @@ H = [   # (field, head pattern), first match wins
 ]
 RANK = re.compile(r"^((?:Sr\.?\s*)?P\.?I\.?|A\.?P\.?I\.?|P\.?S\.?I\.?|IPS|DYSP|Dy\.?\s?SP|ASP|SP|Insp(?:ector)?\.?|S\.?I\.?)"
                   r"\s+(?=(?:Shri|Smt|Mr|Ms|Mrs|Kum|[A-Z]))", re.I)
-WOMEN = re.compile(r"bharosa|damini|mahila|women|\bahtu\b|human trafficking|\bajk\b|ajaak", re.I)
+WOMEN = re.compile(r"bharosa|damini|mahila|women|\bahtu\b|human trafficking", re.I)
 
 
 def kind(h):

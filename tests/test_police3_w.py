@@ -28,8 +28,18 @@ def test_cg_mahasamund_sections_and_units():
     assert d["dept:police3_cg:mahasamund:chauki-sirpur"]["office_type"] == "police post"
     assert d["dept:police3_cg:mahasamund:control-room"]["office_type"] == "control_room"
     assert d["dept:police3_cg:mahasamund:traffic"]["level"] == "district"
-    assert d["dept:police3_cg:mahasamund:ajaak"]["office_type"] == "women"
+    assert d["dept:police3_cg:mahasamund:ajaak"]["office_type"] == "police station"      # SC/ST welfare, not women
     assert d["dept:police3_cg:mahasamund:thana-basna"]["subdivision"] == "Saraipali"
+
+
+def test_ajk_stations_are_police_stations():
+    from dforms import police3_tab
+    names = ("Ajaak", "AJK Thana", "Mahila Thana")
+    html = "<table><tr><td>Police Station</td><td>Mobile</td></tr>" + "".join(
+        f"<tr><td>{n}</td><td>94791922{i}0</td></tr>" for i, n in enumerate(names, 11)) + "</table>"
+    recs = police3_tab.tables(html, "u", "m", "D", "MP")
+    assert [(d["level"], d["office_type"]) for _, d in recs] == [("police_station", x) for x in ("police station", "police station", "women")]
+    assert [police3_cg.unit_type(n) for n in names] == ["police station", "police station", "women"]
 
 
 def test_cg_bijapur_janjgir_sukma():
@@ -43,7 +53,7 @@ def test_cg_bijapur_janjgir_sukma():
     recs, _, _ = police3_cg.fetch({"url": u2, "district": "Janjgir-Champa"}, FakeGet({u2: "police3_cg/janjgir-champa.html"}))
     d = by_id(recs)
     assert d["dept:police3_cg:janjgir-champa:akaltara"]["pin_code"] == "495552"
-    assert d["dept:police3_cg:janjgir-champa:ajk-janjgir-champa"]["office_type"] == "women"
+    assert d["dept:police3_cg:janjgir-champa:ajk-janjgir-champa"]["office_type"] == "police station"
     u3 = "https://sukma.gov.in/en/police/"
     recs, _, _ = police3_cg.fetch({"url": u3, "district": "Sukma"}, FakeGet({u3: "police3_cg/sukma.html"}))
     d = by_id(recs)

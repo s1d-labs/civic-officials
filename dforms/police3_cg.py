@@ -8,8 +8,8 @@ does not list yet. Two passes on one page (and its /page/N/ pages):
    - "S.No. | Name of PS | Landline and DSPT Number | CUG Number | Email ID" (Bijapur);
    - "Label | Value" (Sukma: SP, ASP = names; counts such as "No. of Thanas" are left out).
 CUG numbers (94791-9xxxx) belong to the post, not to a person; most pages give no officer names.
-Station rows: level police_station (office_type police station, police post for Chauki / outpost, women for AJK / Ajaak /
-mahila, traffic, control_room, cyber, unit for branches such as Special Branch, Crime Branch, Reserve Centre, Arms).
+Station rows: level police_station (office_type police station, also for AJK / Ajaak = Anusuchit Jati Kalyan, the SC/ST
+welfare stations; police post for Chauki / outpost, women for mahila, traffic, control_room, cyber, unit for branches such as Special Branch, Crime Branch, Reserve Centre, Arms).
 Hosts answer from India (Mumbai, 2026-11-13); copies were saved by archive.s1d.me. Record id dept:police3_cg:<district>:<slug>.
 """
 import re
@@ -39,7 +39,7 @@ SKIP_LABEL = re.compile(r"^no\.? ?of\b|number of", re.I)
 
 def unit_type(name):
     n = name.lower()
-    if re.search(r"\bajaak\b|\bajak\b|\bajk\b|mahila|women", n):
+    if re.search(r"mahila|women", n):
         return "women"
     if "traffic" in n:
         return "traffic"

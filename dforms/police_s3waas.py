@@ -36,7 +36,7 @@ KIND = [   # (field, header pattern), first match wins
 STATION_HEAD = re.compile(r"police station|thana|station|location|sphere|police post|chauki", re.I)
 
 POST = re.compile(r"\b(chowki|chauki|out ?post|police post|O\.?P\.?|PP|TOP|outpost)\b", re.I)
-STATION = re.compile(r"police station|\bP\.?\s?S\b\.?|\bthana\b|kotwali|\bS\.?H\.?O\b|station house|\bAJK\b|ajak", re.I)
+STATION = re.compile(r"police station|\bP\.?\s?S\b\.?|\bthana\b|kotwali|\bS\.?H\.?O\b|station house|\bAJK\b|aja?ak", re.I)
 DISTRICT = re.compile(r"\b(SP|S\.P|SSP|ASP|Addl\.?\s?S\.?P|Additional S\.?P|Superintendent|Commissioner|C\.P\.?|CP|DCP|ADCP|"
                       r"Addl\.?\s?DCP|DIG|IGP?|DPO)\b", re.I)
 CIRCLE = re.compile(r"\b(CO|C\.O\.?|ACP|A\.C\.P\.?|Circle|CI|C\.I\.?|CIP)\b", re.I)
