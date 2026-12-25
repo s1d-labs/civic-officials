@@ -8,7 +8,8 @@ Health Officer, Sanitary Supervisor, Sanitary Inspector), Engineering Section an
 AE), Urban Maleria Section, Birth and Death Section, Horticulture Section, MEPMA Section: Name | Designation | Cellno.
 The second form, "with Election Ward", needs a captcha: it is not used. There is no list of house numbers, so one queue item is
 one house-number ward W and asks door "1" of blocks 1, 2, 3 ... (POST with the form's own hidden fields); it stops after
-MISS_AFTER blocks in a row without an answer (or FIRST_TRY blocks with none at all). Every answer gives the officers of one
+MISS_AFTER blocks in a row that the form does not know (or FIRST_TRY blocks with none known). A request without an answer is not such
+a block: the item then gives a reason and is tried again. Every answer gives the officers of one
 election ward. The page shows no "last updated" date.
 Records: level "ward", wards = [the election ward], area "Election Ward <n>"; extra keys section, house_blocks (the
 "W-B" blocks that pointed to that ward in this item). Officers who serve many wards (Deputy Commissioner, City Planner, SE) appear
@@ -97,13 +98,15 @@ def fetch(p, get):
     form = hidden(r.text)
     if "__VIEWSTATE" not in form:
         return [], [_esw.keep(MODULE, f"form-w{w}", r.content)], "no form"
-    seen, recs, blocks, files, miss, hits = set(), [], {}, [], 0, 0
+    seen, recs, blocks, files, miss, hits, lost, down = set(), [], {}, [], 0, 0, [], 0
     for b in range(1, BLOCKS + 1):
         data = dict(form, **{F + "txtward": str(w), F + "txtBlock": str(b), F + "txthno": "1", F + "btnshow": "Show"})
         a = get(p["url"], method="POST", data=data)
         if a is None:
-            miss += 1
+            lost.append(f"{w}-{b}")
+            down += 1
         else:
+            down = 0
             n = len(recs)
             parse(a.text, p, f"{w}-{b}", seen, recs, blocks)
             if answer(a.text)[0]:
@@ -114,9 +117,11 @@ def fetch(p, get):
                 form = hidden(a.text) or form
             else:
                 miss += 1
-        if (hits and miss >= MISS_AFTER) or (not hits and b >= FIRST_TRY):
+        if down >= MISS_AFTER or (hits and miss >= MISS_AFTER) or (not hits and b >= FIRST_TRY):
             break
     # the blocks list of each ward is final only now: write it into every record of that ward
     for _, d in recs:
         d["house_blocks"] = blocks.get(d["wards"][0])
+    if lost:
+        return recs, files, f"no answer for house numbers {', '.join(lost)}"
     return recs, files, "" if recs else f"no house number of ward {w} answered"

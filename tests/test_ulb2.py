@@ -1,5 +1,7 @@
 """Offline tests of the ulb2 readers (dforms/ulb2_*.py): heads and chairpersons of the towns that had no official in DB civic
 (2026-11-11). One section per reader group; each section's helpers carry the group suffix."""
+from types import SimpleNamespace
+
 from esw_common import *  # noqa: F401,F403
 
 # ---- ulb2_br_jh ----
@@ -706,3 +708,23 @@ def test_ulb2_hp_nerwa_misspelt_header():
     assert len(recs) == 3 and by["Secretary"]["name"] == "Mr. Ram Karan" and by["JE"]["phone"] == "9805162675"
     assert by["Secretary"]["phone"] == "9418681728" and by["Secretary"]["lgd_code"] == "297014"
     assert by["Secretary"]["src_url"] == "https://www.npnerwa.com/Web/employee" and by["Secretary"]["src_pos"]
+
+
+def test_ward2s_gwmc_requests_without_an_answer_do_not_end_the_ward():
+    m = mod("ward2s_gwmc")
+    form = '<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="x" />'
+    known = {b: f"""<span>Election Ward Number : 23</span><table id="filldata"><tr><td>Tax Section</td></tr>
+             <tr><td>Name {b}</td><td>Bill Collector</td><td>98765432{b:02d}</td></tr></table>""" for b in (1, 9)}
+
+    def run(lost):
+        def get(url, method="GET", data=None):
+            b = int(data[m.F + "txtBlock"]) if data else 0
+            text = form if not b else known.get(b, "<p>not found</p>")
+            return None if b in lost else SimpleNamespace(text=text, content=text.encode(), url=url)
+        recs, _, why = m.fetch({"url": m.URL, "house_ward": 11}, get)
+        return [d["name"] for _, d in recs], why
+    assert run(()) == (["Name 1"], "")                                          # 6 blocks in a row that the form does not know: the end
+    assert run((2, 3, 4)) == (["Name 1", "Name 9"], "no answer for house numbers 11-2, 11-3, 11-4")
+    names, why = run(range(2, 61))
+    assert names == ["Name 1"] and why == "no answer for house numbers 11-2, 11-3, 11-4, 11-5, 11-6, 11-7"
+    assert run((1,)) == (["Name 9"], "no answer for house numbers 11-1")
