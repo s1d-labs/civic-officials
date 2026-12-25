@@ -16,6 +16,7 @@ import time
 from urllib.parse import urlsplit
 
 from officials import (LINK_WORDS, candidate_links, normalise, page_title, pubutility, row_id, tables, text_people)
+from save_item import Saver
 
 MAX_PAGES = 12
 stop = False
@@ -104,6 +105,7 @@ def main():
     signal.signal(signal.SIGINT, on_signal)
     signal.signal(signal.SIGTERM, on_signal)
     pw, b, page = browser()
+    saver = Saver(hub, "site", deadline, lambda: stop)
     try:
         while time.time() < deadline and not stop:
             if hub.settings.get("paused"):
@@ -121,15 +123,7 @@ def main():
                 ok, why, recs, files, n = render_site(page, item, hub.metric, max(1.0, hub.settings.get("delay_ms", 0) / 1000))
             except Exception as e:
                 ok, why, recs, files, n = False, f"{type(e).__name__}: {e}"[:200], [], [], 0
-            for i in range(0, len(files), 100):
-                hub.upload_many(files[i:i + 100])
-            for rid, data in recs:
-                hub.record(rid, data)
-            if ok:
-                hub.complete([item["key"]], "done", fetched=n)
-            else:
-                hub.failure("site", item["key"], why, url=item["payload"]["url"])
-                hub.complete([item["key"]], "failed", error=why)
+            saver.save(item, recs, files, "done" if ok else "failed", "" if ok else why, fetched=n if ok else None, url=item["payload"]["url"])
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])
