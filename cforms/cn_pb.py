@@ -15,7 +15,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from cforms.cp_common import tr_pos
+from cforms.cp_common import split_mobiles, tr_pos
 import provenance
 
 METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
@@ -45,9 +45,7 @@ def party(s):
 def phones(s):
     out = []
     for m in re.finditer(r"\d[\d\s-]{8,}\d", s or ""):
-        d = re.sub(r"\D", "", m.group(0))
-        if len(d) == 10:
-            out.append(d)
+        out += [d for d in split_mobiles(re.sub(r"\D", "", m.group(0))) if len(d) == 10]
     return ", ".join(out) or None
 
 

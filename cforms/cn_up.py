@@ -24,7 +24,7 @@ from bs4 import BeautifulSoup
 
 import provenance
 from cforms.cn_krutidev import convert
-from cforms.cp_common import tr_pos
+from cforms.cp_common import split_mobiles, tr_pos
 
 METHOD = "pdf text (pdftotext -layout) + Kruti Dev map (Lucknow), html table (Kanpur, Gorakhpur)"     # source trail (provenance.py): how this reader reads its sources
 
@@ -57,7 +57,7 @@ def party(s):
 
 
 def phones(s):
-    out = [d for d in (re.sub(r"\D", "", m) for m in re.findall(r"\d[\d\s-]{8,}\d", s or "")) if len(d) == 10]
+    out = [d for m in re.findall(r"\d[\d\s-]{8,}\d", s or "") for d in split_mobiles(re.sub(r"\D", "", m)) if len(d) == 10]
     return ", ".join(dict.fromkeys(out)) or None
 
 

@@ -34,6 +34,13 @@ def clean(s):
     return " ".join(str(s or "").split()) or None
 
 
+def split_mobiles(d):
+    """The numbers in the digits of one run: two or more mobiles with only a space between them ("9988755533 7889267809", a <br> on
+    the page) one by one, else the digits as they are."""
+    chunks = [d[i:i + 10] for i in range(0, len(d), 10)]
+    return chunks if len(d) > 12 and len(d) % 10 == 0 and all(c[0] in "6789" for c in chunks) else [d]
+
+
 def phones(s):
     """Phone numbers in a cell, as 10-digit mobiles or 0-prefixed landlines with the STD code, joined with ", ".
     Placeholders and numbers that are too short (no STD code) give None."""
@@ -41,13 +48,7 @@ def phones(s):
     for run in PHONE_RUN.findall((s or "").translate(DIGITS)):
         parts = []
         for part in re.split(r"\s*[,/;]\s*|\s{2,}", run):
-            d = re.sub(r"\D", "", part)
-            # two or more mobiles with one space between them ("9988755533 7889267809", a <br> on the page)
-            chunks = [d[i:i + 10] for i in range(0, len(d), 10)]
-            if len(d) > 12 and len(d) % 10 == 0 and all(c[0] in "6789" for c in chunks):
-                parts += chunks
-            else:
-                parts.append(d)
+            parts += split_mobiles(re.sub(r"\D", "", part))
         for d in parts:
             if d.startswith("91") and len(d) == 12:
                 d = d[2:]

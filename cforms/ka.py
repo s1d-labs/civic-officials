@@ -18,7 +18,7 @@ import requests
 from bs4 import BeautifulSoup
 
 import provenance
-from cforms.cp_common import Cells
+from cforms.cp_common import Cells, split_mobiles
 
 METHOD = "html table (town site council page, en and kn; head's message page text when no member is listed)"     # source trail (provenance.py)
 
@@ -100,7 +100,7 @@ def _ward_in_address(s):
 def _phone(s):
     s = re.sub(r"[\u2010-\u2015]", "-", (s or "").translate(KN_DIGITS).replace("\xa0", " "))
     nums = re.findall(r"(?:\+91[\s-]?)?\d[\d\s-]{6,}\d", s)
-    nums = [re.sub(r"[\s-]", "", n) for n in nums]
+    nums = [x for n in nums for x in split_mobiles(re.sub(r"[\s-]", "", n))]
     return ", ".join(n for n in nums if len(n) >= 8) or None
 
 
