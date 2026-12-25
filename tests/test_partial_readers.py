@@ -7,10 +7,10 @@ import pytest
 import councillors
 import directory
 from cforms import br, br_head, cp_gj, ka, pri_ka, pri_kl
-from dforms import (_esw, civic_health_in, court_dcourts, emerg_fire_dl, leg_od, leg_tg, police2n_dir, police3_cg,
-                    police_pb, police_s3waas, pri_br, pri_mp, pri_uk, psall_s3waas, sho_ka, st_ap_portal, st_br_police, st_div_pages,
-                    st_div_s3waas, st_jk_gad, sub2_ap, sub2_cg, sub4_mp_jp, town3_od_wp, ulb2_as, ulb_as, ward2n_pimprichinchwad,
-                    ward3_agra, water_dl)
+from dforms import (_esw, civic_health_in, court_dcourts, emerg_fire_dl, leg_od, leg_tg, police2n_dir, police3_cg, police_ar, police_pb,
+                    police_s3waas, pri_br, pri_mp, pri_uk, psall_s3waas, sho_ka, st_ap_portal, st_br_police, st_div_pages,
+                    st_div_s3waas, st_jk_gad, st_wb_police, sub2_ap, sub2_cg, sub2_mh_zp, sub4_mp_jp, town3_od_wp, ulb2_as,
+                    ulb_as, ward2n_pimprichinchwad, ward3_agra, water_dl)
 from esw_common import DATA, Answer
 
 
@@ -451,3 +451,25 @@ def test_agra_zones_page_without_an_answer():
     pages[ward3_agra.ZONES_URL] = b"<html></html>"
     recs, _, why = ward3_agra.fetch({"url": ward3_agra.URL}, answers(pages))
     assert why == "" and recs[0][1]["wards_note"] == "zone not on the zones-wards page"
+
+
+# ---- lists that ended at the first page without an answer
+def test_lists_name_the_page_that_ended_them():
+    card = (DATA / "police_ar_tirap.html").read_bytes()
+    p = {"url": "https://x/a/", "district": "Tirap", "form": "cards"}
+    assert police_ar.fetch(p, answers({p["url"]: card}))[2] == ""
+    nxt = card.replace(b"</body>", b'<a class="next page-numbers" href="https://x/a/page/2/">Next</a></body>')
+    recs, _, why = police_ar.fetch(p, answers({p["url"]: nxt}))
+    assert recs and why == "no answer from https://x/a/page/2/"
+    p1 = (DATA / "st_wb_police_p1.html").read_bytes()
+    recs, _, why = st_wb_police.fetch({"url": "u"}, lambda url, method="GET", data=None, headers=None: Answer(p1, url) if method == "GET" else None)
+    assert recs and why == "no answer from page 2"
+
+
+def test_sub2_mh_zp_names_the_pages_without_an_answer():
+    url = "https://zpyavatmal.gov.in/en/directory/"
+    html = (DATA / "sub2" / "mh_zp_yavatmal_dir.html").read_bytes()
+    more = b"".join(b'<a href="%spage/%d/">%d</a>' % (url.encode(), n, n) for n in (2, 3))
+    pages = {url: html.replace(b"</body>", more + b"</body>"), url + "page/3/": b"<html></html>"}
+    recs, files, why = sub2_mh_zp.fetch({"url": url, "district": "Yavatmal"}, answers(pages))
+    assert recs and len(files) == 2 and why == f"no answer: {url}page/2/"

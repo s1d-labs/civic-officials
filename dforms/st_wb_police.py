@@ -87,7 +87,7 @@ def fetch(p, get):
     if r is None:
         return [], [], "no answer"
     files, pairs, done = [], [], set()
-    page, html = 1, r.text
+    page, html, why = 1, r.text, ""
     while True:
         done.add(page)
         files.append(_esw.keep(MODULE, f"page-{page}", r.content))
@@ -100,6 +100,7 @@ def fetch(p, get):
         form.update({"__EVENTTARGET": GRID, "__EVENTARGUMENT": f"Page${page}"})
         r = get(url, method="POST", data=form)
         if r is None:
+            why = f"no answer from page {page}"
             break
         html = r.text
     recs = keyed(pairs)
@@ -107,4 +108,4 @@ def fetch(p, get):
     if tot is not None and len(recs) < tot:
         recs.append((f"dept:{MODULE}:count", {"type": "seed_note", "module": MODULE, "total": tot, "read": len(recs),
                                               "pages": len(done), "src_url": url}))
-    return recs, files, "" if pairs else "no rows"
+    return recs, files, why or ("" if pairs else "no rows")

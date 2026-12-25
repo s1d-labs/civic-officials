@@ -149,10 +149,11 @@ FORMS = {"cards": cards, "tables": tables, "list": listing, "blocks": blocks}
 
 def fetch(p, get):
     form = FORMS[p.get("form", "tables")]
-    url, recs, files, n = p["url"], [], [], 0
+    url, recs, files, n, why = p["url"], [], [], 0, ""
     while url and n < 10:
         r = get(url)
         if r is None:
+            why = f"no answer from {url}"
             break
         n += 1
         files.append(gz(M, f"{slug(p['district'])}-{n}.html", r.content))
@@ -166,4 +167,4 @@ def fetch(p, get):
     if n == 0:
         return [], [], "no answer"
     recs = uniq(recs)
-    return recs, files, "" if recs else "no station rows"
+    return recs, files, why or ("" if recs else "no station rows")

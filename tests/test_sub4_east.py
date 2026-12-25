@@ -83,6 +83,8 @@ def test_sub4_ml_mcs():
     get = fake_get(routes)
     recs, files, why = m.fetch(m.items()[0]["payload"], get)
     assert why == "" and len(get.calls) == 5 and len(files) == 4          # page 4 has no officers: the reader stops there
+    del routes[f"{m.URL}?page=2"]
+    assert m.fetch(m.items()[0]["payload"], fake_get(routes))[2] == f"no answer from {m.URL}?page=2"
     check_records([r for r in recs if r[1]["level"] == "block"], "sub4_ml_mcs", "rural_development")
     by = dict(recs)
     bdo = [d for _, d in recs if d["level"] == "block"]

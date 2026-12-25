@@ -100,7 +100,7 @@ def stale(text):
     return "invalid nonce" in (text or "").lower()
 
 
-def paginate(get, ajax, params, section, files, module=MODULE, tag="", where=None):
+def paginate(get, ajax, params, section, files, missed, module=MODULE, tag="", where=None):
     """where: a list; when given, it gets (src_pos, provenance.at(answer)) for each row returned."""
     """The further pages of one section: (rows, stale nonce?). Each answer is kept in files."""
     rows = []
@@ -108,6 +108,7 @@ def paginate(get, ajax, params, section, files, module=MODULE, tag="", where=Non
         r = get(ajax, method="POST", data={"termParams": section["term_params"], "params": params, "pageno": n,
                                            "action": "directory_paginate"})
         if r is None:
+            missed.append(f"{section['caption'] or section['term_id']} page {n}")
             break
         files.append(_esw.keep(module, f"{tag}term-{section['term_id']}-p{n}", r.content, "json"))
         if stale(r.text):
@@ -184,12 +185,12 @@ def fetch(p, get):
     files = [_esw.keep(MODULE, "directory", r.content)]
     params, sections = tabular_sections(r.text)
     ajax = ajax_url(r.text) or url.split("/directory")[0] + "/wp-admin/admin-ajax.php"
-    extra, fresh, extra_at = {}, None, {}
+    extra, fresh, extra_at, missed = {}, None, {}, []
     for s in sections:
         if s["pages"] < 2:
             continue
         at = []
-        more, old = paginate(get, ajax, params, s, files, where=at)
+        more, old = paginate(get, ajax, params, s, files, missed, where=at)
         if old and fresh is None:        # the cached page's nonce is stale: ask the page once without the cache
             f = get(f"{url}?nc={int(time.time())}")
             fresh = tabular_sections(f.text)[0] if f is not None else ""
@@ -197,7 +198,9 @@ def fetch(p, get):
                 files.append(_esw.keep(MODULE, "directory-fresh", f.content))
         if old and fresh:
             at = []
-            more, _ = paginate(get, ajax, fresh, s, files, tag="fresh-", where=at)
+            more, old = paginate(get, ajax, fresh, s, files, missed, tag="fresh-", where=at)
+        if old:
+            missed.append(f"{s['caption'] or s['term_id']} (the page's nonce is stale)")
         extra[s["term_id"]] = more
         extra_at[s["term_id"]] = at[:len(more)]
     recs, seen = [], set()
@@ -208,4 +211,6 @@ def fetch(p, get):
         where = [(q, page) for q in s.get("pos", [])] + extra_at.get(s["term_id"], [])
         rows = s["rows"] + extra.get(s["term_id"], [])
         recs += build(rows, district(s["caption"]), url, seen, where + [(None, {})] * (len(rows) - len(where)))
+    if missed:
+        return recs, files, f"no answer: {', '.join(missed)}"
     return recs, files, "" if recs else "no rows"

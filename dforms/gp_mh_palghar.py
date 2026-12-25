@@ -74,13 +74,14 @@ def items(get=None):
 
 
 def fetch(p, get):
-    recs, files, seen = [], [], set()
+    recs, files, seen, why = [], [], set(), ""
     for page in range(1, 13):
         url = p["url"] if page == 1 else f"{p['url']}page/{page}/"
         r = get(url)
         if r is None:
             if page == 1:
                 return [], [], "no answer"
+            why = f"no answer from page {page}"
             break
         html = r.content.decode("utf-8", "replace")
         got = records(html, url, p, page, seen)
@@ -89,4 +90,4 @@ def fetch(p, get):
             files.append(_esw.keep(MODULE, f"{p['samiti']}/page-{page}", r.content, "html"))
         if not got or f"/page/{page + 1}/" not in html:
             break
-    return recs, files, "" if recs else "no cards"
+    return recs, files, why or ("" if recs else "no cards")
