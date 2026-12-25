@@ -131,7 +131,7 @@ def number_up(lines):
         if j < 0 or i - j > 2 or ROW.match(out[j]) or len(cells(out[j])) < 3 or out[j][:len(num) + 1].strip():
             continue
         out[j] = num + out[j][len(num):]
-        out[i] = " " * len(num) + ln[len(num) + (m.start(1)):]
+        out[i] = " " * m.end(1) + ln[m.end(1):]
     return out
 
 
