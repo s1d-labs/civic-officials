@@ -178,4 +178,4 @@ def fetch(p, get):
         with open(pdf, "wb") as f:
             f.write(content)
         recs = parse(pdf, p)
-    return recs, files, "" if recs else "no members read"
+    return mh.name_source(recs, content), files, "" if recs else "no members read"
