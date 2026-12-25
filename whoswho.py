@@ -22,6 +22,7 @@ import requests
 from certs_trust import trust
 import provenance
 from forms.aspnet import LegacyTLS, insecure_retry
+from save_item import Saver, hub_away
 
 from officials import (PEOPLE_PATH, ajax_rows, candidate_links, common_links, normalise, page_title, pager_blocks, pubutility,
                        row_id, tables, text_people)
@@ -229,7 +230,8 @@ def main():
     hub = HubClient(project, job_index=int(os.environ.get("SCRAPE_JOB_INDEX", 0)), total_jobs=int(os.environ.get("SCRAPE_TOTAL_JOBS", 1)))
     signal.signal(signal.SIGINT, on_signal)
     signal.signal(signal.SIGTERM, on_signal)
-    lock = threading.Lock()
+    lock, broken = threading.Lock(), []
+    saver = Saver(hub, "site", deadline, lambda: stop, lock)
 
     def worker():
         s = requests.Session()
@@ -237,10 +239,15 @@ def main():
         trail = provenance.Trail("whoswho", project, getattr(hub, "run_id", ""))     # one per thread
         while time.time() < deadline and not stop:
             with lock:
-                if hub.settings.get("paused"):
-                    items = None
-                else:
-                    items = hub.claim(1, steal=True, retry_failed=True)
+                if broken or saver.full:
+                    return
+                items = None
+                if not hub.settings.get("paused"):
+                    try:
+                        items = hub.claim(1, steal=True, retry_failed=True)
+                    except (requests.RequestException, RuntimeError) as e:     # the hub is away: wait and ask again
+                        if not hub_away(e):
+                            raise
             if items is None:
                 time.sleep(30)
                 continue
@@ -263,25 +270,24 @@ def main():
             if getattr(site, "tls_unverified", False):     # some page came without a certificate check: say so on every record
                 for _, data in site.records:
                     data["tls_unverified"] = True
-            for i in range(0, len(site.files), 100):
-                hub.upload_many(site.files[i:i + 100])
-            for rid, data in site.records:
-                hub.record(rid, data)
-            with lock:
-                if ok:
-                    hub.clear_failure("site", item["key"])
-                    hub.complete([item["key"]], "done", fetched=site.n_rows)
-                else:
-                    hub.failure("site", item["key"], why, url=site.url)
-                    hub.complete([item["key"]], "failed", error=why[:200])
+            saver.save(item, site.records, site.files, "done" if ok else "failed", "" if ok else why[:200],
+                       fetched=site.n_rows if ok else None, url=site.url)
+
+    def thread():
+        try:
+            worker()
+        except BaseException as e:      # the other threads end their item and stop too; the run closes as failed
+            broken.append(e)
 
     try:
         n = max(1, min(int(hub.settings.get("threads", 4)), 8))
-        ts = [threading.Thread(target=worker, daemon=True) for _ in range(n)]
+        ts = [threading.Thread(target=thread, daemon=True) for _ in range(n)]
         for t in ts:
             t.start()
         for t in ts:
             t.join()
+        if broken:
+            raise broken[0]
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])

@@ -22,6 +22,7 @@ from certs_trust import trust
 import provenance
 
 from officials import normalise, pubutility, tables
+from save_item import Saver
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; s1d-labs public records; +https://labs.s1d.me)"}
 PLAIN_UA = "s1d-labs-public-records/1.0 (+https://labs.s1d.me)"     # one retry on a 406 (see whoswho.py)
@@ -147,6 +148,7 @@ def main():
         trail.note(r, url, method, data)
         return r
 
+    saver = Saver(hub, "source", deadline, lambda: stop)
     try:
         while time.time() < deadline and not stop:
             if hub.settings.get("paused"):
@@ -167,19 +169,7 @@ def main():
                 recs, files, why = [], [], f"{type(e).__name__}: {e}"[:200]
             n_data = len(recs)
             recs, files = trail.finish(recs, files)
-            try:
-                for i in range(0, len(files), 100):      # source copies can make many files: links in chunks
-                    hub.upload_many(files[i:i + 100])
-            except Exception as e:          # one item's bad file (a path the hub refuses) must not end the worker
-                why = why or f"upload refused: {type(e).__name__}: {e}"[:200]
-                recs = [(rid, d) for rid, d in recs if not rid.startswith(("src:", "trail:"))]
-            for rid, data in recs:
-                hub.record(rid, data)
-            if why:
-                hub.failure("source", item["key"], why, url=item["payload"]["url"])
-                hub.complete([item["key"]], "failed", error=why)
-            else:
-                hub.complete([item["key"]], "done", fetched=n_data)
+            saver.save(item, recs, files, "failed" if why else "done", why, fetched=None if why else n_data, url=item["payload"]["url"])
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])

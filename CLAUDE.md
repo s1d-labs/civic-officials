@@ -3,6 +3,8 @@
 This family reads the officials that Indian government sites list (Who's Who, directory, contacts). `README.md` says what it does.
 - `officials.py`: pure parsing (link finding, tables, S3WaaS pager inputs, pager answers). Test it on `tests/pages/`.
 - `whoswho.py`: the task. One queue item = one site. `--local URL` runs one site without the hub.
+- `save_item.py`: the end of a queue item for every task (files, records, `complete`), with the waits for a hub that is away and the
+  rules for a full bucket. A task's loop calls `Saver.save`; it does not call `upload_many` / `record` / `complete` for the result itself.
 - `family.py`: projects from `sites.csv` (one per kind of site) and `retry_in.txt` (sites that need an Indian proxy).
 - `osm.py`: the OpenStreetMap task (project civic-officials-osm): the Geofabrik India extract, filtered with pyosmium, saved as
   `osm/<date>/<kind>.geojsonl.gz` in the family bucket. ODbL data: credit "© OpenStreetMap contributors"; README says more.

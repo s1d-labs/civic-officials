@@ -25,13 +25,13 @@ import time
 from urllib.parse import urljoin, urlsplit
 
 import requests
-from scrape_hub_client import HubRejected
 from bs4 import BeautifulSoup
 
 import archive_first
 import provenance
 from certs_trust import trust
 from forms.aspnet import LegacyTLS, insecure_retry
+from save_item import Saver
 
 # readers whose items end "failed" (not "done" with 0 records) when the server never answered in their attempts; payload
 # "fail_hard": true does the same for one item, payload "max_attempts" sets the attempts (default 3)
@@ -263,6 +263,7 @@ def main(run_fn=None, task="councillors"):
         return r
     get.hub = hub      # readers that keep their source files in the bucket (cforms/tn.py) read them back through the hub
 
+    saver = Saver(hub, task, deadline, lambda: stop)
     try:
         while time.time() < deadline and not stop:
             if hub.settings.get("paused"):
@@ -327,31 +328,12 @@ def main(run_fn=None, task="councillors"):
             # the hub accepts only plain path characters: a reader's file name with %28, spaces or brackets was refused (422) and
             # the refusal stopped the whole worker (2026-11-14, st_tr_dirs)
             files = [(re.sub(r"[^A-Za-z0-9._/-]+", "-", f[0]), *f[1:]) for f in files]
-            for attempt in range(5):
-                try:
-                    for i in range(0, len(files), 100):      # source copies can make many files: links in chunks
-                        hub.upload_many(files[i:i + 100])
-                    for rid, data in recs:
-                        hub.record(rid, data)
-                    # records and a reason = a partial answer: what was read is stored and the item is tried again. The last attempt
-                    # ends it "done", because some sources never give the rest
-                    if why and (not n_data or item.get("attempts", 0) < tries):
-                        hub.failure(task, item["key"], why, url=url)
-                        hub.complete([item["key"]], "failed", error=why, fetched=n_data or None)
-                    else:
-                        note = f"partial after {tries} attempts: {why}" if why else ""
-                        if note:
-                            hub.failure(task, item["key"], note, url=url)
-                        else:       # complete now: the reason of an earlier attempt is no longer true
-                            hub.clear_failure(task, item["key"])
-                        hub.complete([item["key"]], "done", error=note, fetched=n_data)
-                    break
-                except requests.RequestException:  # same item again after a pause; records are keyed, so a repeat is harmless
-                    time.sleep(30 * (attempt + 1))
-                except HubRejected as e:   # the hub refused this item's data: the item fails, the worker goes on
-                    hub.failure(task, item["key"], f"hub refused: {e}"[:200], url=url)
-                    hub.complete([item["key"]], "failed", error=f"hub refused: {e}"[:200])
-                    break
+            # records and a reason = a partial answer: what was read is stored and the item is tried again. The last attempt
+            # ends it "done", because some sources never give the rest
+            if why and (not n_data or item.get("attempts", 0) < tries):
+                saver.save(item, recs, files, "failed", why, fetched=n_data or None, url=url)
+            else:
+                saver.save(item, recs, files, "done", f"partial after {tries} attempts: {why}" if why else "", fetched=n_data, url=url)
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])
