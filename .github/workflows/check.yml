@@ -1,15 +1,21 @@
 name: check
 
-# Verifies this family on every push: parsing tests on saved pages (pytest), then scrape-check, which runs setup_family.py and the
-# crawl task against a local stand-in for scrape-hub, the same way the pool runner does, on 2 real queue items (and a rerun).
-# Nothing reaches the real hub. Run it by hand too: Actions -> check -> Run workflow.
+# Verifies this family on every pull request and every push to main: parsing tests on saved pages (pytest), then scrape-check,
+# which runs setup_family.py and the crawl task against a local stand-in for scrape-hub, the same way the pool runner does, on
+# 2 real queue items (and a rerun). Nothing reaches the real hub. Run it by hand too: Actions -> check -> Run workflow.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A newer push to the same branch or pull request replaces the run that is still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -23,8 +29,13 @@ jobs:
       - run: |
           pip install -q -r requirements.txt pytest "scrape-hub-client @ git+https://github.com/s1d-labs/runner@main#subdirectory=sdk"
           python3 -c "import json; [print(c) for c in json.load(open('scrape.json')).get('setup', [])]" | grep -v "requirements.txt" | while IFS= read -r cmd; do bash -c "$cmd"; done
+      - name: Test tools (poppler-utils for the PDF readers, pytest-xdist)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          pdftotext -v && pdftoppm -v
+          pip install -q pytest-xdist
       - name: Parsing tests
-        run: python -m pytest tests -q
+        run: python -m pytest tests -q -n auto --dist loadfile
       - name: scrape-check (local stand-in hub, 2 real items)
         run: scrape-check --items 2
       - uses: actions/upload-artifact@v6
