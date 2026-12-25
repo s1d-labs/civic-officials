@@ -86,7 +86,7 @@ def search_page(get, typ):
 
 
 def open_body(get, url, hidden, district, lb=0, gp=0):
-    """POST View Details -> (home page url, type, id, office id) of the body, or None."""
+    """POST View Details -> (home page url, type, id, office id) of the body, () when its page names no office, None = no answer."""
     f = {k: v for k, v in hidden.items()}
     f.update({"__EVENTTARGET": "ctl00$ContentPlaceHolder1$btnView", "__EVENTARGUMENT": "",
               "ctl00$ContentPlaceHolder1$ddlDistrict_DD": str(district), "ctl00$ContentPlaceHolder1$hdnDistrict": str(district)})
@@ -99,18 +99,23 @@ def open_body(get, url, hidden, district, lb=0, gp=0):
         return None
     h = dict(re.findall(r'name="ctl00\$ContentPlaceHolder1\$(HdnOffietype|HdnID|HdnOffieID)"[^>]*value="([^"]*)"', r.text))
     if not h.get("HdnOffieID") or h["HdnOffieID"] == "0":
-        return None
+        return ()
     return r.url, h.get("HdnOffietype"), h.get("HdnID"), h["HdnOffieID"]
 
 
 def body_records(get, body, ctx):
-    """Records of one body from its representatives handler. body = (home url, type, id, office id)."""
+    """(records, note) of one body from its representatives handler; body = open_body(). The note says why there are none."""
+    if body is None:
+        return [], "no answer"
+    if not body:
+        return [], "no body page"
     home, typ, bid, oid = body
     url = f"{BASE}/Panchayat/Handlers/Get_Representatives_Details_By_OfficeID.ashx?OID={oid}&QS={typ}&ID={bid}"
     r = get(url)
     if r is None:
-        return None
-    return records(r.text, url, home, typ, bid, oid, ctx)
+        return [], "no answer"
+    recs = records(r.text, url, home, typ, bid, oid, ctx)
+    return recs, "" if recs else "no cards"
 
 
 def records(html, url, home, typ, bid, oid, ctx):
@@ -139,24 +144,21 @@ def fetch(p, get):
         if hid is None:
             return [], [], "no search page"
         b = open_body(get, url, hid, did)
-        if b:
-            got = body_records(get, b, {"body_name": d.get("district"), "district": d.get("district"), "lgd_code": d.get("zp_lgd"),
-                                        "district_lgd": d.get("zp_lgd")})
-            recs += got or []
-            if not got:
-                why.append("zp: no cards")
-        else:
-            why.append("zp: no body page")
+        got, note = body_records(get, b, {"body_name": d.get("district"), "district": d.get("district"), "lgd_code": d.get("zp_lgd"),
+                                          "district_lgd": d.get("zp_lgd")})
+        recs += got
+        if note:
+            why.append(f"zp: {note}")
         url, hid = search_page(get, "ps")
         if hid is None:
             return recs, [], "no janpad search page"
         for jid, j in sorted(d.get("janpads", {}).items(), key=lambda kv: int(kv[0])):
             b = open_body(get, url, hid, did, lb=int(jid))
-            got = body_records(get, b, {"body_name": j["name"], "district": d.get("district"), "block": j["name"],
-                                        "lgd_code": j.get("lgd"), "district_lgd": d.get("zp_lgd"), "block_lgd": j.get("lgd")}) if b else None
-            recs += got or []
-            if not got:
-                why.append(f"jp {jid}: no cards")
+            got, note = body_records(get, b, {"body_name": j["name"], "district": d.get("district"), "block": j["name"],
+                                              "lgd_code": j.get("lgd"), "district_lgd": d.get("zp_lgd"), "block_lgd": j.get("lgd")})
+            recs += got
+            if note:
+                why.append(f"jp {jid}: {note}")
     else:
         jid = p["janpad_id"]
         j = d.get("janpads", {}).get(str(jid), {})
@@ -172,10 +174,9 @@ def fetch(p, get):
             return [], [], "no search page"
         for gid, gname in gps:
             b = open_body(get, url, hid, did, lb=jid, gp=gid)
-            got = body_records(get, b, {"body_name": gname, "district": d.get("district"), "block": p.get("janpad"),
-                                        "district_lgd": d.get("zp_lgd"), "block_lgd": j.get("lgd")}) if b else None
-            recs += got or []
-            if not got:
-                why.append(f"gp {gid}: no cards")
-    reason = "" if recs else ("; ".join(why)[:200] or "no records")
-    return recs, [], reason
+            got, note = body_records(get, b, {"body_name": gname, "district": d.get("district"), "block": p.get("janpad"),
+                                              "district_lgd": d.get("zp_lgd"), "block_lgd": j.get("lgd")})
+            recs += got
+            if note:
+                why.append(f"gp {gid}: {note}")
+    return recs, [], _pri.reason(recs, why, "no records")

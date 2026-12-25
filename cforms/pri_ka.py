@@ -140,5 +140,8 @@ def fetch(p, get):
             failed += 1
             continue
         recs += got
-    why = "" if recs else f"no members listed for {bodies} bodies ({failed} calls failed)"
+    if recs:         # a failed call can hide a body's members: say so, so that the item is tried again
+        why = f"{failed} of {bodies} member lists did not answer" if failed else ""
+    else:
+        why = f"no members listed for {bodies} bodies ({failed} calls failed)"
     return recs, [], why

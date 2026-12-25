@@ -368,7 +368,8 @@ def test_sub2_cg_raipur():
     p = {s["payload"]["district_id"]: s["payload"] for s in m.items()}["44"]
     get = _cg_get()
     recs, files, why = m.fetch(p, get)
-    assert why == "" and len(recs) == 10 and files[1][0] == "depts/sub2_cg/district-44.html.gz"
+    assert why == "no answer for the lists of Sub-Divisional Magistrate, Additional Tahsildar, Naib Tahsildar"      # not in the samples
+    assert len(recs) == 10 and files[1][0] == "depts/sub2_cg/district-44.html.gz"
     # 1 GET + district postback + 5 post postbacks; each postback carries the page's hidden fields
     assert len(get.calls) == 7 and all("__VIEWSTATE" in c[2] for c in get.calls[1:])
     _check_central(recs, "sub2_cg", "CG")

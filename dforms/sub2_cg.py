@@ -237,15 +237,18 @@ def fetch(p, get):
     if not have:
         return [], files, "no post list"
     form = hidden(d.text)
-    recs, seen = [], set()
+    recs, seen, lost = [], set(), []
     for code in POSTS:
         if code not in have:
             continue
         a = get(url, method="POST", data={**form, "__EVENTTARGET": "ddlDesignation", "__EVENTARGUMENT": "", "ddlDistrict": sid,
                                           "ddlDesignation": code})
         if a is None:
+            lost.append(POSTS[code][0])
             continue
         files.append(_esw.keep(MODULE, f"district-{sid}-post-{code}", a.content))
         where = []
         recs += build(code, rows(a.text, where), p, seen, where, provenance.at(a, url))
+    if lost:
+        return recs, files, f"no answer for the lists of {', '.join(lost)}"
     return recs, files, "" if recs else "no rows"

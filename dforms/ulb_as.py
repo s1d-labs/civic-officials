@@ -228,6 +228,13 @@ def parse(staff_html, members_html=None, body="", district=None, url="", members
     return recs
 
 
+def reason(p, members, recs):
+    """The item's reason: a members page without an answer hides the chairperson, so the item is tried again."""
+    if p.get("members") and members is None:
+        return "no answer /members"
+    return "" if recs else "no rows"
+
+
 def fetch(p, get):
     r = get(p["url"])
     if r is None:
@@ -237,4 +244,4 @@ def fetch(p, get):
     if m is not None:
         files.append(_esw.keep(MODULE, f"{_esw.slug(p['body'])}-members", m.content))
     recs = parse(r.text, m.text if m is not None else None, p["body"], p.get("district"), p["url"], p.get("members", ""))
-    return recs, files, "" if recs else "no rows"
+    return recs, files, reason(p, m, recs)

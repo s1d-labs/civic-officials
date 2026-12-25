@@ -112,5 +112,5 @@ def fetch(p, get):
             break
         r = get(p["url"], method="POST", data=data)
         if r is None:
-            return recs, files, "" if recs else "no answer to the next page"
+            return recs, files, f"no answer to page {page + 1}"
     return recs, files, "" if recs else "no members in the page"

@@ -4,9 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from cforms import ka
-from dforms import _esw, civic_health_in, pri_br, st_ap_portal, sub2_ap, water_dl
-from esw_common import Answer
+from cforms import ka, pri_ka
+from dforms import (_esw, civic_health_in, court_dcourts, leg_od, pri_br, pri_mp, st_ap_portal, st_br_police, sub2_ap, sub2_cg, ulb2_as,
+                    ulb_as, water_dl)
+from esw_common import DATA, Answer
 
 
 def answers(pages):
@@ -113,3 +114,100 @@ def test_water_dl_names_the_files_without_officers(monkeypatch):
     assert len(recs) == 1 and why == "ac_2_a.pdf: not a readable pdf; ac_3_a.pdf: no officer table"
     del pages[urls[1]]
     assert water_dl.fetch({"urls": urls}, answers(pages))[0] == []
+
+
+# ---- eGramSwaraj members (Karnataka)
+def test_pri_ka_counts_the_failed_member_lists():
+    member = b'[{"electedname": "A", "designationname": "President"}]'
+
+    def get(failing):
+        def g(url, method="GET", data=None, headers=None):
+            if "ElectedStateReport" in url:
+                return Answer(b'[{"code": "30", "maleCount": "1", "femaleCount": "1"}]', url)
+            return None if failing in url else Answer(member if "code=506&" in url else b"[]", url)
+        return g
+    p = {"state": "GA", "state_code": "30", "lgd_code": "506", "district": "North Goa"}
+    assert [(len(r), why) for r, _, why in [pri_ka.fetch(p, get("none"))]] == [(1, "")]
+    recs, _, why = pri_ka.fetch(p, get("level=V"))
+    assert len(recs) == 1 and why.endswith("member lists did not answer") and not why.startswith("0 ")
+
+
+# ---- district courts
+def test_court_names_the_page_without_an_answer():
+    p = {"url": "https://x.dcourts.gov.in/", "state": "CG", "district": "X"}
+    judges, contact = (p["url"] + x for x in ("list-of-judges/", "contact-us/"))
+    pages = {contact: (DATA / "court_dcourts_kabirdham_contact.html").read_bytes(), judges: b"<html></html>"}
+    recs, _, why = court_dcourts.fetch(p, answers(pages))
+    assert recs and why == ""                       # the judges page answered: it lists nobody
+    del pages[judges]
+    recs, _, why = court_dcourts.fetch(p, answers(pages))
+    assert recs and why == "no answer /list-of-judges/"
+
+
+# ---- lists of several pages
+def test_leg_od_names_the_page_without_an_answer():
+    page = (DATA / "leg" / "od_p1.html").read_bytes()
+    recs, _, why = leg_od.fetch({"url": "u"}, lambda url, method="GET", data=None: Answer(page, url) if method == "GET" else None)
+    assert recs and why == "no answer to page 2"
+
+
+@pytest.mark.parametrize("bad, note", [(None, "page 2: no answer"), (b"<html>error</html>", "page 2: not json")])
+def test_br_police_names_the_page_without_an_answer(monkeypatch, bad, note):
+    monkeypatch.setattr(st_br_police.time, "sleep", lambda s: None)
+    pages = {st_br_police.URLS["phq"].format(1): (DATA / "st_br_police_phq_p1.json").read_bytes()}
+    if bad:
+        pages[st_br_police.URLS["phq"].format(2)] = bad
+    recs, _, why = st_br_police.fetch({"which": "phq"}, answers(pages))
+    assert len(recs) == 20 and why == note
+
+
+# ---- Madhya Pradesh panchayats
+def test_pri_mp_names_the_bodies_without_an_answer(monkeypatch):
+    monkeypatch.setattr(pri_mp, "search_page", lambda get, typ: ("s", {}))
+    monkeypatch.setattr(pri_mp, "records", lambda html, *a: [(html, {})] if html else [])
+    home = '<input name="ctl00$ContentPlaceHolder1$HdnOffieID" value="%s">'
+    down = set()
+
+    def get(url, method="GET", data=None):
+        if "GpZones" in url:
+            return Answer(b'{"rows": [[1, "A"], [2, "B"], [3, "C"]]}', url)
+        if method == "POST":
+            gp = data["ctl00$ContentPlaceHolder1$hdnGp"]
+            return None if gp in down else Answer((home % (0 if gp == "2" else gp)).encode(), url)
+        return None if "OID=1&" in url and "cards" in down else Answer(b"" if "OID=3&" in url else b"r", url)
+    p = {"kind": "janpad", "district_id": 33, "janpad_id": 24235}
+    assert pri_mp.fetch(p, get)[2] == ""               # 2 has no office, 3 has no cards: these are answers
+    down.add("3")
+    recs, _, why = pri_mp.fetch(p, get)
+    assert len(recs) == 1 and why == "gp 3: no answer"
+    down.add("cards")
+    recs, _, why = pri_mp.fetch(p, get)
+    assert recs == [] and why == "gp 1: no answer; gp 2: no body page; gp 3: no answer"
+
+
+# ---- Chhattisgarh revenue officers
+def test_sub2_cg_names_the_post_lists_without_an_answer(monkeypatch):
+    monkeypatch.setattr(sub2_cg, "designations", lambda html: list(sub2_cg.POSTS))
+    monkeypatch.setattr(sub2_cg, "rows", lambda html, where: [("", "A", "9425000000")])
+    monkeypatch.setattr(sub2_cg, "build", lambda *a: [("r", {})])
+    down = {"008"}
+
+    def get(url, method="GET", data=None):
+        return None if (data or {}).get("ddlDesignation") in down else Answer(b"<html></html>", url)
+    p = {"district_id": "44"}
+    recs, _, why = sub2_cg.fetch(p, get)
+    assert len(recs) == len(sub2_cg.POSTS) - 1 and why == "no answer for the lists of Tahsildar"
+    down.clear()
+    assert sub2_cg.fetch(p, get)[2] == ""
+
+
+# ---- Assam town bodies
+@pytest.mark.parametrize("m", [ulb_as, ulb2_as])
+def test_assam_bodies_name_the_members_page_without_an_answer(m):
+    p = {"url": "u/office-staff", "members": "u/members", "body": "Silchar MB", "district": "Cachar"}
+    pages = {p["url"]: (DATA / "ulb_as_silchar_office_staff.html").read_bytes(), p["members"]: b"<html>No members found.</html>"}
+    recs, _, why = m.fetch(p, answers(pages))
+    assert recs and why == ""
+    del pages[p["members"]]
+    recs, _, why = m.fetch(p, answers(pages))
+    assert recs and why == "no answer /members"

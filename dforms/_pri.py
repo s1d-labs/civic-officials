@@ -66,3 +66,12 @@ def record(module, key, **f):
     assert d.get("role") in ROLES, d
     assert d.get("state") and d.get("post") and d.get("source"), d
     return f"pri:{module}:{key}", d
+
+
+def reason(recs, why, nothing):
+    """The reason of an item: every note when there are no records, else only the requests that got no answer (those rows are
+    missing, so the item is tried again; a unit without a result row is an answer)."""
+    if recs:
+        why = [w for w in why if "no answer" in w or "did not answer" in w]
+    more = f" and {len(why) - 5} more" if len(why) > 5 else ""
+    return "; ".join(why[:5]) + more or ("" if recs else nothing)

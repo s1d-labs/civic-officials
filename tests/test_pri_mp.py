@@ -27,10 +27,11 @@ def test_pri_mp_janpad_flow_sehore():
     get = fake_get({B + "/Handlers/GpZones_En.ashx?LbId=24235": "pri/mp_gpzones_24235.json",
                     ("GET", gp_search): "pri/mp_search_gp.html",
                     (lambda u, meth, d: meth == "POST" and d["ctl00$ContentPlaceHolder1$hdnGp"] == "14985"): "pri/mp_gp_home.html",
-                    REPS + "?OID=15567&QS=GP&ID=14985": "pri/mp_gp_reps.html"})
+                    REPS + "?OID=15567&QS=GP&ID=14985": "pri/mp_gp_reps.html",
+                    (lambda u, meth, d: meth == "POST"): "pri/mp_search_gp.html"})       # the others: a page that names no office
     recs, files, why = m.fetch(p, get)
     check_pri(recs, "pri_mp", "MP")
-    assert len(recs) == 21 and why == ""          # the fixture holds one gram panchayat of the 154; the others give no cards
+    assert len(recs) == 21 and why == ""          # the fixture holds one gram panchayat of the 154
     posts = get.calls
     assert sum(1 for c in posts if c[0] == "POST") == 154                # one View Details post per gram panchayat of the janpad
     d = dict(recs)
@@ -52,7 +53,8 @@ def test_pri_mp_district_flow_zp_and_janpad():
         return lambda u, meth, d: meth == "POST" and u == page and d.get("ctl00$ContentPlaceHolder1$hdnLBID", "0") == lb
     get = fake_get({("GET", zp_search): "pri/mp_search_zp.html", ("GET", jp_search): "pri/mp_search_jp.html",
                     post_to(zp_search, "0"): "pri/mp_zp_home.html", post_to(jp_search, "24235"): "pri/mp_jp_home.html",
-                    REPS + "?OID=37881&QS=ZP&ID=33": "pri/mp_zp_reps.html", REPS + "?OID=570&QS=JP&ID=24235": "pri/mp_jp_reps.html"})
+                    REPS + "?OID=37881&QS=ZP&ID=33": "pri/mp_zp_reps.html", REPS + "?OID=570&QS=JP&ID=24235": "pri/mp_jp_reps.html",
+                    (lambda u, meth, d: meth == "POST"): "pri/mp_search_jp.html"})
     recs, files, why = m.fetch(p, get)
     check_pri(recs, "pri_mp", "MP")
     d = dict(recs)
@@ -64,7 +66,7 @@ def test_pri_mp_district_flow_zp_and_janpad():
     assert d["pri:pri_mp:zp:33:2"]["role"] == "deputy"
     j = d["pri:pri_mp:jp:24235:1"]
     assert j["name"] == "श्रीमति नावडी बाई" and j["post"].startswith("Adhyaksh") and j["level"] == "ps" and j["lgd_code"] == "4349"
-    assert why == ""                         # the other janpads of Sehore are not in the fixture (no cards, no failure)
+    assert why == ""                         # the other janpads of Sehore: a page that names no office is an answer
 
 
 def test_pri_mp_cards_parse():

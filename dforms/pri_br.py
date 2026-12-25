@@ -228,15 +228,6 @@ def _show(get, url, h, form, p, post, unit_no, names, recs, why):
     return r
 
 
-def _reason(recs, why):
-    """The reason of an item: every note when there are no records, else only the requests that got no answer (those rows are
-    missing, so the item is tried again; a unit without a result row is an answer)."""
-    if recs:
-        why = [w for w in why if "no answer" in w or "did not answer" in w]
-    more = f" and {len(why) - 5} more" if len(why) > 5 else ""
-    return "; ".join(why[:5]) + more or ("" if recs else "no winners")
-
-
 def fetch_result(p, get):
     url = p["url"]
     r0 = get(url)
@@ -279,7 +270,7 @@ def fetch_result(p, get):
                     continue
                 for no, _ in options(hp, unit_sel):
                     hp = _show(get, url, hp, {**fp, unit_sel: no}, p, post, no, nm, recs, why)
-    return recs, [], _reason(recs, why)
+    return recs, [], _pri.reason(recs, why, "no winners")
 
 
 # ---- indirect winners ---------------------------------------------------------------------------------------------------------
@@ -367,7 +358,7 @@ def fetch_indirect(p, get):
     for rid, d in recs:            # the same winner shown twice (a page that ignores the block) is kept once
         ids.setdefault(rid, d)
     recs = list(ids.items())
-    return recs, [], _reason(recs, why)
+    return recs, [], _pri.reason(recs, why, "no winners")
 
 
 def fetch(p, get):
