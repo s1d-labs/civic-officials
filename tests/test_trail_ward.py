@@ -1,6 +1,7 @@
 """Source trail of the ward / zone office readers (dforms/ward_*.py, ward2n_*.py, ward2s_*.py): every reader names its METHOD, and
 the readers that give positions put a src_pos on every record that points at the real line of the PDF text or the real <tr> of the
 saved page (the same cases as test_ward_cities.py, test_ward2n.py, test_ward2s.py)."""
+import functools
 import json
 import re
 from pathlib import Path
@@ -37,9 +38,13 @@ def test_every_ward_reader_has_a_method():
         assert getattr(mod(name), "METHOD", ""), name
 
 
+@functools.lru_cache(maxsize=8)
+def table_rows(html):
+    return [[tr for tr in t.find_all("tr") if tr.find_parent("table") is t] for t in BeautifulSoup(html, "lxml").find_all("table")]
+
+
 def tr_text(html, table, row):
-    t = BeautifulSoup(html, "lxml").find_all("table")[table - 1]
-    trs = [tr for tr in t.find_all("tr") if tr.find_parent("table") is t]
+    trs = table_rows(html)[table - 1]
     return " ".join(trs[row - 1].get_text(" ").split())
 
 
