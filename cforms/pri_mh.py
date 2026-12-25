@@ -45,10 +45,13 @@ H_PARTY = re.compile(r"पक्ष|party", re.I)
 H_PHONE = re.compile(r"मोबा|mobile|phone|संपर्क|contact|दूरध्वनी", re.I)
 H_SNO = re.compile(r"^(अ\.?\s*क्र|क्र|sr|s\.?\s*no|no\.?$)", re.I)
 UPDATED = re.compile(r"(?:शेवटचे\s*अद्यावत|Last\s*Updated)\s*:?\s*(?:<[^>]+>\s*)*([0-9]{1,2}[./-][0-9]{1,2}[./-][0-9]{2,4})", re.I)
+DEPUTY = re.compile(r"उप\s*-?\s*सभापती|(vice|deputy)\s*-?\s*chair", re.I)       # उपसभापती holds the word सभापती
 POSTS = [  # (pattern on the post text, level, key, English post, head rank)
     (re.compile(r"उपाध्यक्ष|vice\s*-?\s*president", re.I), "zp", "vice", "Vice President", 2),
     (re.compile(r"अध्यक्ष|president", re.I), "zp", "head", "President", 1),
 ]
+PS_HEAD = ("ps", "head", "Chairperson (Sabhapati), Panchayat Samiti", 1)
+PS_DEPUTY = ("ps", "vice", "Deputy Chairperson (Upasabhapati), Panchayat Samiti", 2)
 
 
 def roles(header):
@@ -124,9 +127,12 @@ def links(html, base):
 def post_of(text):
     t = " ".join((text or "").split())
     if re.search(r"सभापती|chair", t, re.I):
-        if re.search(r"पंचायत\s*समिती", t) and not re.search(r"समिती\s*,?\s*जि", t):
-            return "ps", "head", "Chairperson (Sabhapati), Panchayat Samiti", 1
-        return "zp", "chair-" + hashlib.sha1(t.encode()).hexdigest()[:8], "Chairperson, subject committee", 0
+        ps = re.search(r"पंचायत\s*समिती", t) and not re.search(r"समिती\s*,?\s*जि", t)
+        deputy = DEPUTY.search(t)
+        if ps:
+            return PS_DEPUTY if deputy else PS_HEAD
+        return ("zp", "chair-" + hashlib.sha1(t.encode()).hexdigest()[:8],
+                "Deputy Chairperson, subject committee" if deputy else "Chairperson, subject committee", 0)
     for rx, lev, key, en, rank in POSTS:
         if rx.search(t):
             return lev, key, en, rank
@@ -187,7 +193,7 @@ def records(html, url, kind, p, lgd=None):
             taluka = cell.get("taluka", "") or last_taluka     # the taluka cell is written once per taluka, then left empty
             last_taluka = taluka
             if kind == "ps_heads":
-                level, key, post_en, rank = "ps", "head", "Chairperson (Sabhapati), Panchayat Samiti", 1
+                level, key, post_en, rank = PS_DEPUTY if DEPUTY.search(cell.get("post", "")) else PS_HEAD
             elif "post" in cell and cell["post"]:
                 level, key, post_en, rank = post_of(cell["post"])
                 if kind == "whoswho" and (OFFICER.search(cell["post"]) or key.startswith("post-")):
@@ -207,7 +213,8 @@ def records(html, url, kind, p, lgd=None):
             if rank:
                 d["head"], d["head_rank"] = True, rank
             if level == "ps":
-                body = taluka or (cell.get("post", "") and re.sub(r"(?i)सभापती|पंचायत\s*समिती|,|chairperson", " ", cell["post"]).strip())
+                body = taluka or (cell.get("post", "") and re.sub(r"(?i)(उप\s*-?\s*)?सभापती|पंचायत\s*समिती|,|((vice|deputy)\s*-?\s*)?chairperson", " ",
+                                                                  cell["post"]).strip())
                 code = ps_code(lgd, body, zp_code) if body else ""
                 bkey = code or f"{zp_code or _esw.slug(district)}~" + hashlib.sha1(mr_key(body).encode()).hexdigest()[:10]
                 rid, data = _pri.record("MH", "ps", lgd_code=code, body=f"Panchayat Samiti {body}".strip(), body_key=bkey,
