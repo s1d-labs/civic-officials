@@ -18,6 +18,7 @@ import time
 import requests
 
 import provenance
+import tess
 
 METHOD = "ocr tesseract tam (300 dpi) + pdf text (pdftotext -layout), paired by vote count"     # source trail (provenance.py): how this reader reads its sources
 
@@ -60,7 +61,7 @@ def ocr(pdf, page, tmp):
     subprocess.run(["pdftoppm", "-r", "300", "-gray", "-f", str(page), "-l", str(page), "-singlefile", "-png", pdf, base],
                    capture_output=True)
     # Tamil model only: with eng added, some Tamil names come out as Latin letters
-    r = subprocess.run(["tesseract", base + ".png", "-", "-l", "tam", "--psm", "4"], capture_output=True, text=True)
+    r = tess.run([base + ".png", "-", "-l", "tam", "--psm", "4"])
     return r.stdout
 
 

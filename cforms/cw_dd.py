@@ -21,6 +21,7 @@ import tempfile
 
 from bs4 import BeautifulSoup
 import provenance
+import tess
 
 METHOD = "pdf text (pypdf layout), else ocr tesseract eng (scanned gazettes)"     # source trail (provenance.py): how this reader reads its sources
 
@@ -153,8 +154,8 @@ def text_of(content, pages=None):
     with tempfile.TemporaryDirectory() as tmp:          # a scanned gazette (the 2016 ones are): OCR in English
         open(f"{tmp}/g.pdf", "wb").write(content)
         subprocess.run(["pdftoppm", "-r", "300", "-gray", "-png", f"{tmp}/g.pdf", f"{tmp}/p"], capture_output=True, timeout=600)
-        pt = [subprocess.run(["tesseract", png, "-", "--psm", "6", "-l", "eng"], capture_output=True, text=True,
-                             timeout=300).stdout for png in sorted(__import__("glob").glob(f"{tmp}/p*.png"))]
+        pt = [tess.run([png, "-", "--psm", "6", "-l", "eng"], timeout=300).stdout
+              for png in sorted(__import__("glob").glob(f"{tmp}/p*.png"))]
         t = "\n".join(pt)
     if pages is not None:
         pages[:] = pt

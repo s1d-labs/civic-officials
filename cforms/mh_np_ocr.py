@@ -39,6 +39,7 @@ import time
 
 from cforms import gj, mh, mh_np, mh_scan
 import provenance
+import tess
 
 METHOD = ("ocr tesseract mar+eng (300 dpi, psm 6, word boxes) of the saved gazette notice; columns from the table's "
           "column-number row or head, borders at the white gaps")
@@ -756,8 +757,7 @@ def ocr_lines(pdf, page, tmp, p, clean=True):
     img = mh_scan.upright(base + ".pgm", rotation(p, page))
     if clean:
         img = unline(img)
-    r = subprocess.run(["tesseract", img, "-", "-l", "mar" if clean else "mar+eng", "--psm", "4", "tsv"], capture_output=True,
-                       text=True)
+    r = tess.run([img, "-", "-l", "mar" if clean else "mar+eng", "--psm", "4", "tsv"])
     return r.stdout
 
 
@@ -822,8 +822,7 @@ def ocr(pdf, page, tmp, p):
     subprocess.run(["pdftoppm", "-r", str(DPI), "-gray", "-f", str(page), "-l", str(page), "-singlefile", pdf, base],
                    capture_output=True)
     img = mh_scan.upright(base + ".pgm", rotation(p, page))
-    r = subprocess.run(["tesseract", img, "-", "-l", p.get("lang", "mar+eng"), "--psm", str(p.get("psm", 6)), "tsv"],
-                       capture_output=True, text=True)
+    r = tess.run([img, "-", "-l", p.get("lang", "mar+eng"), "--psm", str(p.get("psm", 6)), "tsv"])
     return r.stdout
 
 

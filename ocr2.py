@@ -128,11 +128,11 @@ def unruled(png, tmp):
 
 
 def read_tess_best(png, script, tmp):
+    import tess
     d = need_best(script, os.path.join(tempfile.gettempdir(), "tessdata_best"))
     img = unruled(png, tmp)
-    r = subprocess.run(["tesseract", img, "-", "--tessdata-dir", d, "-l", script, "--psm", "4", "--dpi", str(DPI),
-                        "-c", "tessedit_create_tsv=1"],
-                       capture_output=True, text=True, timeout=900)
+    r = tess.run([img, "-", "--tessdata-dir", d, "-l", script, "--psm", "4", "--dpi", str(DPI),
+                  "-c", "tessedit_create_tsv=1"], timeout=900)
     out = []
     for ln in r.stdout.splitlines()[1:]:
         p = ln.split("\t")

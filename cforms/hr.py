@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import tempfile
 import provenance
+import tess
 
 METHOD = "pdf text (pdftotext -layout) or ocr tesseract (ruled grid, one image per column), by payload mode"     # source trail (provenance.py): how this reader reads its sources
 
@@ -208,7 +209,7 @@ def grid(pgm, binarize=True, hcover=0.75, hrun=0.75):
 
 
 def words(png, lang, psm="6"):
-    r = subprocess.run(["tesseract", png, "-", "-l", lang, "--psm", psm, "tsv"], capture_output=True, text=True)
+    r = tess.run([png, "-", "-l", lang, "--psm", psm, "tsv"])
     out = []
     for ln in r.stdout.splitlines()[1:]:
         f = ln.split("\t")
