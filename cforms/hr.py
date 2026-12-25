@@ -443,6 +443,12 @@ def row_pos(r):
     return {k: v for k, v in (("row", r.get("row")), ("y", r.get("y")), ("conf", min(conf) if conf else None)) if v is not None}
 
 
+def is_row(c, chair):
+    """A grid row whose name OCR did not read is still a row of the list, and keeps its ward number, when it shows a ward, a
+    father's name or the head's office; the rest of the rows without a name are pieces of ruled lines."""
+    return bool(clean(c.get("name")) or chair or re.search(r"\w", c.get("ward") or "") or clean(c.get("father")))
+
+
 def scan_rows(trows, cols, state, sequential=True):
     """Grid rows -> member rows; district and body cells span several rows (no line crosses them)."""
     out = []
@@ -455,7 +461,7 @@ def scan_rows(trows, cols, state, sequential=True):
         office = c.get("office", "")
         is_member = re.search(r"m[ec]m|mbe|emb|ember|men", office, re.I)
         is_chair = bool(OFFICE_CHAIR.search(office) or re.fullmatch(r"[-–—_.\s]{2,}", ward or ""))
-        if not (is_member or is_chair or re.search(r"\d", ward or "")) or not clean(c.get("name")):
+        if not (is_member or is_chair or re.search(r"\d", ward or "")) or not is_row(c, is_chair):
             continue
         new = r["new"][ci["body"]] if "body" in ci and ci["body"] < len(r["new"]) else False
         if new or not state.get("body"):
@@ -477,6 +483,9 @@ def scan_rows(trows, cols, state, sequential=True):
             b1, b2 = clean(c.get("body")), clean(c.get("body2"))
             b1, b2 = ("" if re.fullmatch(r"[-–—_.\s]*", b1) else b1), ("" if re.fullmatch(r"[-–—_.\s]*", b2) else b2)
             state["body"], btype = (b1, "Municipal Council") if b1 else (b2, "Municipal Committee")
+        if not clean(c.get("name")):
+            provenance.skip_row(r["cells"], "name not read")
+            continue
         x = {"district": state["district"], "body": state["body"], "ward": w, "body_type": btype, "name": c.get("name", ""),
              "father": c.get("father", ""), "office": "Mayor" if is_chair and not is_member else office,
              "category": c.get("category", ""), "party": c.get("party", ""), "_pos": row_pos(r)}

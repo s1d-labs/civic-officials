@@ -31,6 +31,40 @@ def test_hr_2022_page7():
     assert len([k for k in recs if k.startswith("councillor:HR:uchana")]) == 13
 
 
+def test_hr_a_member_with_an_unread_name_keeps_the_ward_number():
+    rows = json.loads(read("cn_hr_2022_p7_rows.json"))
+    p = {"url": cn_hr.URL, "election": cn_hr.ELECTION}
+
+    def run(change):
+        got = json.loads(json.dumps(rows))
+        change(got)
+        state = {"district": "Hisar", "body": "Hansi", "body_type": "Municipal Council", "last": 19}
+        return dict(cn_hr.records(p, cn_hr.page_rows(got, state), 7))
+    full = run(lambda r: None)
+    lost = run(lambda r: r[11]["cells"].__setitem__(5, ""))                # Safidon ward 3
+    assert set(full) - set(lost) == {"councillor:HR:safidon-municipal-committee:3"}
+    assert all(lost[k]["name"] == full[k]["name"] for k in lost)
+    lost = run(lambda r: r[26]["cells"].__setitem__(5, ""))                # the President row of Uchana: the members stay in Uchana
+    assert set(full) - set(lost) == {"councillor:HR:uchana-municipal-committee:chair"}
+    blank = run(lambda r: r.insert(3, {**r[3], "cells": [""] * 7 + ["Member", "", ""]}))                # a piece of a ruled line
+    assert blank == full
+    # a page whose columns were not found: no body for the rows that follow, until the next body starts
+    short = run(lambda r: r[0].__setitem__("cells", ["x"] * 9))
+    assert not [k for k in short if "hansi" in k] and len([k for k in short if "safidon" in k]) == 18
+    # the number that OCR read stays on the record when it is another one than the row's place
+    assert full["councillor:HR:uchana-municipal-committee:11"]["ward_no_read"] == "1"
+    assert "ward_no_read" not in full["councillor:HR:safidon-municipal-committee:11"]                  # "ll" is 11
+
+
+def test_hr_2026_scan_keeps_the_ward_number_and_the_body():
+    from cforms import hr
+    row = lambda new, *cells: {"cells": list(cells), "new": [new] * 9}  # noqa: E731
+    rows = [row(True, "1", "Hisar", "Hansi", "--", "", "Ram", "President", "", ""), row(False, "", "", "", "1", "Asha", "Om", "Member", "", ""),
+            row(False, "", "", "", "2", "", "Dev", "Member", "", ""), row(False, "", "", "", "3", "Ravi", "Raj", "Member", "", "")]
+    got = hr.scan_rows(rows, hr.COLS, {"body": "Old", "district": "X", "last": 9})
+    assert [(x["body"], x["ward"], x["name"]) for x in got] == [("Hansi", "1", "Asha"), ("Hansi", "3", "Ravi")]
+
+
 def test_hr_party_and_seed():
     assert cn_hr.party("Aam Adami Party") == "Aam Aadmi Party"
     assert cn_hr.party("Indian National Lokdal") == "Indian National Lok Dal"

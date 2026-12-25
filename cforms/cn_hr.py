@@ -52,7 +52,9 @@ def page_rows(trows, state):
     """Grid rows of one page -> member dicts (hr.record's input). state carries district/body/type/last ward across pages."""
     out = []
     for r in trows:
-        if len(r["cells"]) != len(COLS):
+        if len(r["cells"]) != len(COLS):     # a page whose rules were not all found: the next rows can be of another body
+            provenance.skip_row(r["cells"], "wrong number of columns")
+            state.update(district="", body="", last=0)
             continue
         c = dict(zip(COLS, r["cells"]))
         if hr.HEAD_WORDS.search(" ".join(r["cells"])) and not re.search(r"\d", c["ward"]):
@@ -61,7 +63,7 @@ def page_rows(trows, state):
         office = hr.clean(c["office"])
         is_chair = bool(hr.OFFICE_CHAIR.search(office))
         is_member = bool(re.search(r"m[ec]m|mbe|emb|ember", office, re.I))
-        if not name or not (is_chair or is_member or re.search(r"\d", c["ward"])):
+        if not (is_chair or is_member or re.search(r"\d", c["ward"])) or not hr.is_row(c, is_chair):
             continue
         council, committee = body_text(c["council"]), body_text(c["committee"])
         if hr.clean(c["district"]) and not EMPTY.match(hr.clean(c["district"])):
@@ -78,9 +80,14 @@ def page_rows(trows, state):
         else:
             ward = str(int(state.get("last") or 0) + 1)     # a general election lists every ward in order (OCR slips fixed)
             state["last"] = int(ward)
+        if not name:
+            provenance.skip_row(r["cells"], "name not read")
+            continue
+        read = hr.fix_ward(c["ward"]) if ward else ""
         out.append({"district": state.get("district", ""), "body": state.get("body", ""), "body_type": state.get("body_type"),
                     "ward": ward, "name": (c["name"] or "").replace("]", "j"), "father": c["father"], "office": office if is_chair else "Member",
-                    "category": c["category"], "party": c["party"], "_pos": hr.row_pos(r)})
+                    "category": c["category"], "party": c["party"], "ward_read": read if read != ward else "",
+                    "_pos": hr.row_pos(r)})
     return out
 
 
@@ -92,6 +99,8 @@ def records(p, rows, page):
             continue
         rid, d = hr.record(p, None, x, page, "ocr")
         d["party"] = party(x["party"])
+        if x["ward_read"]:       # the ward number that OCR read, when it is not the row's place in the list
+            d["ward_no_read"] = x["ward_read"]
         d["body_en"] = re.sub(r"\s*Municipal\s+(Council|Committee)$", "", x["body"])
         d["source"] = "SEC Haryana notification SEC/1ME/2022/6120, 04.07.2022"
         out.append((rid, d))
