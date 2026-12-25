@@ -22,6 +22,7 @@ from bs4 import BeautifulSoup
 
 from dforms import police_s3waas
 from dforms._police import clean, email, gz, phones, rec, slug, uniq
+from dforms._trail import tr_pos
 import provenance
 
 METHOD = "html label/value text (Hyderabad, Cyberabad pages) + html table"     # source trail (provenance.py)
@@ -194,8 +195,8 @@ def hyd_parse(html, url, kind):
 def hyd_dir_parse(html, url):
     soup = BeautifulSoup(html, "lxml")
     recs = []
-    for ti, t in enumerate(soup.find_all("table")):
-        for ri, tr in enumerate(t.find_all("tr")):
+    for t in soup.find_all("table"):
+        for tr in t.find_all("tr"):
             c = [clean(td.get_text(" ", strip=True)) or "" for td in tr.find_all("td")]
             if len(c) < 4 or not c[0].strip(". ").isdigit():
                 provenance.skip_row(tr, 'skip: len(c) < 4 or not c[0].strip(". ").isdigit()')
@@ -215,7 +216,7 @@ def hyd_dir_parse(html, url):
             recs.append(rec(M, f"hyd_dir:{slug(post)}", level="district", office_type="office" if head else "unit",
                             area="Hyderabad City", post=post, name=name.rstrip(",") or None, phone=phones(office, mobile),
                             email=email(mail), district="Hyderabad", state="TG", commissionerate="Hyderabad City",
-                            source=url, src_pos={"table": ti, "row": ri}))
+                            source=url, src_pos=tr_pos(tr)))
     return uniq(recs)
 
 
@@ -288,7 +289,7 @@ def cyb_parse(html, url, kind, label=""):
 def si_parse(html, url, district):
     soup = BeautifulSoup(html, "lxml")
     recs = []
-    for ti, t in enumerate(soup.find_all("table")):
+    for t in soup.find_all("table"):
         rows = t.find_all("tr")
         if not rows:
             continue
@@ -299,7 +300,7 @@ def si_parse(html, url, district):
               for k, p in (("name", r"name"), ("place", r"place"), ("phone", r"govt|phone|cell|mobile|contact|no\.?s$"))}
         title = clean(t.find_previous(["h1", "h2", "h3", "h4", "p", "strong"]).get_text(" ", strip=True)) if t.find_previous(
             ["h1", "h2", "h3", "h4", "p", "strong"]) else ""
-        for ri, tr in enumerate(rows[1:], 1):
+        for tr in rows[1:]:
             c = [clean(td.get_text(" ", strip=True)) or "" for td in tr.find_all("td")]
             if len(c) < len(head) or not c[hi["name"]]:
                 provenance.skip_row(tr, 'skip: len(c) < len(head) or not c[hi["name"]]')
@@ -311,7 +312,7 @@ def si_parse(html, url, district):
             recs.append(rec(M, f"si:{slug(district)}:{slug(station)}:{slug(post)}", area=station, post=post,
                             name=c[hi["name"]], phone=phones(c[hi["phone"]]) if hi["phone"] is not None else None,
                             district=district, state="TG", list_title=title or None, source=url,
-                            src_pos={"table": ti, "row": ri}))
+                            src_pos=tr_pos(tr)))
     return uniq(recs)
 
 

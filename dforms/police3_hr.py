@@ -17,6 +17,7 @@ import re
 from bs4 import BeautifulSoup
 
 from dforms._police import clean, email, gz, phones, rec, slug, uniq
+from dforms._trail import tr_pos
 import provenance
 
 METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
@@ -43,20 +44,20 @@ def col_of(h):
 
 
 def leaf_rows(html):
-    """[(table no, row no, {col: text})] of every leaf table whose header row names a post column."""
+    """[(src_pos of the row, {col: text})] of every leaf table whose header row names a post column."""
     soup = BeautifulSoup(html, "lxml")
     out = []
-    for ti, t in enumerate(soup.find_all("table")):
+    for t in soup.find_all("table"):
         if t.find("table"):
             continue
         trs = t.find_all("tr")
         head, cols = None, []
-        for ri, tr in enumerate(trs):
+        for tr in trs:
             cells = [clean(c.get_text(" ", strip=True)) or "" for c in tr.find_all(["td", "th"])]
             if head is None:
                 cols = [col_of(c) for c in cells]
                 if "post" in cols and ("mobile" in cols or "phone" in cols):
-                    head = ri
+                    head = cells
                 continue
             if not any(cells) or len(cells) < len(cols) - 1:
                 provenance.skip_row(tr, 'skip: not any(cells) or len(cells) < len(cols) - 1')
@@ -68,7 +69,7 @@ def leaf_rows(html):
                 if k and v and k not in row:
                     row[k] = v
             if row.get("post"):
-                out.append((ti, ri, row))
+                out.append((tr_pos(tr), row))
     return out
 
 
@@ -106,7 +107,7 @@ def split_tel(s):
 def parse(html, url, district, std=None):
     recs = []
     d = slug(district)
-    for ti, ri, r in leaf_rows(html):
+    for pos, r in leaf_rows(html):
         level, post, area, otype = classify(r["post"], district)
         tel = split_tel(r.get("phone"))
         if std:
@@ -123,7 +124,7 @@ def parse(html, url, district, std=None):
         key = f"{d}:{slug(post)}-{slug(area)}" if level in ("police_station", "subdivision") else f"{d}:{slug(post)}"
         recs.append(rec(M, key, level=level, office_type=otype, post=post, area=area, office=r["post"], name=name,
                         phone=ph, telephone=r.get("phone"), mobile=phones(r.get("mobile")), email=", ".join(mails) or None,
-                        state="HR", district=district, list_no=r.get("sno"), source=url, src_pos={"table": ti, "row": ri}))
+                        state="HR", district=district, list_no=r.get("sno"), source=url, src_pos=pos))
     return uniq(recs)
 
 

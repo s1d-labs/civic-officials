@@ -10,6 +10,7 @@ import re
 from bs4 import BeautifulSoup
 
 from dforms._police import clean, gz, phones, rec, slug, uniq
+from dforms._trail import tr_pos
 import provenance
 
 METHOD = "html table"     # source trail (provenance.py)
@@ -23,8 +24,8 @@ DISTRICTS = ["Aizawl", "Champhai", "Kolasib", "Lawngtlai", "Lunglei", "Mamit", "
 def parse(html, url=URL):
     soup = BeautifulSoup(html, "lxml")
     recs = []
-    for ti, t in enumerate(soup.find_all("table")):
-        for ri, tr in enumerate(t.find_all("tr")):
+    for t in soup.find_all("table"):
+        for tr in t.find_all("tr"):
             c = [clean(x.get_text(" ", strip=True)) or "" for x in tr.find_all(["td", "th"])]
             if len(c) < 2 or c[0].lower() == "designation":
                 provenance.skip_row(tr, 'skip: len(c) < 2 or c[0].lower() == "designation"')
@@ -36,7 +37,7 @@ def parse(html, url=URL):
                 provenance.skip_row(tr, 'skip: not name and not ph')
                 continue
             common = dict(name=name or None, phone=ph, office_phone=office or None, state="MZ", source=url,
-                          src_pos={"table": ti, "row": ri})
+                          src_pos=tr_pos(tr))
             m = re.match(r"^S\.?P\.?\s+(\w+)$", post)
             d = next((x for x in DISTRICTS if m and m.group(1).lower() == x.lower()), None)
             if d:

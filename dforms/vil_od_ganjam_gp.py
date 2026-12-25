@@ -84,7 +84,7 @@ def html_records(html, p, url):
                     people[last]["phone"] = c
             for pk, v in people.items():
                 if v["name"] or v["phone"]:
-                    out.append(rec(p, url, f"t{ti + 1}-r{ri}", pk, v["name"], v["phone"], gp, {"table": ti + 1, "row": ri},
+                    out.append(rec(p, url, f"t{ti + 1}-r{ri}", pk, v["name"], v["phone"], gp, {"table": ti + 1, "row": ri + 1},
                                    {"cells": raw}))
     return out
 

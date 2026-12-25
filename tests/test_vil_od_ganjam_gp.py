@@ -26,7 +26,7 @@ def test_html_block():
     recs = dict(m.html_records((DATA / "vil_od_ganjam_buguda.html").read_text(encoding="utf-8"), {"block": "Buguda"}, "u"))
     peo = recs["dept:vil_od_ganjam_gp:buguda:t2-r22:peo"]
     assert (peo["name"], peo["phone"], peo["area"]) == ("Aruna Kumar Bisoyi", "9937545388", "Turumu")
-    assert peo["src_pos"] == {"table": 2, "row": 22}
+    assert peo["src_pos"] == {"table": 2, "row": 23}
     assert recs["dept:vil_od_ganjam_gp:buguda:t1-r1:zp"]["phone"] == "8342804373"
     assert sum(d["post"] == "Panchayat Executive Officer" for d in recs.values()) == 22
 

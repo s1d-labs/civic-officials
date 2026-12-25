@@ -116,7 +116,7 @@ def fetch_sec(p, get):
             break
         d = {**base(p), "ward_no": wno, "ward_name_regional": wname, "name_regional": mname, "post_regional": post_ml or None,
              "party": party, "reservation_regional": resv, "list_url": p["url"]}
-        src = {**provenance.at(r, p["url"]), "src_pos": {"table": 0, "row": n}}
+        src = {**provenance.at(r, p["url"]), "src_pos": {"table": 1, "row": n}}
         m = get(murl) if murl else None
         if m is not None:
             md = councillors.kl_member(m.text)

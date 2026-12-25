@@ -65,7 +65,7 @@ def test_fetch_sec_district_panchayat():
     assert vp["src_url"] == view
     heads = [x for x in d.values() if x.get("head_rank") == 1]
     assert len(heads) == 1 and heads[0]["post"] == "President" and heads[0]["member_page"] == "no answer"
-    assert heads[0]["src_pos"]["table"] == 0 and heads[0]["src_url"] == url and heads[0]["name_regional"]
+    assert heads[0]["src_pos"]["table"] == 1 and heads[0]["src_url"] == url and heads[0]["name_regional"]
 
 
 def test_fetch_sec_grama_no_posts():

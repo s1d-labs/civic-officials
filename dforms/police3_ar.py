@@ -14,6 +14,7 @@ import re
 from bs4 import BeautifulSoup
 
 from dforms._police import clean, email, gz, phones, rec, slug, uniq
+from dforms._trail import tr_pos
 import provenance
 
 METHOD = "html table (heading block before each table)"     # source trail (provenance.py)
@@ -83,14 +84,14 @@ def parse(html, url=URL):
         mails = [e for e in (email(x) for x in re.split(r"[,\s]+", re.sub(r"^e-?mail[^:]*:-?\s*", "", mail or "", flags=re.I)))
                  if e]
         rows = []
-        for ri, tr in enumerate(t.find_all("tr")):
+        for tr in t.find_all("tr"):
             c = [clean(td.get_text(" ", strip=True)) or "" for td in tr.find_all(["td", "th"])]
             if len(c) < 2 or c[0].lower() == "designation" or not c[0]:
                 provenance.skip_row(tr, 'skip: len(c) < 2 or c[0].lower() == "designation" or not c[0]')
                 continue
-            rows.append((ri, c + [""] * (4 - len(c))))
+            rows.append((tr_pos(tr), c + [""] * (4 - len(c))))
         seen_sp = False
-        for ri, c in rows:
+        for pos, c in rows:
             post, name, office, resid = c[0], c[1], c[2], c[3]
             o1, f1 = numbers(office, std)
             o2, f2 = numbers(resid, std)
@@ -99,7 +100,7 @@ def parse(html, url=URL):
                 provenance.skipped('skip: not name and not ph')
                 continue
             common = dict(name=name or None, phone=ph, fax=phones(*(f1 + f2)), state="AR", source=url, unit_heading=head,
-                          std=std, office_phone=office or None, residence_phone=resid or None, src_pos={"table": ti, "row": ri})
+                          std=std, office_phone=office or None, residence_phone=resid or None, src_pos=pos)
             key = f"{slug(district or unit)}:{slug(post)}"
             if district:
                 if re.match(r"^(Supdt\.?\s*of\s*Police|SP|Superintendent of Police)\b", post, re.I) and not seen_sp:

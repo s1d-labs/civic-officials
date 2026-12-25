@@ -21,6 +21,7 @@ from bs4 import BeautifulSoup
 
 from dforms import police_s3waas
 from dforms._police import clean, email, phones, rec, slug, uniq
+from dforms._trail import tr_pos
 import provenance
 
 H = [   # (field, head pattern), first match wins
@@ -77,7 +78,7 @@ def tables(html, url, module, district, state):
     soup = BeautifulSoup(html, "lxml")
     d = slug(district)
     out = []
-    for ti, t in enumerate(soup.find_all("table")):
+    for t in soup.find_all("table"):
         rows = t.find_all("tr")
         if len(rows) < 2:
             continue
@@ -92,7 +93,7 @@ def tables(html, url, module, district, state):
         cap = t.find_previous(["h1", "h2", "h3", "h4", "h5", "caption"])
         caption = clean(cap.get_text(" ", strip=True)) if cap else None
         section, sub = None, None
-        for ri, tr in enumerate(rows[1:], 1):
+        for tr in rows[1:]:
             c = _cells(tr)
             if len([x for x in c if x]) == 1 and len(c) <= 2:
                 section = c[0] or c[-1]
@@ -128,5 +129,5 @@ def tables(html, url, module, district, state):
             out.append(rec(module, f"{d}:{slug(key)}", level=level, office_type=otype, area=place, post=post or (
                 "SHO" if level == "police_station" else None), rank=rank, name=name, phone=ph,
                 email=email(_v(c, col.get("email")) or ""), section=section or caption, subdivision=sub, district=district,
-                state=state, source=url, src_url=url, src_pos={"table": ti, "row": ri}))
+                state=state, source=url, src_url=url, src_pos=tr_pos(tr)))
     return uniq(out)

@@ -56,7 +56,7 @@ def test_tg_hyd_acp_dcp_dir():
     assert len(recs) == 29
     cp = recs[0][1]
     assert cp["post"] == "Commissioner of Police, Hyderabad City" and cp["name"] == "Sri. V.C. Sajjanar, IPS"
-    assert cp["email"] == "cp-hyderabad@tspolice.gov.in" and cp["src_pos"] == {"table": 0, "row": 1}
+    assert cp["email"] == "cp-hyderabad@tspolice.gov.in" and cp["src_pos"] == {"table": 1, "row": 2}
 
 
 def test_tg_cyberabad():
@@ -98,7 +98,7 @@ def test_an_contact_pages():
     assert {d: len(v) for d, v in sho.items()} == {"South Andamans": 9, "North And Middle Andaman": 7, "Nicobars": 5}
     a = sho["South Andamans"][0]
     assert a["area"] == "Aberdeen" and a["name"] == "Sh.Vijay Kumar, Inspr" and a["phone"] == "03192-232400, 9531856156"
-    assert a["email"] == "shoaberdeen.and@nic.in" and a["src_pos"] == {"table": 7, "row": 6}
+    assert a["email"] == "shoaberdeen.and@nic.in" and a["src_pos"] == {"table": 8, "row": 7}
     sp = out["Nicobars"][0][1]
     assert sp["level"] == "district" and sp["post"] == "SP (D) Nicobar" and sp["name"] == "Shri Rahul L Nair, IPS"
     assert sum(r["level"] == "subdivision" for _, r in out["South Andamans"]) == 4
@@ -114,7 +114,7 @@ def test_ar_contact_directory():
     sp = by["dept:police3_ar:upper-subansiri:supdt-of-police"]
     assert sp["level"] == "district" and sp["office_type"] == "office" and sp["name"] == "Pawan Kumar Yadav, IPS"
     assert sp["phone"] == "03792-223255, 03792-223275, 8375097536" and sp["fax"] == "03792-223238"
-    assert sp["email"] == "spdaporijo@gmail.com" and sp["src_pos"] == {"table": 35, "row": 2}
+    assert sp["email"] == "spdaporijo@gmail.com" and sp["src_pos"] == {"table": 36, "row": 3}
     sps = {d["district"] for d in by.values() if d["level"] == "district" and d.get("office_type") == "office"}
     assert len(sps) == 26 and "Upper Siang" not in sps
     assert by["dept:police3_ar:east-kameng:control-room"]["office_type"] == "control_room"

@@ -24,7 +24,7 @@ def test_cg_mahasamund_sections_and_units():
     assert why == "" and len(recs) == 27 and files
     r = d["dept:police3_cg:mahasamund:thana-tumgaon"]
     assert r["level"] == "police_station" and r["phone"] == "9479192311" and r["subdivision"] == "Mahasamund"
-    assert r["src_pos"] == {"table": 0, "row": 3} and r["src_url"] == url
+    assert r["src_pos"] == {"table": 1, "row": 4} and r["src_url"] == url
     assert d["dept:police3_cg:mahasamund:chauki-sirpur"]["office_type"] == "police post"
     assert d["dept:police3_cg:mahasamund:control-room"]["office_type"] == "control_room"
     assert d["dept:police3_cg:mahasamund:traffic"]["level"] == "district"

@@ -59,11 +59,11 @@ def parse(html, url=URL, state="OD"):
     recs = []
     tables = soup.find_all("table")
     zone_tables = []
-    for ti, t in enumerate(tables):
+    for ti, t in enumerate(tables, 1):      # source trail: 1-based table and <tr> numbers
         rows = [[clean(td.get_text(" ", strip=True)) or "" for td in tr.find_all(["td", "th"])] for tr in t.find_all("tr")]
         head = next((r for r in rows if any(re.search(r"designation", c, re.I) for c in r)), None)
         if head:
-            for ri, c in enumerate(rows):
+            for ri, c in enumerate(rows, 1):
                 if c is head or len(c) < 5 or not re.match(r"^\d+\.?$", c[0]):
                     provenance.skip_row(c, 'skip: c is head or len(c) < 5 or not re.match(r"^\\d+\\.?$", c[0])')
                     continue
@@ -81,7 +81,7 @@ def parse(html, url=URL, state="OD"):
         elif any(any(re.search(r"Zonal Officers", x, re.I) for x in r) for r in rows):
             zone_tables.append((ti, rows))
     for (ti, rows), (upd, district) in zip(zone_tables, UPD):
-        for ri, c in enumerate(rows):
+        for ri, c in enumerate(rows, 1):
             if len(c) < 3 or not re.match(r"^Zone\s+[IVX]+", c[0], re.I):
                 provenance.skip_row(c, 'skip: len(c) < 3 or not re.match(r"^Zone\\s+[IVX]+", c[0], re.I)')
                 continue

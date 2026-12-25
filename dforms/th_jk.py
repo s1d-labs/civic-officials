@@ -23,8 +23,8 @@ import json
 import re
 from pathlib import Path
 
-import provenance
 from dforms import _esw, _ulb, ulb_jk
+from dforms._trail import tr_pos
 
 METHOD = "html table (who's who, table/row) | pdf text (pypdf, kashmir via ulb_jk.rows)"
 
@@ -63,12 +63,12 @@ def parse_jammu(html, url=JAMMU):
     soup = _esw.soup(html)
     recs, seen = [], set()
     tables = soup.find_all("table")
-    for ti, t in enumerate(tables):
+    for t in tables:
         rows = t.find_all("tr")
         head = " ".join(c.get_text(" ", strip=True) for c in rows[0].find_all(["td", "th"])).lower() if rows else ""
         for ri, tr in enumerate(rows[1:], 1):
             c = [_esw.cell_text(td) for td in tr.find_all("td")]
-            pos = {"table": ti, "row": ri}
+            pos = tr_pos(tr)
             if "name of ulb" in head and len(c) >= 7:
                 ulb, officer, own, office, mobile, mail = c[1], c[2], c[3], c[4], c[5], c[6]
                 m = TYPE.match(_esw.clean(office))
