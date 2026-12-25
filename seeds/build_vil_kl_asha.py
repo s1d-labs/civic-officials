@@ -28,7 +28,8 @@ def main():
         kp = known.get(code)
         host = (re.sub(r"^https?://", "", kp["url"]).split("/")[0] if kp else
                 re.sub(r"[^a-z]", "", name.lower()) + "panchayat.lsgkerala.gov.in")
-        if host in seen:
+        if host in seen:          # two panchayats of one name: the rule gives one host, and it may be the site of either
+            print(f"left out, its host name is taken by a panchayat of the same name: {code} {name} ({dist.title()})")
             continue
         seen.add(host)
         items.append({"key": f"vil_kl_asha:{host.split('.')[0]}", "payload": {
