@@ -30,6 +30,9 @@ def test_ulb_gj():
 
 
 def test_ulb_gj_without_pramukh_page():
+    """The district is part of every record id and comes from the pramukh list: without it no record, and the item is tried again."""
     p = json.loads((ROOT / "seeds" / "dept_ulb_gj.json").read_text())[0]["payload"]
     recs, files, why = mod("ulb_gj").fetch(p, fake_get({p["url"]: "ulb_gj_list.html"}))
-    assert why == "" and len(files) == 1 and len(recs) == 6 and all(d.get("district") is None for _, d in recs)
+    assert recs == [] and len(files) == 1 and why == "no answer (pramukh list)"
+    recs, files, why = mod("ulb_gj").fetch(p, fake_get({p["url"]: "ulb_gj_list.html", p["url_pramukh"]: "ulb_gj_list.html"}))
+    assert recs == [] and len(files) == 2 and why == "no table on the pramukh list page"

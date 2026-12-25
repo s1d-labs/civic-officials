@@ -83,7 +83,7 @@ def parse(text, url=URL):
         recs.append(_civic.record(
             MODULE, key, "fire", dept="fire", level=level, area=station or "Puducherry",
             office=f"{station} Fire Station" if station else "Fire Service Department, Puducherry", post=rank,
-            name=re.sub(r"(?i)^thiru\.?\s*", "", name), name_title=name,
+            name=re.sub(r"(?i)^thiru(?:\.\s*|\s+)", "", name), name_title=name,
             phone=_esw.phones(tel), district=DISTRICTS.get(station.lower(), "Puducherry") if station else None, state="PY",
             office_id=f"PY-FIRE-{key}", row_no=int(no), source=url, src_pos=where[k]))
     return recs

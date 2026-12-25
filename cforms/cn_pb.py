@@ -15,7 +15,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from cforms.cp_common import tr_pos
+from cforms.cp_common import split_mobiles, tr_pos
 import provenance
 
 METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
@@ -45,9 +45,7 @@ def party(s):
 def phones(s):
     out = []
     for m in re.finditer(r"\d[\d\s-]{8,}\d", s or ""):
-        d = re.sub(r"\D", "", m.group(0))
-        if len(d) == 10:
-            out.append(d)
+        out += [d for d in split_mobiles(re.sub(r"\D", "", m.group(0))) if len(d) == 10]
     return ", ".join(out) or None
 
 
@@ -116,13 +114,19 @@ def jalandhar_ward(html, url, ward):
     return f"councillor:PB:jalandhar:{d['ward_no']}", {k: v for k, v in d.items() if v not in (None, "", [])}
 
 
+def reason(recs, missed):
+    """The pages without an answer: the item is tried again, also when other pages gave records."""
+    return f"no answer from {', '.join(missed)}" if missed else ("" if recs else "no councillors read")
+
+
 def fetch(p, get):
     src = p["source"]
-    recs, files = [], []
+    recs, files, missed = [], [], []
     if src == "amritsar":
         for url in p.get("urls") or SOURCES[src]["urls"]:
             r = get(url)
             if r is None:
+                missed.append(url.rsplit("/", 1)[1])
                 continue
             files.append((f"councillors/PB/amritsar-{url.rsplit('/', 1)[1]}.gz", gzip.compress(r.content), "application/gzip"))
             recs += amritsar_page(r.text, url)
@@ -131,7 +135,7 @@ def fetch(p, get):
             if rid not in seen:
                 seen.add(rid)
                 out.append((rid, d))
-        return out, files, "" if out else "no councillors read"
+        return out, files, reason(out, missed)
     if src == "jalandhar":
         url = p.get("url") or SOURCES[src]["urls"][0]
         r = get(url)
@@ -142,10 +146,11 @@ def fetch(p, get):
             w = get(wurl)
             if w is None:
                 provenance.skipped('skip: w is None')
+                missed.append(f"ward {ward}")
                 continue
             files.append((f"councillors/PB/jalandhar-ward-{ward}.html.gz", gzip.compress(w.content), "application/gzip"))
             rec = jalandhar_ward(w.text, wurl, ward)
             if rec and rec[1].get("name"):
                 recs.append(rec)
-        return recs, files, "" if recs else "no councillors read"
+        return recs, files, reason(recs, missed)
     return [], [], f"unknown source {src}"

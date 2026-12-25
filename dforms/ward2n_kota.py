@@ -59,7 +59,7 @@ LATIN = re.compile(r"(?<![A-Za-z])(?:IAS|RAS|RTS|RPS|CIVIL|LIGHT|XEN|AEN|JEN|AAO
                    r"(?<=[a-z])(?:AAO(?:-I{1,2})?|XEN|AEN|JEN)(?![A-Za-z])")
 NUM = re.compile(r"^\s*(\d{1,3})\s{1,}(?=\S)")
 PHONE = re.compile(r"(?<!\d)([6-9]\d{9}|0\d{2,4}[-\s]?\d{6,8})(?!\d)")
-HONOR = re.compile(r"^(श्रीमती|श्रीमति|श्री|सुश्री|डॉ0?\.?|डा0)\s*")
+HONOR = re.compile(r"^(श्रीमती|श्रीमति|श्री(?=[\s.]|$)|सुश्री|डॉ0?\.?|डा0)\s*")
 
 
 def items(get=None):

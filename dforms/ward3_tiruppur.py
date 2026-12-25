@@ -145,7 +145,7 @@ def staff(html, zones, p, seen):
         if not name or CLERICAL.search(first if zs else post):
             provenance.skipped('skip: not name or CLERICAL.search(first if zs else post)')
             continue
-        name = re.sub(r"(?i)^(thiru|tmt|ms|mr|mrs|selvi)\.?\s*", "", name)
+        name = re.sub(r"(?i)^(thiru|tmt|ms|mr|mrs|selvi)(?:\.\s*|\s+)", "", name)
         kw = dict(body=BODY, lgd=LGD, state=STATE, district=DISTRICT, source=STAFF_URL, src_url=STAFF_URL, src_pos=pos,
                   post_as_written=post, name=name, phone=", ".join(
                       x for x in (mob, land) if x))

@@ -169,7 +169,7 @@ def main():
                 recs, files, why = [], [], f"{type(e).__name__}: {e}"[:200]
             n_data = len(recs)
             recs, files = trail.finish(recs, files)
-            saver.save(item, recs, files, "failed" if why else "done", why, fetched=None if why else n_data, url=item["payload"]["url"])
+            saver.save(item, recs, files, "failed" if why else "done", why, fetched=None if why else n_data, url=item["payload"]["url"], trail=trail)
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])

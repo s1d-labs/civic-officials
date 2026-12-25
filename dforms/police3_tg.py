@@ -360,18 +360,17 @@ def fetch(p, get):
     r = get(url)
     if r is None:
         return [], [], "no answer"
-    name = slug(url.split("//", 1)[1])[:120]
+    name, content = slug(url.split("//", 1)[1])[:120], r.content
     if form == "hyd":
         recs = hyd_parse(r.text, url, p.get("kind") or url.split("/")[-2])
     elif form == "hyd_dir":
         recs = hyd_dir_parse(r.text, url)
     elif form == "cyb":
         recs = cyb_parse(r.text, url, p.get("kind", "ps"), p.get("label", ""))
-        content = re.sub(rb"data:[a-z/+]+;base64,[A-Za-z0-9+/=]+", b"data:,", r.content)   # inline images: 1-2 MB per page
-        return recs, [gz(M, name, content)], "" if recs else "no rows"
+        content = re.sub(rb"data:[a-z/+]+;base64,[A-Za-z0-9+/=]+", b"data:,", content)   # inline images: 1-2 MB per page
     elif form == "si_table":
         recs = si_parse(r.text, url, p["district"])
     else:
         return [], [], f"unknown form {form!r}"
     recs = [x for x in recs if x[1].get("name") or x[1].get("phone")]
-    return recs, [gz(M, name, r.content)], "" if recs else "no rows"
+    return recs, [gz(M, name, content)], "" if recs else "no rows"

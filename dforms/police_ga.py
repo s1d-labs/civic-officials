@@ -49,11 +49,11 @@ def parse(html, url):
     station = lines[0] if lines and "INCHARGE" not in lines[0].upper() else None
 
     def field(label):
-        m = re.search(rf"{label}\s*:?\s*(.*)", text, re.I)
+        m = re.search(rf"{label} *:? *(.*)", text, re.I)          # a field ends with its line: an empty one is empty
         return clean(m.group(1)) if m else None
 
     name = rank = None
-    m = re.search(r"IN\s?CHARGE\s*:\s*(.+)", text, re.I)
+    m = re.search(r"IN\s?CHARGE *: *(.+)", text, re.I)
     if m:
         parts = [clean(x) for x in m.group(1).split(",") if clean(x)]
         name = parts[0] if parts else None

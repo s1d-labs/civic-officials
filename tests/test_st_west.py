@@ -82,6 +82,14 @@ def test_gj_police_hq_chart():
     assert recs["dept:st_gj_police_hq:13707"]["districts"] == ["454", "445", "669"]   # from st_div_gj.json (SPs not nested)
 
 
+def test_gj_police_hq_page_without_an_answer_gives_no_record():
+    base = st_gj_police_hq.URL
+    pages = {base: "st_gj_dgp_orgchart.html", **{f"{base}&designation_id={d}": f"st_gj_dgp_{d}.html" for d in ("636", "733")}}
+    recs, files, why = st_gj_police_hq.fetch({}, lambda u: Resp(html(pages[u]).encode(), u) if u in pages else None)
+    assert sorted(by_id(recs)) == ["dept:st_gj_police_hq:636", "dept:st_gj_police_hq:733"] and len(files) == 3
+    assert why == "no answer from 77 of 79 designation pages"
+
+
 def test_mh_divcom_tables():
     url = "https://divcomnashik.maharashtra.gov.in/en/directory/"
     recs = st_mh_divcom.parse(html("st_mh_divcom_nashik_directory.html"), "Nashik", url)

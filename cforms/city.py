@@ -22,6 +22,7 @@ import re
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
+from cforms.cp_common import split_mobiles
 import provenance
 
 METHOD = "by payload source: csv file, html table / cards / list, json in html, js bundle, pdf text (pypdf layout), MediaWiki json api"     # each record names its own     # source trail (provenance.py): how this reader reads its sources
@@ -61,7 +62,7 @@ def phones(s):
         if len(d) == 12 and d.startswith("91"):
             d = d[2:]
         if d:
-            out.append(d)
+            out += split_mobiles(d)
     return ", ".join(out) or None
 
 

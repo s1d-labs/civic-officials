@@ -77,7 +77,8 @@ FIELD = {
 }
 
 
-TITLED = re.compile(r"^(shri|smt|sri|sh|dr|kum|km|ms|mrs|mr|श्री|श्रीमती|ಶ್ರೀ|ಶ್ರೀಮತಿ|திரு|திருமதி)\b\.?\s*\S", re.I)
+TITLED = re.compile(r"^(shri|smt|sri|sh|dr|kum|km|ms|mrs|mr|श्री|श्रीमती|ಶ್ರೀ|ಶ್ರೀಮತಿ|திரு|திருமதி)(?:\b|(?=[\s.]))\.?\s*\S",
+                    re.I)         # no \b between an Indic vowel sign and a space: "श्री राम"
 PHONE_CELL = re.compile(r"^(?:\+?91[\s-]*)?(?:0\d{2,4}[\s-]?\d{6,8}|[6-9]\d{4}[\s-]?\d{5})(?:\s*[,/]\s*.*)?$")
 
 

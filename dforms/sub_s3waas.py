@@ -356,13 +356,14 @@ def table_records(html, url, p):
     return recs
 
 
-def fallback(p, home_html, get):
+def fallback(p, home_html, get, missed):
     """(records, files, pages read) from the portal pages that page_links() finds on the home page."""
     host = urlparse(p["url"]).netloc
     recs, files, n = [], [_esw.keep(MODULE, f"{host}-home", home_html)], 0     # the home page: the source of the links
     for u in page_links(home_html, p["url"]):
         r = get(u)
         if r is None:
+            missed.append(f"no answer from {u}")
             continue
         n += 1
         files.append(_esw.keep(MODULE, f"{host}-{_esw.slug(urlparse(u).path)[-60:]}", r.content))
@@ -379,24 +380,28 @@ def fetch(p, get):
         if r is None:
             return [], [], "no answer"
         cats = categories(r.text, p["url"])
-        recs, files = [], []
+        recs, files, missed = [], [], []
         for kind, u in cats:
-            pages, fs = _civic.s3waas_pages({**p, "url": u}, get, MODULE)
+            pages, fs, why = _civic.s3waas_pages({**p, "url": u}, get, MODULE)
+            if why:
+                missed.append(why if pages else f"no answer from {u}")
             if pages:
                 recs += records(pages, {**p, "url": u, "kind": kind})
                 files += fs
         if recs:
-            return recs, files, ""
+            return recs, files, "; ".join(missed)
         # no category, or categories without cards: the portal's own tehsil / sub-division / block pages
-        frecs, ffiles, n = fallback(p, r.text, get)
+        frecs, ffiles, n = fallback(p, r.text, get, missed)
         files += ffiles
         if frecs:
-            return frecs, files, ""
+            return frecs, files, "; ".join(missed)
+        if missed:
+            return [], files, "; ".join(missed)
         if not cats:
             return [], files, "no tehsil or block categories" + (f"; no office table on {n} tehsil / block pages" if n else "")
         return [], files, "no cards"
-    pages, files = _civic.s3waas_pages(p, get, MODULE)
+    pages, files, why = _civic.s3waas_pages(p, get, MODULE)
     if pages is None:
-        return [], [], "no answer"
+        return [], [], why
     recs = records(pages, p)
-    return recs, files, "" if recs else "no cards"
+    return recs, files, why or ("" if recs else "no cards")

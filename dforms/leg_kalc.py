@@ -28,7 +28,7 @@ LIST = "https://kla.kar.nic.in/council/members/memberslist.htm"
 BASE = "https://kla.kar.nic.in/council/members/"
 LABELS = (("mobile", r"ಮೊಬೈಲ್|ಮೊಬೈಲ|ಮೊ\s*:"), ("phone_office", r"ಕಛೇರಿ|ಕಚೇರಿ"), ("phone_residence", r"ನಿವಾಸ"),
           ("fax", r"ಫ್ಯಾಕ್ಸ್|ಫ್ಯಾಕ್ಸ"), ("phone_hostel", r"ಶಾಭ|ಶಾಸಕರ\s*ಭವನ"))
-HONORIFIC = re.compile(r"^(?:ಶ್ರೀಮತಿ|ಶ್ರೀ|ಡಾ\s*[:.]|ಡಾ\.?|ಕುಮಾರಿ|ಪ್ರೊ\s*[:.])\s*")
+HONORIFIC = re.compile(r"^(?:ಶ್ರೀಮತಿ|ಶ್ರೀ(?=[\s.]|$)|ಡಾ\s*[:.]|ಡಾ\.?|ಕುಮಾರಿ|ಪ್ರೊ\s*[:.])\s*")
 POSTLINE = re.compile(r"ಪರಿಷತ್ತು|ಪರಿಷತ್|ಸಭಾಪತಿ|ಸಭಾನಾಯಕ|ಸಚೇತಕ|ವಿರೋಧ\s*ಪಕ್ಷ|ಸಚಿವ|ಮಂತ್ರಿ|ಮಾನ್ಯ")
 LETTERS = re.compile(r"ಪತ್ರ\s*ವ್ಯವಹಾರ")
 TITLE = re.compile(r"ವಿಳಾಸ\s*ಹಾಗೂ\s*$|ದೂರವಾಣಿ\s*ವಿವರಗಳ|ರಲ್ಲಿದ್ದಂತೆ|ಶಾಸಕರುಗಳ\s*ವಿಳಾಸ")

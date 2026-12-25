@@ -30,7 +30,7 @@ def parse(html, p):
         branch = _esw.clean(h.get_text(" ")) if h else ""
         for r, rp in _ward.grid_pos(t)[1:]:
             r = [_esw.clean(c) for c in r] + ["", "", ""]
-            name, post = re.sub(r"^(Shri|Smti|Smt|Kum|Sri|Dr)\.?\s*", "", r[1]).strip(), r[2]
+            name, post = re.sub(r"^(Shri|Smti|Smt|Kum|Sri|Dr)(?:\.\s*|\s+)", "", r[1]).strip(), r[2]
             if not post or not name or not (FIELD.search(post) or "engineer" in branch.lower()):
                 continue
             recs.append(_ward.record(MODULE, f"{_esw.slug(branch)}:{_esw.slug(post)}:{_esw.slug(name)}", seen, body=BODY, lgd=LGD,

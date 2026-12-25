@@ -67,8 +67,8 @@ def records(pages, p):
 
 
 def fetch(p, get):
-    pages, files = _civic.s3waas_pages(p, get, MODULE, MAX_PAGES)
+    pages, files, why = _civic.s3waas_pages(p, get, MODULE, MAX_PAGES)
     if pages is None:
-        return [], [], "no answer"
+        return [], [], why
     recs = records(pages, p)
-    return recs, files, "" if recs else "no cards"
+    return recs, files, why or ("" if recs else "no cards")

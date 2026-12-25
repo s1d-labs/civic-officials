@@ -96,3 +96,11 @@ def test_rows_keep_names_and_phones_the_headers_do_not_name():
     rows = [normalise(r) for t in tables(h) for r in t["rows"]]
     assert (len(rows), sum(1 for r in rows if r.get("name")), sum(1 for r in rows if r.get("phone"))) == (131, 107, 84)
     assert rows[1]["name"] == "SRI CHANDRAKANTH.M.V - I.P.S." and rows[1]["phone"].endswith("9480802401")
+
+
+def test_indian_titles_before_a_space_or_a_dot():
+    for name in ("श्री राम कुमार", "श्री. राम कुमार", "श्रीमती सीता", "ಶ್ರೀ ರಾಜ", "திரு ராஜா", "Shri. Rajkumar Lehre"):
+        assert normalise({"col0": "1", "col1": name, "col2": "9479193816"}) == {"name": name, "phone": "9479193816"}, name
+        row = "<tr><td>{}</td><td>%s</td><td>9479193816</td></tr>" % name
+        t = tables("<table>" + row.format(1) + row.format(2) + "</table>")
+        assert t[0]["headers"] == [] and len(t[0]["rows"]) == 2, name          # the first row is a person, not the header row

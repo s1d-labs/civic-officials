@@ -22,7 +22,7 @@ def sat_run(pages=SAT_PAGES, senior=True):
 
 def test_sho2_mh_satara_stations_and_officers():
     recs, files, why, rows = sat_run()
-    assert why == "" and len(files) == 5 and len(recs) == 15          # 11 senior officer cards + 4 stations
+    assert why.startswith("no answer from 28 pages: ps 2, ps 3") and len(files) == 5 and len(recs) == 15          # 11 senior officer cards + 4 stations
     check_records(recs, "sho2_mh", "police")
     lv = {}
     for _, d in recs:
@@ -55,6 +55,6 @@ def test_sho2_mh_station_names_all_mapped():
 
 def test_sho2_mh_no_answer_and_missing_pages():
     recs, files, why, rows = sat_run(pages=(1,), senior=False)
-    assert why == "" and len(recs) == 1 and len(files) == 1
+    assert why.startswith("no answer from 32 pages: senior officers, ps 2, ps 3") and len(recs) == 1 and len(files) == 1
     m = mod("sho2_mh")
     assert m.fetch(m.items()[0]["payload"], fake_get({})) == ([], [], "no answer")

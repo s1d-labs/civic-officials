@@ -1,6 +1,7 @@
 """South / north-east police readers (dforms/police3_*.py) on saved samples (tests/data/police3_*): no network."""
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_police2n import FakeGet  # noqa: E402
@@ -70,6 +71,14 @@ def test_tg_cyberabad():
     assert a["area"] == "RC - Puram" and a["name"] == "CH. Y. Srinivas Kumar" and a["phone"] == "8712663460, 040-27853445"
     d = one(police3_tg.fetch({"form": "cyb", "kind": "dcp", "url": u + "34"}, get)[0])
     assert d["area"] == "SERILINGAMPALLY" and d["name"] == "CH. Srinivas, IPS" and d["phone"] == "8712663004, 040-27853423"
+
+
+def test_tg_cyberabad_page_without_a_station_is_no_record():
+    u = CYB + "Preview?page_id=106"
+    page = SimpleNamespace(text="<p>Under maintenance</p>", content=b"<p>Under maintenance</p>", url=u)
+    for kind in ("ps", "acp", "dcp"):
+        recs, files, why = police3_tg.fetch({"form": "cyb", "kind": kind, "url": u}, lambda url: page)
+        assert recs == [] and why == "no rows" and len(files) == 1
 
 
 def test_tg_district_pages():

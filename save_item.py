@@ -49,9 +49,11 @@ class Saver:
         self.lock = lock or contextlib.nullcontext()
         self.full = False       # set as soon as the hub says so: a task with threads must not claim another item
 
-    def save(self, item, recs, files, status, error="", fetched=None, **detail):
-        """error: the reason for the failures list; without one, the item's old failure is cleared. Raises when the run must end."""
+    def save(self, item, recs, files, status, error="", fetched=None, trail=None, **detail):
+        """error: the reason for the failures list; without one, the item's old failure is cleared. trail: the provenance.Trail that made
+        the src: records; it is told when they are not stored. Raises when the run must end."""
         from scrape_hub_client import HubRejected
+        given = recs
         waits, last, full = list(WAITS), False, None
         n_files = n_recs = 0
         told = False
@@ -69,6 +71,8 @@ class Saver:
                         self.hub.metric("bucket_full")
                     error = error or (f"bucket full: {e}" if full else f"upload refused: {type(e).__name__}: {e}")[:200]
                     status, files = FULL_STATUS if full else "failed", []
+                    if trail:
+                        trail.forget(given)
                     recs = [(rid, d) for rid, d in recs if not str(rid).startswith(("src:", "trail:"))]
                 while n_recs < len(recs):
                     n_recs += 1                       # first: the client keeps a record for its next flush also when this flush fails
@@ -81,6 +85,8 @@ class Saver:
                 break
             except Exception as e:
                 if isinstance(e, HubRejected) or bad_json(e):
+                    if trail:
+                        trail.forget(given)
                     self.fail(item, recs, f"hub refused: {e}"[:200], detail)
                     break
                 if last or not hub_away(e):           # also a batch the hub can never store: it must not wait there for the next item

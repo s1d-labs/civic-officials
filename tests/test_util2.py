@@ -619,6 +619,15 @@ def test_water2_tg_mb_kothagudem():
     assert ae["level"] == "section" and ae["name"] == "K. Venkata Swamy" and ae["phone"] == "6309954518"
 
 
+def test_south_water_title_is_cut_only_as_a_word():
+    from dforms import _util2_south_water as sw
+    names = {"Srinivasa Rao": "Srinivasa Rao", "Kumar Swamy": "Kumar Swamy", "Drupathi": "Drupathi", "Sri K. Rao": "Sri. K. Rao",
+             "Smt.Ch.Nalini": "Smt. Ch.Nalini", "Dr , Rao": "Dr. Rao"}
+    assert {n: sw.clean_name(n) for n in names} == names
+    recs, _ = sw.parse_page("<main><p>Drainage Engineer, Kakinada, Contact No.9100121101</p></main>", "http://a.test/", "m", "AP", "X", "rws")
+    assert recs[0][1]["post"] == "Drainage Engineer, Kakinada"
+
+
 def test_water2_tg_mb_no_table_and_items():
     from dforms import water2_tg_mb
     recs, files, why = water2_tg_mb.fetch({"reader": "water2_tg_mb", "url": "https://jangaon.telangana.gov.in/?p=29322", "district": "Jangaon"},

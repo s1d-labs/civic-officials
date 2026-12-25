@@ -139,7 +139,10 @@ def fetch(p, get):
         return [], [], "no answer"
     files = [_esw.keep(MODULE, "listofmunicipalities", r.content)]
     rp = get(url_p)
-    if rp is not None:
-        files.append(_esw.keep(MODULE, "pramukhlist", rp.content))
-    recs = parse(r.text, rp.text if rp is not None else None, url, url_p)
+    if rp is None:         # the district in every record id comes from this list: without it the ids would be other ones
+        return [], files, "no answer (pramukh list)"
+    files.append(_esw.keep(MODULE, "pramukhlist", rp.content))
+    if not table(rp.text, r"pramukh"):
+        return [], files, "no table on the pramukh list page"
+    recs = parse(r.text, rp.text, url, url_p)
     return recs, files, "" if recs else "no rows"

@@ -208,6 +208,7 @@ def main(run_fn=None, task="councillors"):
     s.headers.update(HEADERS)
     af = archive_first.from_env()        # ARCHIVE_FIRST=1 + read key in the project env: saved copy before the live site
     live_only = [af is None]
+    lost_posts = []                      # the form posts of the item without an answer
     trail = provenance.Trail(task, project, getattr(hub, "run_id", ""), getattr(hub, "known", None))     # source trail: every response read, copied once
 
     def get(url, method="GET", data=None, headers=None):
@@ -249,6 +250,8 @@ def main(run_fn=None, task="councillors"):
         except requests.RequestException:
             hub.metric("http_error")
             hub.error()
+            if method != "GET":
+                lost_posts.append(url)
             return None
         hub.metric("n_http")
         hub.metric("t_http_s", time.time() - t)
@@ -257,6 +260,8 @@ def main(run_fn=None, task="councillors"):
             hub.metric(f"http_{r.status_code}")
             if r.status_code in (403, 429, 503):
                 hub.block()
+            if method != "GET":
+                lost_posts.append(url)
             return None
         if not r.encoding or r.encoding.lower() == "iso-8859-1":
             r.encoding = r.apparent_encoding or "utf-8"
@@ -294,18 +299,27 @@ def main(run_fn=None, task="councillors"):
                 af.reset()
             trail.begin(item, reader_of(item["payload"]))
             tess.FAILED.clear()
+            lost_posts.clear()
             try:
                 recs, files, why = run_fn(item, get)
-                if why and not recs and af and af.used:
+                if why and af and af.used and (not recs or lost_posts):
                     # failed on saved copies (a postback needs a live session, or the copy is a different page): once more live
                     hub.metric("archive_retry_live")
+                    saved = recs, files, why
                     live_only[0] = True
                     tess.FAILED.clear()
                     try:
                         recs, files, why = run_fn(item, get)
+                    except Exception:
+                        if not saved[0]:
+                            raise
+                        recs = []
                     finally:
                         live_only[0] = False
-                    af.reset()
+                    if len(recs) < len(saved[0]):         # the site gives less than the copies: their records stay
+                        recs, files, why = saved
+                    else:
+                        af.reset()
                 why = why or tess.error_reason()
             except ModuleNotFoundError as e:
                 if not str(getattr(e, "name", "") or "").startswith(("dforms.", "cforms.", "forms.")):
@@ -335,9 +349,9 @@ def main(run_fn=None, task="councillors"):
             # records and a reason = a partial answer: what was read is stored and the item is tried again. The last attempt
             # ends it "done", because some sources never give the rest
             if why and (not n_data or item.get("attempts", 0) < tries):
-                saver.save(item, recs, files, "failed", why, fetched=n_data or None, url=url)
+                saver.save(item, recs, files, "failed", why, fetched=n_data or None, url=url, trail=trail)
             else:
-                saver.save(item, recs, files, "done", f"partial after {tries} attempts: {why}" if why else "", fetched=n_data, url=url)
+                saver.save(item, recs, files, "done", f"partial after {tries} attempts: {why}" if why else "", fetched=n_data, url=url, trail=trail)
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])

@@ -86,7 +86,7 @@ def profile(html):
 
 
 def honorific(name):
-    return re.sub(r"^(?:(?:sri|smt|kum|shri)\.?\s*)+", "", _esw.clean(name), flags=re.I).strip()
+    return re.sub(r"^(?:(?:sri|smt|kum|shri)(?:\.\s*|\s+))+", "", _esw.clean(name), flags=re.I).strip()
 
 
 def record(row, prof, kind, source):
@@ -99,12 +99,16 @@ def record(row, prof, kind, source):
     else:
         cons = ", ".join(x for x in (row["group"], row["constituency"].title()) if x)
         no = None
-    return _leg.member(MODULE, "TS", kind, no, name, constituency=cons, party=row["party"], source=row["detail"] or source,
-                       phone=phone, email=prof.get("Email Id", ""), address=prof.get("Permanent Address", ""),
-                       permanent_address=prof.get("Permanent Address", ""), seat_no=str(row["no"]),
-                       profile={k: v for k, v in prof.items() if v and k not in ("Contact Number", "Email Id")} or None,
-                       member_id=query(row["detail"]).get("memid") if row["detail"] else None, term=query(row["detail"]).get("termid")
-                       if row["detail"] else None)
+    rid, d = _leg.member(MODULE, "TS", kind, no, name, constituency=cons, party=row["party"], source=row["detail"] or source,
+                         phone=phone, email=prof.get("Email Id", ""), address=prof.get("Permanent Address", ""),
+                         permanent_address=prof.get("Permanent Address", ""), seat_no=str(row["no"]),
+                         profile={k: v for k, v in prof.items() if v and k not in ("Contact Number", "Email Id")} or None,
+                         member_id=query(row["detail"]).get("memid") if row["detail"] else None, term=query(row["detail"]).get("termid")
+                         if row["detail"] else None)
+    if kind == "LC":     # the id has the name as it was cut before ("SRIPAL REDDY" -> pal-reddy): records are stored under it
+        key = "TS-LC-" + _esw.slug(re.sub(r"^(?:(?:sri|smt|kum|shri)\.?\s*)+", "", name, flags=re.I))
+        rid, d["office_id"] = f"dept:{MODULE}:{key}", key
+    return rid, d
 
 
 def fetch(p, get):

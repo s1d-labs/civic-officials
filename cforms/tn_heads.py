@@ -111,7 +111,7 @@ def party_short(s):
 
 
 def name_clean(s):
-    s = re.sub(r"^(thiru|tmt|selvi|thirumathi|mr|mrs|ms|dr|adv|திரு|திருமதி|செல்வி)\b\.?\s*", "", s or "", flags=re.I)
+    s = re.sub(r"^(?:(?:thiru|tmt|selvi|thirumathi|mr|mrs|ms|dr|adv)\b|(?:திருமதி|திரு|செல்வி)(?=[\s.]))\.?\s*", "", s or "", flags=re.I)
     s = re.sub(r"[\s,(-]*\b(vice[\s-]*)?(chair\s*(man|person|woman)?|mayor|deputy\s+mayor)\b[\s.)]*$", "", s, flags=re.I)
     return s.strip(" .")
 

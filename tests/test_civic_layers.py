@@ -1,6 +1,7 @@
 """Offline tests of the civic layer readers (dforms/civic_<layer>_<xx>.py) and their seeds (seeds/dept_civic_*.json).
 Samples in tests/data/civic_*; no test touches the network."""
 import json
+from types import SimpleNamespace
 
 
 from esw_common import DATA, ROOT, Answer, check_records, fake_get, mod  # noqa: F401
@@ -402,6 +403,17 @@ def test_post_s3waas():
     so = by_id(recs)["dept:civic_post_s3waas:ashoknagar.nic.in:473335-isagarh-so"]
     assert so["post"] == "Sub Postmaster" and so["source"] == url + "page/2/"
     assert m.post_of("Greamspet Post Office") == (None, "Postmaster") and m.post_of("Nallavadu B.O")[0] == "BO"
+
+
+def test_s3waas_page_without_an_answer_is_a_reason():
+    url = "https://ashoknagar.nic.in/en/public-utility-category/post/"
+    p1 = (DATA / "civic_post_s3waas_p1.html").read_text().replace(f'{url}page/2/', f'{url}page/2/"></a><a href="{url}page/3/', 1)
+    for name in ("civic_post_s3waas", "civic_csc_s3waas", "civic_fire_s3waas", "emerg_hosp_s3waas", "ulb2_s3waas", "sub_s3waas"):
+        get = fake_get({url + "page/3/": "civic_post_s3waas_p2.html"})
+        p = {"url": url, "state": "MP", "district": "Ashoknagar", "kind": "tehsil"}
+        recs, files, why = mod(name).fetch(p, lambda u, **k: SimpleNamespace(text=p1, content=p1.encode(), url=u) if u == url else get(u))
+        assert why == f"no answer from page 2 of {url}" and len(files) == 2, name          # page 3 is read all the same
+        assert mod(name).fetch(p, fake_get({})) == ([], [], "no answer")
 
 
 def test_post_s3waas_theme5_cards():
