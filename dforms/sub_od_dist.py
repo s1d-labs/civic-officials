@@ -80,17 +80,18 @@ def parse(html, url, seen):
 
 def fetch(p, get):
     base = p.get("url", URL)
-    recs, files, seen = [], [], set()
+    recs, files, seen, why = [], [], set(), ""
     for n in range(MAX_PAGES):
         url = base if n == 0 else f"{base}?page={n}"
         r = get(url)
         if r is None:
             if n == 0:
                 return [], [], "no answer"
+            why = f"no answer to ?page={n}"
             break
         files.append(_esw.keep(MODULE, f"page-{n}", r.content))
         got = parse(r.text, url, seen)
         recs += got
         if not got or f"?page={n + 1}" not in r.text:
             break
-    return recs, files, "" if recs else "no rows"
+    return recs, files, why or ("" if recs else "no rows")

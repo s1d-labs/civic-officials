@@ -53,6 +53,12 @@ def test_ero_jh_pager():
     assert len(recs) == 4 and all(d["office_id"].startswith("JH-AC-") for d in recs.values())
 
 
+def test_ero_jh_page_without_an_answer_is_a_reason():
+    p = _seed("ero_jh", "ero_jh-ero")
+    recs, _, why = mod("ero_jh").fetch(p, fake_get({("GET", p["url"]): "ero_jh_ero_p1.html"}))
+    assert recs and why == "no answer to page 2"
+
+
 def test_ero_jh_aero():
     p = _seed("ero_jh", "ero_jh-aero")
     recs, _ = _run("ero_jh", p, {p["url"]: "ero_jh_aero_p1.html"})

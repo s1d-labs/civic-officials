@@ -22,6 +22,21 @@ def test_two_mobiles_with_only_a_space_between_them():
     assert ka._phone("08375 222333") == "08375222333"
 
 
+class Page:
+    def __init__(self, text):
+        self.text, self.content = text, text.encode()
+
+
+def test_cn_pb_missing_pages_are_a_reason():
+    page = Page(read("cn_pb_amritsar.htm"))
+    recs, _, why = cn_pb.fetch({"source": "amritsar"}, lambda u: None if u.endswith("council2.htm") else page)
+    assert recs and why == "no answer from council2.htm"
+    assert cn_pb.fetch({"source": "amritsar"}, lambda u: page)[2] == ""
+    pages = {"https://mcjalandhar.in/elected-authorities/": Page(read("cn_pb_jalandhar_list.html"))}
+    recs, _, why = cn_pb.fetch({"source": "jalandhar"}, pages.get)
+    assert not recs and why.startswith("no answer from ward ")
+
+
 # ---- Haryana 2022 (grid rows of page 7 of the SEC notification, saved from cforms/hr.py table())
 
 def test_hr_2022_page7():

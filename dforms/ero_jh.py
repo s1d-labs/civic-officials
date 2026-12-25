@@ -79,7 +79,7 @@ def fetch(p, get):
     if r is None:
         return [], [], "no answer"
     files = [_esw.keep(MODULE, f"{page}-p1", r.content)]
-    html, got, done = r.text, rows(r.text), {1}
+    html, got, done, missed = r.text, rows(r.text), {1}, []
     for x in got:
         x.src = provenance.at(r, url)
     while len(done) < MAX_PAGES:
@@ -92,6 +92,7 @@ def fetch(p, get):
         r = get(url, method="POST", data=d)
         done.add(n)
         if r is None:
+            missed.append(n)
             continue
         html = r.text
         files.append(_esw.keep(MODULE, f"{page}-p{n}", r.content))
@@ -101,4 +102,4 @@ def fetch(p, get):
             x.pos = dict(x.pos, list_page=n)
         got += new
     recs, _ = parse(got, page, url)
-    return recs, files, "" if recs else "no rows"
+    return recs, files, f"no answer to page {', '.join(map(str, missed))}" if missed else ("" if recs else "no rows")

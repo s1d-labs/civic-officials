@@ -86,12 +86,20 @@ def test_swf_as_district_site():
     assert by["dept:swf_as:kamrup.assam.gov.in:niranjan-chandra-baro:nazir"]["phone"] == "9954005806"
 
 
+def test_swf_as_missing_page_is_a_reason():
+    m = mod("swf_as")
+    p = next(i["payload"] for i in m.items() if i["payload"]["host"] == "kamrup.assam.gov.in")
+    whos = "https://kamrup.assam.gov.in/whos-who"
+    recs, _, why = m.fetch(p, fake_get({whos: KAMRUP[whos]}))
+    assert len(recs) == 20 and why == "no answer from /contact-us"
+
+
 def test_swf_as_placeholders_and_seeds():
     m = mod("swf_as")
     assert m.cards((DATA / "swf_as" / "dhs_whos-who.html").read_text()) == []     # "Shri HOD Name", "Mr Test"
     recs, files, why = m.fetch({"url": "https://dhs.assam.gov.in/", "host": "dhs.assam.gov.in", "dept": "health"},
                                fake_get({"https://dhs.assam.gov.in/whos-who": "swf_as/dhs_whos-who.html"}))
-    assert recs == [] and why == "no officer cards" and len(files) == 1
+    assert recs == [] and why == "no answer from /contact-us" and len(files) == 1
     seeds = json.loads((ROOT / "seeds" / "dept_swf_as.json").read_text())
     hosts = [s["payload"]["host"] for s in seeds]
     assert len(hosts) == len(set(hosts)) and sum(h.split(".")[0] in m.DISTRICTS for h in hosts) == 35

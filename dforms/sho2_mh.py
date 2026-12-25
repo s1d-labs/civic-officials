@@ -187,17 +187,19 @@ def officer_records(rows, site, district, dc, url, extra):
 
 def fetch(p, get):
     base, site, district, dc = p["base"], p["site"], p["district"], p.get("dc")
-    files, recs, answered, why = [], [], 0, []
+    files, recs, answered, missed = [], [], 0, []
     r = get(p["url"])
     if r is not None:
         answered += 1
         files.append(gz(MODULE, f"{site}-senior-officers", r.content))
         recs += officer_records(parse_officers(r.text), site, district, dc, p["url"], provenance.at(r, p["url"]))
+    else:
+        missed.append("senior officers")
     for n in p.get("ps", []):
         u = f"{base}/policestation?ps={n}"
         r = get(u)
         if r is None:
-            why.append(f"ps {n}: no answer")
+            missed.append(f"ps {n}")
             continue
         answered += 1
         files.append(gz(MODULE, f"{site}-ps-{n}", r.content))
@@ -212,4 +214,6 @@ def fetch(p, get):
         recs.append(station_record(d, site, district, dc, u, n, provenance.at(r, u)))
     if not answered:
         return [], [], "no answer"
+    if missed:
+        return recs, files, f"no answer from {len(missed)} pages: {', '.join(missed)}"
     return recs, files, "" if recs else "no officer rows"

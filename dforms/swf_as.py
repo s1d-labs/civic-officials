@@ -196,4 +196,4 @@ def fetch(p, get):
     if not pages:
         return [], [], why or "no answer"
     recs = build(pages, p)
-    return recs, files, "" if recs else "no officer cards"
+    return recs, files, why or ("" if recs else "no officer cards")

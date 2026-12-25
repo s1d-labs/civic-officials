@@ -36,6 +36,8 @@ def test_sub_od_dist_pages():
 
 def test_sub_od_dist_no_answer():
     m = mod("sub_od_dist")
+    recs, _, why = m.fetch(m.items()[0]["payload"], fake_get({m.URL: "sub/od_dist_p0.html"}))
+    assert recs and why == "no answer to ?page=1"
     assert m.fetch(m.items()[0]["payload"], fake_get({})) == ([], [], "no answer")
 
 
