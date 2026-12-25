@@ -69,3 +69,16 @@ def test_no_claimable_item_is_left_when_every_site_is_down(monkeypatch, project)
     assert hub.claimable() == []
     assert sorted(hub.gave_up) == ["a.gov.in", "b.gov.in"]
     assert len(visits) == 2 * whoswho.MAX_ATTEMPTS
+
+
+def test_worker_completes_certificate_chains(monkeypatch):
+    """The pool worker uses the bundle with certs/, as --local does; without it such sites were read without a certificate check."""
+    hub, seen = Hub(["a.gov.in"]), []
+    client = types.SimpleNamespace(HubClient=lambda *a, **k: hub, HubRejected=RuntimeError, stop_flag=threading.Event)
+    monkeypatch.setitem(sys.modules, "scrape_hub_client", client)
+    monkeypatch.setenv("SCRAPE_POOL_PROJECT", "civic-officials-ulbs")
+    monkeypatch.setattr(whoswho.Site, "run", lambda self: seen.append(self.s.verify) or (True, ""))
+    monkeypatch.setattr(whoswho, "stop", False)
+    monkeypatch.setattr(signal, "signal", lambda *a: None)
+    whoswho.main()
+    assert seen == [whoswho.trust()] and seen[0] is not True
