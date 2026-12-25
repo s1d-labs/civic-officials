@@ -23,6 +23,12 @@ def test_post_en():
     assert c3.post_en("उपयंत्री जोन क्र.01") == "Sub Engineer"
     assert c3.post_en("अति. आयुक्त/उपायुक्त") == "Additional Commissioner"
     assert c3.wing("उपयंत्री (विद्युत)", "Sub Engineer") == "electrical"
+    for post, en in (("सहायक आयुक्त", "Assistant Commissioner"), ("सहा. आयुक्त", "Assistant Commissioner"), ("उप आयुक्त", "Deputy Commissioner"),
+                     ("सहायक नगर आयुक्त", "Assistant Municipal Commissioner"), ("उप नगर आयुक्त", "Deputy Municipal Commissioner"),
+                     ("अपर नगर आयुक्त", "Additional Municipal Commissioner"), ("आयुक्त", "Commissioner"), ("नगर आयुक्त", "Commissioner"),
+                     ("जोन आयुक्त", "Zone Commissioner"), ("सहायक राजस्व अधिकारी", "Assistant Revenue Officer"),
+                     ("राजस्व अधिकारी", "Revenue Officer"), ("सहायक राजस्व निरीक्षक", "Assistant Revenue Inspector")):
+        assert c3.post_en(post) == en, post
 
 
 def test_kota_picks_the_newest_kota_pdf():

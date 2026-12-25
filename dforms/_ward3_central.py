@@ -23,9 +23,14 @@ MP_POSTS = (
     (r"सहा\.?\s*स्वच्छता\s*अधिकारी|सहायक\s*स्वच्छता\s*अधिकारी", "Assistant Sanitation Officer"),
     (r"स्वच्छता\s*अधिकारी", "Sanitation Officer"), (r"स्वास्थ्य\s*निरीक्षक", "Health Inspector"),
     (r"स्वास्थ्य\s*अधिकारी", "Health Officer"), (r"दरोगा", "Ward Daroga (sanitation supervisor)"),
-    (r"अति(?:रिक्त)?\s*\.?\s*आयुक्त", "Additional Commissioner"), (r"उपायुक्त", "Deputy Commissioner"), (r"आयुक्त", "Commissioner"), (r"विधि\s*अधिकारी", "Law Officer"),
+    (r"(?:अपर|अति(?:रिक्त)?\s*\.?)\s*नगर\s*आयुक्त", "Additional Municipal Commissioner"), (r"उप\s*नगर\s*आयुक्त", "Deputy Municipal Commissioner"),
+    (r"सहा(?:यक|\.)?\s*नगर\s*आयुक्त", "Assistant Municipal Commissioner"), (r"सहा(?:यक|\.)?\s*आयुक्त", "Assistant Commissioner"),
+    (r"अति(?:रिक्त)?\s*\.?\s*आयुक्त", "Additional Commissioner"), (r"उपायुक्त|उप\s*आयुक्त", "Deputy Commissioner"), (r"आयुक्त", "Commissioner"),
+    (r"सहा(?:यक|\.)?\s*विधि\s*अधिकारी", "Assistant Law Officer"), (r"विधि\s*अधिकारी", "Law Officer"),
     (r"सहायक\s*लेखा\s*अधिकारी", "Assistant Accounts Officer"), (r"लेखा\s*अधिकारी", "Accounts Officer"),
-    (r"राजस्व\s*निरीक्षक", "Revenue Inspector"), (r"राजस्व\s*अधिकारी", "Revenue Officer"),
+    (r"सहा(?:यक|\.)?\s*राजस्व\s*निरीक्षक", "Assistant Revenue Inspector"), (r"राजस्व\s*निरीक्षक", "Revenue Inspector"),
+    (r"सहा(?:यक|\.)?\s*राजस्व\s*अधिकारी", "Assistant Revenue Officer"), (r"उप\s*राजस्व\s*अधिकारी", "Deputy Revenue Officer"),
+    (r"राजस्व\s*अधिकारी", "Revenue Officer"),
 )
 
 
