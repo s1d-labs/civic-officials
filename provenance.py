@@ -6,7 +6,8 @@ status, content type, size, sha256 of the body, fetch time, and where the copy i
     bytes; the path is the content hash, so the same bytes always land on the same key) and a record "src:<sha256>" (type
     source_copy) indexes it. Bytes whose src: record the project already has are not uploaded again (2026-12-25), so that record
     keeps the url and fetch time of the FIRST read; every later read is on its own trail. RECOPY_SOURCES=1 in the project env
-    uploads every copy again (to repair missing or damaged copies);
+    uploads every copy again (to repair missing or damaged copies). To read a copy, take "file" from its src: record: <ext> comes
+    from the content type, so a later trail can name another <ext> when a site sends the same bytes with a new type;
   - archive-first hits: no new copy; the trail names the archive.s1d.me capture (url + capture time).
 Per queue item one record "trail:<item key>:<UTC time>" (type trail) lists the reader, the git commit of the family checkout,
 the task, project, run, worker, start/end time and every source of the item in fetch order.
