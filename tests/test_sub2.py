@@ -319,6 +319,8 @@ def test_sub2_rj_bdo_list():
     v = d["dept:sub2_rj_bdo:ajmer:arain"]                       # "रिक्त पद": post vacant, office phone kept
     assert v["vacant"] is True and "name" not in v and v["phone"] == "01463-281123"
     assert d["dept:sub2_rj_bdo:balotra:balotara"]["district"] == "Balotra"
+    assert {x.get("cadre", "")[:7].replace(" ", "")[:4] for x in d.values()} == {"", "RRDS", "आरडी"}      # plain English between Kruti Dev
+
 
 
 def test_sub2_rj_bdo_fallback_url():

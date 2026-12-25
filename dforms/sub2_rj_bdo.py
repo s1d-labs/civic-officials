@@ -184,6 +184,12 @@ def phones(mobile, std, office):
     return ", ".join(out)
 
 
+def cadre(parts):
+    """"RRDS-PR" stands in plain capitals between the Kruti Dev values ("vkjMh,l&12" -> "आरडीएस-12")."""
+    t = text(parts)
+    return t if re.fullmatch(r"[A-Z][A-Z0-9 .()/-]*", t) else hindi(parts)
+
+
 def build(rs, source=URL):
     recs, seen = [], set()
     for r in rs:
@@ -207,7 +213,7 @@ def build(rs, source=URL):
         recs.append(_esw.record(MODULE, key, dept="rural_development", level="block", area=ps, area_regional=hindi(r.get("ps_hi")),
                                 district=district, district_code=code, state="RJ", name=name,
                                 post="Vikas Adhikari (Block Development Officer)", phone=phone, email=email, source=source,
-                                last_updated=LIST_DATE, vacant=True if vacant else None, cadre=hindi(r.get("cadre")),
+                                last_updated=LIST_DATE, vacant=True if vacant else None, cadre=cadre(r.get("cadre")),
                                 home_district=text(r.get("home")), office=ps_src if ps_src != ps else None,
                                 list_no=r.get("sn"), src_pos=r.get("_pos")))
     return recs
