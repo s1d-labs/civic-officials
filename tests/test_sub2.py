@@ -541,6 +541,15 @@ def test_sub2_up_prd_district():
     assert d["dept:sub2_up_prd:UP-agra:jagner:bdo"]["name"] == d["dept:sub2_up_prd:UP-agra:fatehabad:bdo"]["name"] == "SUMANT YADAV"
 
 
+def test_sub2_up_prd_second_data_set_has_its_own_ids():
+    m = mod("sub2_up_prd")
+    seeds = {s["key"]: s["payload"] for s in _seeds_east("dept_sub2_up_prd.json")}
+    get = fake_get({("GET", m.URL): "sub2/up_prd_summary.html", ("POST", m.URL): "sub2/up_prd_agra.html"})
+    one, two = (dict(m.fetch(seeds[k], get)[0]) for k in ("sub2_up_prd-shravasti", "sub2_up_prd-shravasti-2"))
+    assert "dept:sub2_up_prd:UP-shrawasti:achhnera:ado" in one and "dept:sub2_up_prd:UP-shrawasti-2:achhnera:ado" in two
+    assert len(one) == len(two) == 9 and not set(one) & set(two)
+
+
 def test_sub2_up_prd_no_answer():
     m = mod("sub2_up_prd")
     p = {"reader": "sub2_up_prd", "url": m.URL, "district_as_written": "AGRA", "nth": 1, "district": "Agra", "state": "UP"}
