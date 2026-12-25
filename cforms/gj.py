@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import tempfile
 import provenance
+import tess
 
 METHOD = "ocr tesseract guj (name and address cells) + pdf text layer by drawn cell borders (pdftotext -bbox)"     # source trail (provenance.py): how this reader reads its sources
 
@@ -248,9 +249,7 @@ def ocr_boxes(pdf, page, boxes, tmp, lang, dpi=300, psm=6):
     lst = os.path.join(tmp, f"list{page}.txt")
     with open(lst, "w") as f:
         f.write("\n".join(paths) + "\n")
-    env = dict(os.environ, OMP_THREAD_LIMIT="1")     # one thread per run: pages run in parallel, and OpenMP spins on a busy machine
-    r = subprocess.run(["tesseract", lst, "-", "-l", lang, "--psm", str(psm), "--dpi", str(dpi), "tsv"], capture_output=True,
-                       text=True, env=env)
+    r = tess.run([lst, "-", "-l", lang, "--psm", str(psm), "--dpi", str(dpi), "tsv"])
     lines = {}
     for ln in r.stdout.splitlines()[1:]:
         p = ln.split("\t")

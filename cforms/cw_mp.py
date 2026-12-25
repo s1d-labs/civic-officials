@@ -35,6 +35,7 @@ import tempfile
 from bs4 import BeautifulSoup
 
 import provenance
+import tess
 from cforms import gj, tn
 from cforms.cg import roman
 
@@ -578,7 +579,7 @@ def page_text(pdf, page, tmp):
     subprocess.run(["pdftoppm", "-r", "300", "-gray", "-f", str(page), "-l", str(page), "-singlefile", pdf, base], capture_output=True)
     if not os.path.exists(base + ".pgm"):
         return []
-    r = subprocess.run(["tesseract", base + ".pgm", "-", "-l", "hin", "--psm", "6"], capture_output=True, text=True, timeout=600)
+    r = tess.run([base + ".pgm", "-", "-l", "hin", "--psm", "6"], timeout=600)
     os.remove(base + ".pgm")
     out, pre = [], []
     for ln, line in enumerate(r.stdout.splitlines(), 1):

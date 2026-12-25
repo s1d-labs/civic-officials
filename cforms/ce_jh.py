@@ -34,6 +34,7 @@ from bs4 import BeautifulSoup
 from cforms import hr
 from cforms.tn import stored
 import provenance
+import tess
 
 METHOD = "ocr tesseract hin+eng (ruled grid of the Prapatra-23 district gazette, one image per column)"
 ELECTION = "Jharkhand Municipal (General) Election 2026 (poll 23.02.2026, count 27.02.2026; district gazette Prapatra-23)"
@@ -426,7 +427,7 @@ def ocr_page(pdf, page, tmp):
 
 def plain_text(pdf, page, tmp):
     png = hr.render(pdf, page, tmp, dpi=200)
-    return subprocess.run(["tesseract", png, "-", "-l", LANG, "--psm", "6"], capture_output=True, text=True).stdout
+    return tess.run([png, "-", "-l", LANG, "--psm", "6"]).stdout
 
 
 # ---- text-layer files (gap round 2026-11-15: Ranchi / Bundu gazettes typed in Kruti Dev 010, Chatra vice-chair in Unicode):

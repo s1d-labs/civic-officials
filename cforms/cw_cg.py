@@ -24,6 +24,7 @@ import tempfile
 from cforms import gj
 from cforms.tn import mark_stored, stored
 import provenance
+import tess
 
 METHOD = "ocr tesseract hin (name and ward name cells, 400 dpi) + pdf text layer by drawn cell borders (pdftotext -bbox)"     # source trail (provenance.py): how this reader reads its sources
 
@@ -143,9 +144,7 @@ def ocr_cells(pdf, pg, boxes, tmp, dpi=400):
     lst = os.path.join(tmp, f"list{pg}.txt")
     with open(lst, "w") as f:
         f.write("\n".join(paths) + "\n")
-    env = dict(os.environ, OMP_THREAD_LIMIT="1")
-    r = subprocess.run(["tesseract", lst, "-", "-l", "hin", "--psm", "7", "--dpi", str(dpi), "tsv"], capture_output=True,
-                       text=True, env=env)
+    r = tess.run([lst, "-", "-l", "hin", "--psm", "7", "--dpi", str(dpi), "tsv"])
     out = [[] for _ in boxes]
     for ln in r.stdout.splitlines()[1:]:
         p = ln.split("\t")

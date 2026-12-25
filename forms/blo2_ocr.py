@@ -41,6 +41,7 @@ import requests
 from cforms import hr
 from forms.blo2_pdf import store_path
 import provenance
+import tess
 
 METHOD = "ocr tesseract (ruled grid reader of cforms/hr.py; language per state)"     # source trail (provenance.py): how this reader reads its sources
 
@@ -158,8 +159,7 @@ def page_table(pdf, page, tmp, lang, vector=False):
 
     def digits(i):
         path, ax, ay = meta["strips"][i]
-        r = subprocess.run(["tesseract", path, "-", "-l", "eng", "--psm", "6", "-c", "tessedit_char_whitelist=0123456789/",
-                            "tsv"], capture_output=True, text=True)
+        r = tess.run([path, "-", "-l", "eng", "--psm", "6", "-c", "tessedit_char_whitelist=0123456789/", "tsv"])
         cells = [[] for _ in rows]
         for ln in r.stdout.splitlines()[1:]:
             f = ln.split("\t")

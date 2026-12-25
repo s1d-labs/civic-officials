@@ -32,6 +32,7 @@ import tempfile
 from pathlib import Path
 
 import provenance
+import tess
 from dforms import _esw, _ulb
 
 METHOD = "ocr tesseract hin+eng (pdftoppm 300 dpi, psm 6, text lines) + name match to ulb_up_lgd.json"
@@ -165,13 +166,11 @@ def stored(p, get):
 
 
 def ocr_page(pdf, page, tmp):
-    env = {**os.environ, "OMP_THREAD_LIMIT": "1"}
     base = os.path.join(tmp, f"p{page}")
     try:
         subprocess.run(["pdftoppm", "-r", "300", "-gray", "-png", "-singlefile", "-f", str(page), "-l", str(page), pdf, base],
                        capture_output=True, timeout=300)
-        r = subprocess.run(["tesseract", base + ".png", "-", "-l", "hin+eng", "--psm", "6"], capture_output=True, text=True,
-                           timeout=400, env=env)
+        r = tess.run([base + ".png", "-", "-l", "hin+eng", "--psm", "6"], timeout=400)
         return r.stdout
     except subprocess.TimeoutExpired:
         return ""

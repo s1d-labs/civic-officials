@@ -29,6 +29,7 @@ import subprocess
 import tempfile
 
 import provenance
+import tess
 from dforms import _esw
 
 METHOD = "ocr tesseract eng (pdftoppm 300 dpi, psm 4, text lines)"     # source trail (provenance.py): how this reader reads its sources
@@ -200,14 +201,12 @@ def ocr_page(pdf, page, tmp):
     """OCR text of one page. Tesseract runs single-threaded (OMP_THREAD_LIMIT=1: the pages already run in parallel; nested
     OpenMP threads made pages 11-30 run past the time limit on 2026-11-12). A page that takes longer than 300 s is read again
     at 200 dpi with --psm 6; when that fails too the page gives "" (its rows are missing, the rest of the item is kept)."""
-    env = {**os.environ, "OMP_THREAD_LIMIT": "1"}
     for dpi, psm, limit in (("300", "4", 300), ("200", "6", 240)):
         base = os.path.join(tmp, f"p{page}-{dpi}")
         try:
             subprocess.run(["pdftoppm", "-r", dpi, "-gray", "-png", "-singlefile", "-f", str(page), "-l", str(page), pdf, base],
                            capture_output=True, timeout=300)
-            r = subprocess.run(["tesseract", base + ".png", "-", "-l", "eng", "--psm", psm], capture_output=True, text=True,
-                               timeout=limit, env=env)
+            r = tess.run([base + ".png", "-", "-l", "eng", "--psm", psm], timeout=limit)
             return r.stdout
         except subprocess.TimeoutExpired:
             continue

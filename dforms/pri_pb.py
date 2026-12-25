@@ -27,6 +27,7 @@ import subprocess
 import tempfile
 
 import provenance
+import tess
 from dforms import _pri
 
 METHOD = "ocr tesseract eng (pdftoppm 300 dpi grey, psm 6, text lines; table rows by pattern)"
@@ -140,13 +141,11 @@ def stored(p, get):
 
 
 def ocr_page(pdf, page, tmp):
-    env = {**os.environ, "OMP_THREAD_LIMIT": "1"}
     base = os.path.join(tmp, f"p{page}")
     try:
         subprocess.run(["pdftoppm", "-r", "300", "-gray", "-png", "-singlefile", "-f", str(page), "-l", str(page), pdf, base],
                        capture_output=True, timeout=300)
-        return subprocess.run(["tesseract", base + ".png", "-", "-l", "eng", "--psm", "6"], capture_output=True, text=True,
-                              timeout=300, env=env).stdout
+        return tess.run([base + ".png", "-", "-l", "eng", "--psm", "6"], timeout=300).stdout
     except subprocess.TimeoutExpired:
         return ""
 
