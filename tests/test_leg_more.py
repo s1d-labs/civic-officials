@@ -142,7 +142,8 @@ def test_leg_mh():
 
 
 def test_leg_mh_needs_pdftotext(monkeypatch):
-    from dforms import _pdftext
+    from dforms import _pdfcells, _pdftext
+    monkeypatch.setattr(_pdfcells, "ensure_poppler", lambda: False)
     monkeypatch.setattr(_pdftext, "layout_pages", lambda c: (["x"], "pypdf"))
     p = _seed("leg_mh")[0]["payload"]
     recs, files, why = mod("leg_mh").fetch(p, lambda url, **k: Answer(b"%PDF-1.4 x", url))
@@ -160,3 +161,13 @@ def test_neva_spellings_and_brackets():
     assert [se.seat("HR", None, c, d, hr)[0] for c, d in (("Mehem", "Rohtak"), ("Punhana", "Mewat"), ("Kharkhoda", "Sonipat"))] == [60, 81, 30]
     assert se.seat("WB", None, "Nawda", "Murshidabad", wb)[0] == 74
     assert esw.ac_no("WB", "Bishnupur", "South 24 Parganas") == 146 and esw.ac_no("WB", "Bishnupur", "Bankura") == 255
+
+
+def test_leg_mh_installs_poppler(monkeypatch):
+    """On a GitHub runner without pdftotext the item ended as done with no member after 3 tries."""
+    from dforms import _pdfcells, _pdftext
+    have, text = [], (DATA / "leg" / "mh_gazette_layout.txt").read_text().split("\f")
+    monkeypatch.setattr(_pdfcells, "ensure_poppler", lambda: have.append(1) or True)
+    monkeypatch.setattr(_pdftext, "layout_pages", lambda c: (text, "pdftotext" if have else "pypdf"))
+    recs, _, _ = mod("leg_mh").fetch(_seed("leg_mh")[0]["payload"], lambda url, **k: Answer(b"%PDF-1.4 x", url))
+    assert len(recs) == 22
