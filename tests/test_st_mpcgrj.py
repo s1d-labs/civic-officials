@@ -47,7 +47,7 @@ def test_mp_diary_staff_of_the_chief_minister_keep_their_own_rank():
     kinds = {d["post"]: d.get("post_kind") for d in r.values()}
     assert kinds["मुख्यमंत्री"] == "chief_minister" and kinds["निज सचिव, मुख्यमंत्री"] == "personal_staff"
     for post, kind in (("सचिव, मुख्यमंत्री", "secretary"), ("मुख्यमंत्री के प्रमुख सचिव", "principal_secretary"), ("राज्यपाल के सचिव", "secretary"),
-                       ("राज्यपाल", "governor"), ("माननीय मुख्यमंत्री", "chief_minister"), ("उप मुख्यमंत्री", "minister"),
+                       ("राज्यपाल", "governor"), ("माननीय मुख्यमंत्री", "chief_minister"), ("उप मुख्यमंत्री", "minister"), ("उपमुख्यमंत्री", "minister"), ("सचिव (मुख्यमंत्री)", "secretary"),
                        ("राज्य मंत्री (स्वतंत्र प्रभार)", "minister"), ("मंत्री, लोक निर्माण", "minister")):
         assert st_mp_diary.kind_of(post) == kind, post
 
