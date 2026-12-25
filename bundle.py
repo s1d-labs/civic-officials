@@ -2,7 +2,8 @@
 source files we should keep an updated zip in the bucket, which we can serve anytime via a signed link").
 
 No request goes to a government site. Each source is read from the family bucket: the copy that provenance.py saved at
-<project>/sources/<sha[:2]>/<sha><ext>.gz (hub.read_urls signs a read link; the runner never holds a storage key).
+<project>/sources/<sha[:2]>/<sha><ext>.gz (hub.read_urls signs a read link; the runner never holds a storage key; copies.py
+downloads). A shard fails, and leaves no state, when the bucket did not give a copy for a temporary reason.
 
 Layout in the bucket (project civic-officials-bundle, so every key starts with "civic-officials-bundle/"):
   bundle/sources-<shard>.zip      one zip per shard (s00001, s00002 ...); inside: <host>/<sha256><ext> (the original bytes,
@@ -47,7 +48,10 @@ import sys
 import tempfile
 import time
 import zipfile
+from contextlib import closing
 from urllib.parse import urlsplit
+
+import copies
 
 TASK = "bundle"
 SHARD_MAX_FILES = 950
@@ -63,7 +67,7 @@ ASSIGNMENT = ["sha256", "shard", "bucket_copy", "host", "url", "final_url", "con
 STORED = {".pdf", ".zip", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".gz", ".xlsx", ".docx", ".pptx", ".ods", ".odt", ".7z",
           ".rar", ".mp4", ".mp3", ".jp2"}
 FREE_MARGIN = 512 * 1024 * 1024
-LINKS_PER_CALL = 100            # the hub's read-urls takes at most 100 keys
+LINKS_PER_CALL = copies.LINKS_PER_CALL
 CHUNK = 1 << 20
 stop = False
 
@@ -196,8 +200,8 @@ def check_copy(raw, sha):
 
 
 def write_shard(path, shard, rows, fetch, metric=None):
-    """Write the zip of one shard at `path`. fetch(rows) yields (row, gzip bytes or None) for a batch of rows, one download
-    at a time (one copy in memory). Returns (manifest rows, files written, missing)."""
+    """Write the zip of one shard at `path`. fetch(rows) yields (row, gzip bytes or None) for a batch of rows.
+    Returns (manifest rows, files written, missing)."""
     manifest, written, missing = [], 0, 0
     rows = sorted(rows, key=lambda r: (r[2], r[0]))
     with zipfile.ZipFile(path, "w", allowZip64=True) as zf:
@@ -263,36 +267,20 @@ class Bucket:
     def __init__(self, hub, session):
         self.hub, self.s = hub, session
 
-    def get(self, key, timeout=(20, 300)):
+    def get(self, key):
         """Bytes of one object (full key '<project>/...'), or None."""
-        return self.get_many([key], timeout).get(key)
+        return self.get_many([key]).get(key)
 
-    def get_many(self, keys, timeout=(20, 300)):
-        return dict(self.iter(keys, timeout))
+    def get_many(self, keys):
+        return dict(self.iter([(k, 0) for k in keys]))
 
-    def iter(self, keys, timeout=(20, 300)):
-        """(key, bytes or None) for each key, one download at a time; read links asked 100 at a time per project."""
-        import requests
-        by_proj = {}
-        for k in keys:
-            by_proj.setdefault(k.split("/", 1)[0], []).append(k)
-        for proj, ks in by_proj.items():
-            for i in range(0, len(ks), LINKS_PER_CALL):
-                links = self.hub.read_urls(proj, ks[i:i + LINKS_PER_CALL])
-                for k in ks[i:i + LINKS_PER_CALL]:
-                    t = time.time()
-                    try:
-                        r = self.s.get(links[k], timeout=timeout)
-                    except requests.RequestException:
-                        self.hub.metric("http_error")
-                        self.hub.error()
-                        yield k, None
-                        continue
-                    self.hub.metric("n_http")
-                    self.hub.metric("t_http_s", time.time() - t)
-                    if r.status_code != 200 and r.status_code != 404:
-                        self.hub.metric(f"http_{r.status_code}")
-                    yield k, (r.content if r.status_code == 200 else None)
+    def iter(self, wanted):
+        """(key, bytes, or None when it is not in the bucket) for each (key, size), in order. Raises copies.Unavailable."""
+        with closing(copies.read(self.hub, self.s, wanted, lambda: stop)) as stream:
+            for k, raw in stream:
+                if isinstance(raw, copies.Unavailable):
+                    raise raw
+                yield k, raw
 
     def put_file(self, path, local, content_type, attempts=8):
         """One PUT straight from the file (no copy in memory), checked against the storage's MD5 ETag. Returns the key."""
@@ -349,7 +337,7 @@ def run_shard(item, hub, bucket, project, workdir):
             by_key = {}
             for r in batch:
                 by_key.setdefault(copy_key(r), []).append(r)
-            for k, raw in bucket.iter(list(by_key)):
+            for k, raw in bucket.iter([(k, rs[0][6]) for k, rs in by_key.items()]):
                 for r in by_key[k]:
                     yield r, raw
         manifest, written, missing = write_shard(local, shard, rows, fetch, hub.metric)

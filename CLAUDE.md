@@ -6,6 +6,8 @@ This family reads the officials that Indian government sites list (Who's Who, di
 - `family.py`: projects from `sites.csv` (one per kind of site) and `retry_in.txt` (sites that need an Indian proxy).
 - `osm.py`: the OpenStreetMap task (project civic-officials-osm): the Geofabrik India extract, filtered with pyosmium, saved as
   `osm/<date>/<kind>.geojsonl.gz` in the family bucket. ODbL data: credit "© OpenStreetMap contributors"; README says more.
+- `copies.py`: saved copies from the family bucket for `audit.py` and `bundle.py`: 8 downloads at once, results in the order asked, a new
+  try after a 429 / 500 / 503. A copy that does not come for a temporary reason ends its item "failed", not "done".
 - `ocr2.py`: the second OCR read (task councillors-ocr2, project civic-officials-councillors-ocr2): saved PDF pages behind OCR'd
   councillor rows, read again whole with EasyOCR (hi/mr/ta/en) or Tesseract tessdata_best Gujarati; segments with boxes in PDF points.
   It installs PyTorch (CPU build) and EasyOCR at its first item. The comparison with the first read is in investigations civic-india.

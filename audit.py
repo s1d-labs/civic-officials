@@ -4,7 +4,9 @@ Why: a reader (dforms/power_mvvnl.py) dropped 181 of 308 rows of its page (7-cel
 test page hid it. This task counts the data rows in every saved source and compares them with the records made from that source.
 
 No request goes to a government site. Each source is read from the family bucket: the copy that provenance.py saved at
-<project>/sources/<sha[:2]>/<sha><ext>.gz (hub.read_urls signs a read link; the runner never holds a storage key).
+<project>/sources/<sha[:2]>/<sha><ext>.gz (hub.read_urls signs a read link; the runner never holds a storage key; copies.py
+downloads). An item ends "failed", and the hub gives it out again, when the bucket did not give a copy for a temporary reason
+(at most MAX_ATTEMPTS times) or when a signal cut the item short.
 
 One queue item = a batch of sources (seeds/build_audit.py makes them). Payload:
   {"sources": [{"sha256", "project", "file", "url", "content_type", "reader", "records": N,
@@ -58,9 +60,13 @@ import sys
 import time
 import unicodedata
 import zipfile
+from contextlib import closing
 from urllib.parse import quote, urlsplit
 
+import copies
+
 TASK = "audit"
+MAX_ATTEMPTS = 5        # then an item closes with the sources it could read; the others stay in the failures
 VERDICT_OK_COVERAGE, VERDICT_OK_NAMES, VERDICT_LOW = 0.9, 0.95, 0.6
 MAX_SAMPLE = 10
 HONORIFIC = re.compile(r"(?i)^(shri|sri|smt|shrimati|srimati|kumari|km|kum|dr|mr|mrs|ms|miss|er|adv|prof|capt|col|lt|thiru|"
@@ -633,23 +639,6 @@ def main():
     signal.signal(signal.SIGINT, on_signal)
     signal.signal(signal.SIGTERM, on_signal)
     s = requests.Session()
-
-    def fetch(src):
-        key = f"{src['project']}/{src['file']}"
-        url = hub.read_urls(src["project"], [key])[key]
-        t = time.time()
-        try:
-            r = s.get(url, timeout=(20, 300))
-        except requests.RequestException:
-            hub.metric("http_error")
-            hub.error()
-            return None
-        hub.metric("n_http")
-        hub.metric("t_http_s", time.time() - t)
-        if r.status_code != 200:
-            hub.metric(f"http_{r.status_code}")
-            return None
-        return r.content
     try:
         while time.time() < deadline and not stop:
             if hub.settings.get("paused"):
@@ -662,28 +651,48 @@ def main():
                 continue
             if not items:
                 break
-            item = items[0]
-            n, errors = run_item(item, fetch, lambda rid, d: hub.record(rid, nonul(d)),
-                                 lambda kind, key, reason="", **dt: hub.failure(kind, key, nonul(reason), **nonul(dt)), hub.metric)
-            if errors and not n:
-                hub.complete([item["key"]], "failed", error="; ".join(errors)[:200])
-            else:
-                hub.complete([item["key"]], "done", fetched=n)
+            pool_item(items[0], hub, s)
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])
         raise
 
 
+def pool_item(item, hub, session):
+    """Audit one claimed item and tell the hub how it ended."""
+    sources, lost = item["payload"].get("sources", []), []
+    wanted = [(f"{x['project']}/{x['file']}", x.get("bytes") or 0) for x in sources]
+    with closing(copies.read(hub, session, wanted, lambda: stop)) as stream:
+        def fetch(_):       # run_item asks for the sources in payload order, as the stream gives them
+            copy = next(stream)[1]
+            if isinstance(copy, copies.Unavailable):
+                lost.append(str(copy))
+                raise copy
+            return copy
+        n, errors = run_item(item, fetch, lambda rid, d: hub.record(rid, nonul(d)),
+                             lambda kind, key, reason="", **dt: hub.failure(kind, key, nonul(reason), **nonul(dt)), hub.metric)
+    why = f"{len(lost)} of {len(sources)} sources not read: {lost[0]}" if lost else ""
+    if n + len(errors) < len(sources):
+        hub.complete([item["key"]], "failed", error=f"stopped by signal after {n + len(errors)} of {len(sources)} sources")
+    elif (lost and item.get("attempts", 0) < MAX_ATTEMPTS) or (errors and not n):
+        hub.complete([item["key"]], "failed", error=why or "; ".join(errors)[:200])
+    else:
+        hub.complete([item["key"]], "done", error=why, fetched=n)
+
+
 def run_item(item, fetch, record, failure=None, metric=None):
-    """Audit every source of one item. fetch(source) -> the stored (gzip) bytes or None. Returns (records written, errors)."""
+    """Audit every source of one item. fetch(source) -> the stored (gzip) bytes, None (not in the bucket) or raises
+    copies.Unavailable. Returns (records written, errors)."""
     n, errors = 0, []
     for s in item["payload"].get("sources", []):
         if stop:
             break
-        raw = fetch(s)
-        why = "copy not in the bucket" if raw is None else ""
-        body = None
+        raw = body = None
+        try:
+            raw = fetch(s)
+            why = "copy not in the bucket" if raw is None else ""
+        except copies.Unavailable as e:
+            why = str(e)
         if raw is not None:
             try:
                 body = unpack(raw, s.get("file", ""))
