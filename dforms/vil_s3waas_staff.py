@@ -454,7 +454,9 @@ def fetch(p, get):
     pages = [(p["url"], "home", r)]
     for u, t in menu_links(r.text, p["url"])[:MAX_PAGES]:
         a = get(u)
-        if a is not None and a.content[:5] != b"%PDF-":
+        if a is None:
+            notes.append(u)
+        elif a.content[:5] != b"%PDF-":
             pages.append((u, t, a))
     nfile = 0
     for u, t, a in pages:
@@ -476,7 +478,7 @@ def fetch(p, get):
             done.add(fu)
             f = get(fu)
             if f is None:
-                notes.append(f"no answer: {fu}")
+                notes.append(fu)
                 continue
             nfile += 1
             sha = hashlib.sha1(fu.encode()).hexdigest()[:12]
@@ -497,5 +499,8 @@ def fetch(p, get):
         seen.add(rid)
         out.append((rid, d))
     staff = [x for x in out if x[1].get("type") == "dept_office"]
+    if notes:        # a missed page or file can hold a staff list: say so, so that the item is tried again
+        more = f" and {len(notes) - 5} more" if len(notes) > 5 else ""
+        return out, files, f"no answer from {len(notes)} pages or files: {', '.join(notes[:5])}{more}"
     why = "" if staff else ("no staff list on the portal pages" + (f" ({len(files)} files: scans or other tables)" if files else ""))
     return out, files, why
