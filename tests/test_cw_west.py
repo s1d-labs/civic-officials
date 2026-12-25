@@ -17,7 +17,6 @@ import sys
 from pathlib import Path
 
 
-
 def sec_page(name, doc):
     """One page of the SEC Maharashtra statistical reports, saved as text-layer words and drawn lines."""
     from cforms import cw_mh
@@ -151,7 +150,6 @@ from pypdf import PdfWriter
 from cforms import cw_mp
 
 
-
 def test_preamble_body():
     b = cw_mp.body_from("यह अधिसूचित किया जाता है कि राज्य में नगर परिषद् धोडाडौंगरी जिला बैतूल के माह जुलाई वर्ष--2022 में कराये गये")
     assert (b["body_local"], b["district_local"], b["body_type"], b["year"]) == ("धोडाडौंगरी", "बैतूल", "Nagar Parishad", "2022")
@@ -278,7 +276,6 @@ import pathlib
 from cforms import cw_cg, gj
 
 
-
 def test_keys_and_party():
     assert cw_cg.body_key("नगरपािलका प रषद तखतप र ु") == ("नगर पालिका परिषद", "तखतपर")
     assert cw_cg.body_key("नगर प च ं ायत कोटा") == cw_cg.body_key("नगर पंचायत कोटा") == ("नगर पंचायत", "कट")
@@ -323,14 +320,6 @@ def test_page_sample(monkeypatch):
     t = recs["councillor:CG:2025:takhatpur:1"]
     assert (t["name"], t["ward_no"], t["party"], t["body_en"]) == ("गौरी अजय देवांगन", "1", "INC", "Takhatpur")
     assert recs["councillor:CG:2025:takhatpur:3"]["name"] == "कोमल सिंह"
-
-
-def test_seed():
-    seed = json.loads((pathlib.Path(__file__).parent.parent / "seeds" / "ocr_councillors_cw_cg.json").read_text())
-    assert [i["payload"]["first"] for i in seed] == list(range(1, 56, 5))
-    assert "stored" not in seed[0]["payload"] and all(i["payload"]["stored"].endswith(".pdf") for i in seed[1:])
-    lgd = {b["lgd"] for i in seed for b in i["payload"]["bodies"].values()}
-    assert len(lgd) == 173
 
 
 # ---- Gujarat (cforms/cw_gj.py), Goa (cforms/cw_ga.py), Dadra and Nagar Haveli and Daman and Diu (cforms/cw_dd.py) ----

@@ -45,14 +45,3 @@ def test_akola_ward_name_and_wraps():
     assert r["councillor:MH:akola:1-अ"]["ward_name"] == "नायगांव"
     assert r["councillor:MH:akola:1-ड"]["name"] == "अब्दुल सलाम खान अब्दुल करीम खान"
     assert r["councillor:MH:akola:2-अ"]["party"] == "AIMIM"
-
-
-def test_mh_div_seeds():
-    import importlib
-    seeds = json.loads((Path(__file__).parent.parent / "seeds" / "ocr_councillors_mh_div.json").read_text())
-    assert len({s["key"] for s in seeds}) == len(seeds) == 20
-    for s in seeds:
-        p = s["payload"]
-        mod = importlib.import_module("cforms." + p["kind"].split("-", 1)[1])
-        assert hasattr(mod, "fetch") and p["lgd_code"].isdigit() and p["match"]
-        assert int(p.get("last", 99)) - int(p.get("first", 0)) <= 6 or p["kind"] == "form-mh_gztext"

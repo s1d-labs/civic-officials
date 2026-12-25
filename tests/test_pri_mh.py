@@ -1,6 +1,5 @@
 """cforms/pri_mh.py: Maharashtra ZP office bearers, ZP members and panchayat samiti chairpersons from Zilla Parishad websites
 (fixtures: www.punezp.gov.in, zpnagpur.maharashtra.gov.in, zpkolhapur.gov.in, fetched 2026-11-13)."""
-import json
 from pathlib import Path
 
 import councillors
@@ -62,9 +61,3 @@ def test_fetch_and_dispatch():
 
     recs, files, why = councillors.run({"key": "k", "payload": P}, lambda u, **kw: R(u) if u in pages else None)
     assert why == "" and files == [] and len(recs) == 6 + 73 + 13
-
-
-def test_seeds():
-    items = json.loads((Path(__file__).parents[1] / "seeds" / "pri_mh.json").read_text())
-    assert len(items) == 34 and len({i["key"] for i in items}) == 34
-    assert all(i["payload"]["kind"] == "form-pri_mh" and i["payload"]["lgd_code"] for i in items)

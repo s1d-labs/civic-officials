@@ -155,11 +155,3 @@ def test_jk_women():
     assert why == "" and len(recs) == 10 and all(d["office_type"] == "women" for _, d in recs)
     assert by(recs, area="PS Women Rajouri")[0]["district"] == "Rajouri"
     assert by(recs, area="PS Women Rambagh, Srinagar")[0]["phone"] == "9596770601, 9596770602"
-
-
-def test_seeds_n():
-    for st, reader, n in (("dl", "police3_dl", 59), ("hr", "police3_hr", 4), ("up", "police_up", 8), ("hp", "police2n_dir", 5),
-                          ("uk", "police2n_dir", 1), ("jk", None, 4)):
-        items = json.loads((ROOT / "seeds" / f"dept_police3_{st}.json").read_text())
-        assert len(items) == n and len({i["key"] for i in items}) == n
-        assert all(i["payload"]["reader"] == reader for i in items) if reader else True

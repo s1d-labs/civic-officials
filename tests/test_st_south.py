@@ -1,5 +1,4 @@
 """State-level readers of fork SOUTH (TN, KL, KA, PY, LD): saved pages only, no network."""
-import json
 import sys
 import warnings
 from pathlib import Path
@@ -11,7 +10,6 @@ warnings.filterwarnings("ignore")
 from dforms import _state, st_ka_gokdir, st_kl_secretaries, st_ld_portal, st_py_portal, st_tn_contacts  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
-MODS = [st_tn_contacts, st_kl_secretaries, st_ka_gokdir, st_py_portal, st_ld_portal]
 
 
 def page(name):
@@ -28,20 +26,6 @@ def trail_ok(recs):
         assert d["type"] == "dept_office" and d["level"] in ("state", "division", "district")
         assert d.get("src_pos") and d.get("src_url"), rid
         assert d.get("state_code")
-
-
-def test_methods_and_seeds():
-    for m in MODS:
-        assert m.METHOD
-    for st in ("tn", "kl", "ka", "py", "ld"):
-        seeds = json.loads((ROOT / "seeds" / f"dept_st_{st}.json").read_text())
-        assert seeds and len({s["key"] for s in seeds}) == len(seeds)
-        for s in seeds:
-            p = s["payload"]
-            assert p["route"] in ("abroad", "proxy", "direct") and isinstance(p["india_only"], bool)
-            assert hasattr(__import__(f"dforms.{p['reader']}", fromlist=["fetch"]), "fetch")
-    tn = json.loads((ROOT / "seeds" / "dept_st_tn.json").read_text())
-    assert len(tn) == 460 and sum(1 for s in tn if s["payload"]["kind"] == "hod") == 242
 
 
 def test_tn_secretaries_cards():

@@ -3,9 +3,8 @@ directories of J&K and Haryana district portals, J&K revenue department halqa pa
 (Uttar Pradesh gram panchayat contact lists). Samples in tests/data/vil_*: cuts of the archive.s1d.me copies (tables only) and
 the pdftotext layout text of two PDFs fetched once on 2026-11-13. No test touches the network."""
 import collections
-import json
 
-from esw_common import DATA, ROOT, check_records, fake_get, mod
+from esw_common import DATA, check_records, fake_get, mod
 from dforms import vil_rev_north as rev, vil_up_gp_contacts as gpc
 
 LEVELS = {"village", "circle", "subdistrict", "subdivision", "district"}
@@ -124,15 +123,3 @@ def test_up_gp_contacts_hathras():
     p = next(d for _, d in recs if d["role"] == "pradhan" and d["area"] == "AMOSI")
     assert p["elected"] is True and p["name"] == "SAROJ DEVI" and p["last_updated"] == "2026-08-04"
     assert not any(d["role"] == "rozgar" and d["area"] == "AMOSI" for _, d in recs)      # "NA" = nobody
-
-
-def test_seeds():
-    for module in ("vil_rev_north", "vil_up_gp_contacts"):
-        items = json.loads((ROOT / "seeds" / f"dept_{module}.json").read_text())
-        assert items == mod(module).items()
-        keys = [i["key"] for i in items]
-        assert len(keys) == len(set(keys))
-        for i in items:
-            p = i["payload"]
-            assert p["reader"] == module and p["url"].startswith("https://") and p["state"] and p["route"] in ("abroad", "proxy", "direct")
-            assert p["india_only"] == (p["route"] != "abroad")

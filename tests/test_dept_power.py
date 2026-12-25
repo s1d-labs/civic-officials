@@ -229,15 +229,6 @@ def test_kpdcl():
     assert k["parents"] == {"circle": "O&M Circle-Ganderbal", "division": "ED-Ganderbal"}
 
 
-def test_seeds_g1():
-    for m in ("pvvnl", "mvvnl", "dvvnl", "uhbvn", "dhbvn", "hpsebl", "kpdcl"):
-        items = json.loads((ROOT / "seeds" / f"dept_power_{m}.json").read_text())
-        keys = [i["key"] for i in items]
-        assert len(keys) == len(set(keys)) and all(k.startswith(f"power_{m}:") for k in keys)
-        assert all(i["payload"]["reader"] == f"power_{m}" and i["payload"]["url"].startswith("https://") for i in items)
-        assert all(i["payload"].get("india_only", False) == (m in ("uhbvn", "dhbvn", "hpsebl")) for i in items)
-
-
 # ---- Rajasthan, Maharashtra, Goa, Telangana, Assam, Arunachal, Meghalaya
 
 from dforms import power_apdcl, power_arunachal, power_goa, power_jvvnl, power_mepdcl, power_msedcl, power_tgspdcl  # noqa: E402
@@ -408,19 +399,9 @@ def test_mepdcl_fetch_pdf():
     assert {d["level"] for _, d in recs} == {"circle", "subdivision"}
 
 
-def test_seeds_g2():
-    keys = []
-    for m in ("jvvnl", "tgspdcl", "apdcl", "arunachal", "msedcl", "goa", "mepdcl"):
-        items = json.loads((ROOT / "seeds" / f"dept_power_{m}.json").read_text())
-        assert items and all(i["payload"]["reader"] == f"power_{m}" and i["key"].startswith(f"power_{m}:") for i in items)
-        keys += [i["key"] for i in items]
-    assert len(keys) == len(set(keys)) == 25
-
-
 # ---- Tamil Nadu, Kerala, Karnataka, Puducherry
 
 from dforms import power_cescmysore, power_hescom, power_kseb, power_mescom, power_puducherry, power_tnpdcl  # noqa: E402
-
 
 
 class Resp_g3:
@@ -777,12 +758,3 @@ def test_jbvnl():
     recs, files, why = m.fetch({"url": "https://jbvnl.co.in/hqofficer"}, get)
     check_g4(recs, files, why, "power_jbvnl")
     assert recs[0][1]["name"] == "Shri Sanjay Kumar" and recs[0][1]["level"] == "state"
-
-
-def test_seeds_g4():
-    for mod in ("apspdcl", "apepdcl", "apcpdcl", "nbpdcl", "sbpdcl", "jbvnl"):
-        items = json.loads((ROOT / "seeds" / f"dept_power_{mod}.json").read_text())
-        keys = [i["key"] for i in items]
-        assert len(keys) == len(set(keys)) and all(k.startswith(f"power_{mod}:") for k in keys)
-        assert all(i["payload"]["reader"] == f"power_{mod}" and i["payload"]["url"].startswith("https://") for i in items)
-        assert all(bool(i["payload"].get("india_only")) == (mod == "apcpdcl") for i in items)

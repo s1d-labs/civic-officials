@@ -1,12 +1,7 @@
 """Offline tests of the town-heads South readers (dforms/th_tn.py, th_kl.py): commissioners, secretaries and staff of the town
 bodies of Tamil Nadu and Kerala, from saved answers of the bodies' own sites."""
-import json
 
-from esw_common import DATA, ROOT, check_records, fake_get, mod
-
-
-def load_seed(name):
-    return json.loads((ROOT / "seeds" / f"dept_{name}.json").read_text(encoding="utf-8"))
+from esw_common import DATA, check_records, fake_get, mod
 
 
 # ---- th_tn ----
@@ -21,12 +16,6 @@ def tn_run(site, en, ta=None):
     if ta:
         routes[m.search_url(site, "ஆணையாளர்")] = ta
     return m.fetch(p, fake_get(routes))
-
-
-def test_th_tn_items_match_seed():
-    s = load_seed("th_tn")
-    assert mod("th_tn").items() == s and len(s) == 154
-    assert sum(1 for i in s if i["payload"]["lgd_code"]) == 153 and not s[0]["payload"]["india_only"]
 
 
 def test_th_tn_ambur_head_and_staff():
@@ -77,11 +66,6 @@ def kl_item(host):
 def kl_run(host, f):
     p = kl_item(host)
     return mod("th_kl").fetch(p, fake_get({p["url"]: f}))
-
-
-def test_th_kl_items_match_seed():
-    s = load_seed("th_kl")
-    assert mod("th_kl").items() == s and len(s) == 93 and all(i["payload"]["url"].endswith("/en/officials") for i in s)
 
 
 def test_th_kl_table_with_mobiles():

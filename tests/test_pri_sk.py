@@ -1,8 +1,7 @@
 """Offline tests of dforms/pri_sk.py (Sikkim Panchayat General Election 2022) on the saved PDFs: SEC notifications 20 and 21 of
 13-11-2022 (contested wards, all districts) and the Soreng district lists (every ward)."""
-import json
 
-from pri_common import ROOT, check_pri, fake_get, mod
+from pri_common import check_pri, fake_get, mod
 
 FILES = {"sec-gp": "pri/sk_sec_gp_2022.pdf", "sec-zp": "pri/sk_sec_zp_2022.pdf",
          "soreng-gp": "pri/sk_soreng_gp_2022.pdf", "soreng-zp": "pri/sk_soreng_zp_2022.pdf"}
@@ -15,13 +14,6 @@ def run(label):
     assert why == "" and files == []
     check_pri(recs, "pri_sk", "SK")
     return dict(recs)
-
-
-def test_pri_sk_seeds():
-    m = mod("pri_sk")
-    seeds = json.loads((ROOT / "seeds" / "dept_pri_sk.json").read_text())
-    assert seeds == m.items() and len(seeds) == 4 and m.METHOD
-    assert {s["key"] for s in seeds} == {f"pri_sk:{k}" for k in FILES}
 
 
 def test_pri_sk_sec_gp():

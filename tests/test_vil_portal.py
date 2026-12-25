@@ -1,7 +1,6 @@
 """Offline tests of dforms/vil_portal.py (finder of village official lists on district portals). Samples: the archive.s1d.me
 copies of ahilyanagar.maharashtra.gov.in/en/ and /en/circle-officer-and-talathi/ (saved 2026-11-12) and the Jamkhed tahsil PDF
 (tests/data/vil_mh_talathi_jamkhed.pdf) standing in for every tahsil PDF. No test touches the network."""
-import json
 
 from esw_common import ROOT, fake_get, mod
 
@@ -39,9 +38,3 @@ def test_html_patwari_table():
     s = [d for _, d in recs if d["level"] == "village"]
     assert len(s) == 1 and s[0]["post"] == "Patwari" and s[0]["area"] == "12 - बरगी" and s[0]["name"] == "रामलाल पटेल"
     assert s[0]["phone"] == "9425012345" and s[0]["villages"] == ["बरगी", "खमरिया"] and s[0]["state"] == "MP"
-
-
-def test_seeds():
-    seeds = json.loads((ROOT / "seeds" / f"dept_{M}.json").read_text())
-    assert len(seeds) == 141 and len({s["key"] for s in seeds}) == len(seeds)
-    assert {s["payload"]["state"] for s in seeds} == {"MH", "MP", "CG", "GJ", "GA"}

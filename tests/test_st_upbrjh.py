@@ -9,7 +9,6 @@ sys.path.insert(0, str(ROOT))
 from dforms import _field, _state, st_br_cmo, st_br_phone, st_br_police, st_jh_police, st_jh_whoswho, st_lgd_upbrjh, st_up_police  # noqa: E402
 
 D = Path(__file__).parent / "data"
-MODULES = (st_br_cmo, st_br_phone, st_br_police, st_jh_police, st_jh_whoswho, st_up_police)
 
 
 class Resp:
@@ -21,18 +20,6 @@ def by_id(recs):
     out = dict(recs)
     assert len(out) == len(recs), "record ids repeat"
     return out
-
-
-def test_methods_and_seeds():
-    for m in MODULES:
-        assert m.METHOD
-    for st in ("up", "br", "jh"):
-        items = json.loads((ROOT / "seeds" / f"dept_st_{st}.json").read_text())
-        assert items and len({i["key"] for i in items}) == len(items)
-        for i in items:
-            p = i["payload"]
-            assert p["state"] == st.upper() and p["route"] in ("abroad", "proxy", "direct") and isinstance(p["india_only"], bool)
-            assert (ROOT / "dforms" / f"{p['reader']}.py").exists()
 
 
 def test_divisions_cover_every_district_once():

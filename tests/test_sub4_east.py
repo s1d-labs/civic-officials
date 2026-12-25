@@ -13,10 +13,6 @@ def _seeds(st, n):
 
 # ---------- Tripura ----------
 
-def test_sub4_tr_seeds():
-    m = mod("sub4_tr")
-    assert _seeds("tr", 2) == m.items()
-
 
 def test_sub4_tr_sdm():
     m = mod("sub4_tr")

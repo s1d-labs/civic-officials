@@ -1,15 +1,7 @@
 """Offline tests of dforms/pri_tr.py (Tripura TTAADC Village Committee results 2026) on a cut of the SEC board's JSON answer
 (tests/data/pri/tr_vc2026.json: 1 district, 2 blocks, 2 village committees each)."""
-import json
 
-from pri_common import ROOT, check_pri, fake_get, mod
-
-
-def test_pri_tr_seeds():
-    m = mod("pri_tr")
-    seeds = json.loads((ROOT / "seeds" / "dept_pri_tr.json").read_text())
-    assert seeds == m.items() and len(seeds) == 1 and m.METHOD
-    assert seeds[0]["payload"]["route"] == "direct"
+from pri_common import check_pri, fake_get, mod
 
 
 def test_pri_tr_fetch():

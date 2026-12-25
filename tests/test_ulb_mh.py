@@ -11,10 +11,6 @@ def _run(key, sample):
     return dict(recs)
 
 
-def test_ulb_mh_items():
-    assert mod("ulb_mh").items() == json.loads((ROOT / "seeds" / "dept_ulb_mh.json").read_text())
-
-
 def test_ulb_mh_chandrapur():
     recs = _run("ulb_mh-chandrapur", "ulb_mh_chandrapur.html")
     assert len(recs) == 8

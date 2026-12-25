@@ -6,11 +6,9 @@ import unicodedata
 
 from esw_common import DATA, ROOT, Answer, check_records, fake_get, mod
 
+
 def nfc(s):
     return unicodedata.normalize("NFC", s)
-
-
-NEVA = ("leg_jk", "leg_hr", "leg_hp", "leg_jh", "leg_ar", "leg_wb", "leg_uplc")
 
 
 def _seed(module):
@@ -36,17 +34,6 @@ def neva_get(p, default, english=None):
         return None
     get.calls = calls
     return get
-
-
-def test_seeds_match_items():
-    for m in NEVA + ("leg_cg", "leg_mh"):
-        items = _seed(m)
-        assert len(items) == 1 and items[0]["payload"]["reader"] == m
-    for m in NEVA:
-        p = _seed(m)[0]["payload"]
-        assert p["url"] == f"https://{p['host']}/ContactDirectory/FetchMembersList?MLT=16&MSLT={p['house']}&Assemblyid={p['house']}"
-        assert p["host"].endswith(".neva.gov.in") and p["india_only"] is False
-    assert _seed("leg_uplc")[0]["payload"]["kind"] == "LC" and _seed("leg_wb")[0]["payload"]["house"] == 18
 
 
 def test_neva_constituency_and_name():

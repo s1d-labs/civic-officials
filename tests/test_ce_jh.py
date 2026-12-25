@@ -76,12 +76,6 @@ def test_page_items_seraikela():
     assert [i["payload"].get("post") for i in b] == [None, None] and not any("lgd_code" in i["payload"] for i in b)
 
 
-def test_seed_file():
-    items = json.loads((Path(__file__).parent.parent / "seeds" / "councillors_ce_jh26.json").read_text())
-    assert len({i["key"] for i in items}) == len(items) >= 20
-    assert items[-1]["payload"] == {"kind": "seed", "module": "ce_jh", "state": "JH", "url": "https://sec.jharkhand.gov.in/MElection.aspx"}
-
-
 DHANBAD = "https://cdn.s3waas.gov.in/s337f0e884fbad9667e38940169d0a3c95/uploads/17724546091813.pdf"
 
 

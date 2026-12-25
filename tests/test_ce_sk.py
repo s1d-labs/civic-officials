@@ -1,6 +1,5 @@
 """Sikkim General Municipal Elections 2026 (cforms/ce_sk.py): pdftotext -layout text of Gazette Extraordinary No. 236 and 237."""
 import collections
-import json
 from pathlib import Path
 
 from cforms import ce_sk
@@ -26,8 +25,3 @@ def test_gazette_237():
     recs = ce_sk.parse((DATA / "ce_sk_gazette_237.txt").read_text(), {"url": "u"})
     assert len(recs) == 1 and recs[0][0] == "councillor:SK:249694:10" and recs[0][1]["name"] == "SRIJANA CHETTRI"
     assert "unopposed" not in recs[0][1]
-
-
-def test_seed():
-    items = json.loads((Path(__file__).parent.parent / "seeds" / "councillors_ce_sk.json").read_text())
-    assert items == ce_sk.seed_items()

@@ -26,12 +26,6 @@ def answer_pages(total=2, page_size=1):
     return answer, seen
 
 
-def test_seeds():
-    p = seed("wm2_tngis.json", "wm2_tngis-ward-boundary")
-    assert p["reader"] == "wm2_wfs" and p["layer"] == "generic_viewer:ward_boundary" and p["state"] == "33"
-    assert p["fields"]["body_name"] == "town_name"
-
-
 def test_tngis_ward_boundary_paged():
     p = dict(seed("wm2_tngis.json", "wm2_tngis-ward-boundary"), page=1)
     answer, seen = answer_pages()

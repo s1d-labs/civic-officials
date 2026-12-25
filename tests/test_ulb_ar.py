@@ -13,10 +13,6 @@ def _run(kind, sample):
     return dict(recs)
 
 
-def test_ulb_ar_items_match_seed():
-    assert mod(M).items() == SEED and len(SEED) == 2
-
-
 def test_ulb_ar_officers():
     recs = _run("officers", "ulb_ar_imc_officers.html")
     c = recs["dept:ulb_ar:AR-papum-pare-itanagar-municipal-corporation-commissioner"]

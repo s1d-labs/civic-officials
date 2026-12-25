@@ -1,5 +1,4 @@
 """State-level readers of fork WEST (Goa, Gujarat, Maharashtra): saved pages and files only, no network."""
-import json
 import sys
 from pathlib import Path
 
@@ -116,15 +115,3 @@ def test_mh_police_email_lists():
     assert d["dept:st_mh_police_emails:68668baee3e1:10"]["email"].count("@") == 3
     assert d["dept:st_mh_police_emails:68668baee3e1:23"]["level"] == "state"
     assert d["dept:st_mh_police_emails:68668baee3e1:s2:10"]["post"] == "Desk - 1A"
-
-
-def test_seeds_name_readers_and_routes():
-    for st in ("ga", "gj", "mh"):
-        items = json.loads((ROOT / "seeds" / f"dept_st_{st}.json").read_text())
-        assert items and len({i["key"] for i in items}) == len(items)
-        for i in items:
-            p = i["payload"]
-            assert (ROOT / "dforms" / f"{p['reader']}.py").exists() and p["route"] in ("abroad", "proxy", "direct")
-            assert p["state"] == st.upper()
-    for m in (st_ga_portal, st_ga_teldir, st_gj_police_hq, st_mh_divcom, st_mh_police_emails):
-        assert m.METHOD

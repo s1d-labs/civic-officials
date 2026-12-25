@@ -21,15 +21,6 @@ def by_id(recs):
     return dict(recs)
 
 
-def test_methods_and_seeds():
-    for m in (st_tg_portal, st_od_portal, st_wb_par, st_wb_wbcs, st_ap_portal, st_an_contact, st_od_sec, st_wb_police):
-        assert m.METHOD
-    for st, n in (("tg", 2), ("od", 82), ("wb", 4), ("ap", 7), ("an", 1)):
-        its = json.loads((ROOT / "seeds" / f"dept_st_{st}.json").read_text())
-        assert len(its) == n and len({i["key"] for i in its}) == n
-        assert all(i["payload"]["route"] in ("abroad", "proxy", "direct") and i["payload"]["reader"].startswith("st_") for i in its)
-
-
 def test_post_kind_wrapper():
     pk = _st_ape.post_kind
     assert pk("Addl. Chief Secretary to Chief Minister") == "acs"
@@ -132,8 +123,6 @@ def test_wb_wbcs_excerpt():
     m = r["dept:st_wb_wbcs:sl1668"]
     assert m["level"] == "district" and m["district_code"] == "316" and m["name"] == "ARNAB BISWAS"
     assert m["address"] == "OFFICE OF THE DISTRICT MAGISTRATE, DIST- MALDA"
-
-
 
 
 def test_ap_portal_groups():

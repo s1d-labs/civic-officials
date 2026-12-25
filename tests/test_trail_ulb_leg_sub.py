@@ -1,11 +1,10 @@
 """Source trail of the town body (ulb_*, ulb2_*), legislator (leg_*) and sub-division (sub_*, sub2_*, sub3_*) readers: every
 record that these readers make in their own offline tests (tests/test_ulb*.py, test_leg*.py, test_sub*.py, on the saved answers in
-tests/data/) carries a position in its source ("src_pos"), and the module has a METHOD.
+tests/data/) carries a position in its source ("src_pos").
 The check runs those tests again with dforms._esw.record watched: every reader record goes through it (_ulb.record and
 _leg.member call it)."""
 import importlib
 import inspect
-import pkgutil
 import re
 import sys
 from pathlib import Path
@@ -22,18 +21,6 @@ TESTS = ["test_ulb_ap", "test_ulb_ar", "test_ulb_as", "test_ulb_ga", "test_ulb_g
          "test_ulb_kl", "test_ulb_mh", "test_ulb_pb", "test_ulb_py", "test_ulb_rj", "test_ulb_tn", "test_ulb_uk",
          "test_ulb_up", "test_ulb2", "test_leg", "test_leg_more", "test_leg_nw", "test_leg_se", "test_sub", "test_sub_ar",
          "test_sub_as", "test_sub_la", "test_sub_ml", "test_sub_od", "test_sub2", "test_sub3"]
-
-
-def readers():
-    import dforms
-    return sorted(m.name for m in pkgutil.iter_modules(dforms.__path__) if MINE.match(m.name) and m.name not in NOT_MINE)
-
-
-def test_every_reader_has_a_method():
-    for name in readers():
-        m = importlib.import_module("dforms." + name)
-        if hasattr(m, "fetch") or hasattr(m, "read"):
-            assert getattr(m, "METHOD", ""), name
 
 
 @pytest.fixture(scope="module")

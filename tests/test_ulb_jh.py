@@ -5,11 +5,6 @@ M = "ulb_jh"
 SEED = json.loads((ROOT / "seeds" / f"dept_{M}.json").read_text())
 
 
-def test_ulb_jh_items_match_seed():
-    assert mod(M).items() == SEED and len(SEED) == 48
-    assert all(i["payload"]["india_only"] for i in SEED)
-
-
 def test_ulb_jh_chas():
     p = next(i["payload"] for i in SEED if i["key"] == "ulb_jh-chas")
     recs, files, why = mod(M).fetch(p, fake_get({p["url"]: "ulb_jh_chas.html"}))

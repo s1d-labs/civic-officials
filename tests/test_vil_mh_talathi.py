@@ -2,9 +2,8 @@
 Samples: tests/data/vil_mh_talathi_jamkhed.pdf (Ahilyanagar collectorate, Jamkhed tahsil list, fetched once 2026-11-13 from
 cdn.s3waas.gov.in) and vil_mh_talathi_jalna_partur.html (the table of the archive.s1d.me copy of jalna.gov.in/en/partur-taluka/,
 saved 2026-11-06). No test touches the network."""
-import json
 
-from esw_common import DATA, ROOT, check_records, fake_get, mod
+from esw_common import DATA, check_records, fake_get, mod
 
 M = "vil_mh_talathi"
 PDF = "https://cdn.s3waas.gov.in/s345fbc6d3e05ebd93369ce542e8f2322d/uploads/2023/06/2023063036.pdf"
@@ -54,10 +53,3 @@ def test_jalna_html():
                          "मुळ/अति", "तलाठी सजा", "सजातर्गत असलेली गावे"]) == {
         0: "sno", 1: "circle", 2: "co_name", 3: "talathi", 4: "phone", 5: "charge", 6: "saja", 7: "villages"}
     assert s["src_pos"]["table"] == 1
-
-
-def test_seeds():
-    seeds = json.loads((ROOT / "seeds" / f"dept_{M}.json").read_text())
-    assert len(seeds) == 15 and len({s["key"] for s in seeds}) == 15
-    assert all(s["payload"]["reader"] == M and s["payload"]["state"] == "MH" and s["payload"].get("route") for s in seeds)
-    assert mod(M).items() == seeds

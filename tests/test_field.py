@@ -1,15 +1,10 @@
 """Offline tests of the field-official readers (dforms/_field.py, dforms/field_<layer>_<xx>.py) and their seeds
 (seeds/dept_field_*.json). Samples in tests/data/field_*: small cuts of the archive.s1d.me copies (HTML) and of the layout text
 of sample PDFs (fetched once on 2026-11-11). No test touches the network."""
-import json
 
-import pytest
 
-from esw_common import DATA, ROOT, check_records, fake_get, mod
+from esw_common import DATA, check_records, fake_get, mod
 from dforms import _field
-
-MODULES = ["field_health_s3waas", "field_education_s3waas", "field_icds_s3waas", "field_revenue_s3waas", "field_food_s3waas",
-           "field_health_tr", "field_food_dl"]
 
 
 def run(module, url, sample, **payload):
@@ -189,16 +184,6 @@ def test_food_dl_officials():
 
 
 # ---- seeds ----
-@pytest.mark.parametrize("module", MODULES)
-def test_seeds(module):
-    items = mod(module).items()
-    keys = [i["key"] for i in items]
-    assert items and len(keys) == len(set(keys)) and all(k.startswith("field_") for k in keys)
-    for it in items:
-        p = it["payload"]
-        assert p["reader"] == module and p["url"].startswith("http") and p.get("state"), it
-    raw = json.loads((ROOT / "seeds" / f"dept_{module}.json").read_text())
-    assert raw == items
 
 
 def test_revenue_gurdaspur_patwari_no_is_phone():

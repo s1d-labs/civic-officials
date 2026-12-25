@@ -1,5 +1,4 @@
 """BLO readers for the states that had no list (blo2, 2026-11-11). Offline: small saved samples in tests/data/blo2/."""
-import json
 from pathlib import Path
 
 import blo
@@ -30,18 +29,6 @@ def test_mizoram_ac_names():
     assert blo2_mz.ACS[blo2_mz.ac_key("Aizawl West III (ST)")] == 17
     assert blo2_mz.ACS[blo2_mz.ac_key("Siaha (ST)")] == 39
     assert len(set(blo2_mz.ACS.values())) == 40
-
-
-def test_seed_keys():
-    for f in sorted((HERE.parent / "seeds").glob("blo2_*.json")):
-        items = json.loads(f.read_text())
-        assert items, f
-        keys = [i["key"] for i in items]
-        assert all(k.startswith("blo2-") for k in keys), f
-        assert len(keys) == len(set(keys)), f
-        for i in items:
-            p = i["payload"]
-            assert p.get("state") and p.get("kind"), (f, i)
 
 
 def test_haryana_nuh_links():

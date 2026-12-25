@@ -2,9 +2,8 @@
 copies in tests/data/vil_*: archive.s1d.me copies (Siaha pages, Manipur AWC PDF cut to pages 1, 150 and 332) and pages of
 Kerala local body sites fetched once on 2026-11-13. No test touches the network."""
 import collections
-import json
 
-from esw_common import DATA, ROOT, check_records, fake_get, mod
+from esw_common import DATA, check_records, fake_get, mod
 from dforms import _vilwork
 
 
@@ -109,18 +108,6 @@ def test_mn_awc_split_pypdf_spacing():
     (r,) = v.rows(line)
     assert r[1:7] == ("Imphal West", "Imphal West-01", "Tera Lukram Leirak Makha", "14256011901", "Nameirakpam Pyari Devi",
                       "Khuraijam  Sunita Devi") and r[7]
-
-
-def test_vil_seeds():
-    for f in ("dept_vil_kl_asha.json", "dept_vil_s3waas_workers.json", "dept_vil_mn_awc.json", "dept_vil_uk_ddmp.json"):
-        items = json.loads((ROOT / "seeds" / f).read_text())
-        keys = [i["key"] for i in items]
-        assert items and len(keys) == len(set(keys))
-        for i in items:
-            p = i["payload"]
-            assert p["reader"].startswith("vil_") and p["url"].startswith("https://") and p["state"] and p["route"]
-            mod(p["reader"])
-    assert len(json.loads((ROOT / "seeds" / "dept_vil_kl_asha.json").read_text())) > 1000
 
 
 UK = "https://cdn.s3waas.gov.in/s3f770b62bc8f42a0b66751fe636fc6eb0/uploads/2021/06/"

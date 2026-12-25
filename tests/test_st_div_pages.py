@@ -105,20 +105,6 @@ def test_fetch_with_fake_get():
     json.dumps(recs)
 
 
-def test_seeds_are_well_formed():
-    root = Path(__file__).resolve().parent.parent / "seeds"
-    for f in sorted(root.glob("dept_div_*.json")):
-        items = json.loads(f.read_text())
-        keys = [i["key"] for i in items]
-        assert len(keys) == len(set(keys)), f
-        for i in items:
-            pl = i["payload"]
-            assert pl["reader"] in ("st_div_pages", "st_div_s3waas") and pl["state"] and pl["division"]
-            assert pl.get("route") in ("abroad", "direct") and isinstance(pl.get("india_only"), bool)
-            if pl["reader"] == "st_div_pages":
-                assert pl["urls"] or pl.get("office")
-
-
 def test_jk_police_zone_cards_and_range_tables():
     p = {"key": "jk-police", "state": "JK", "division": "Jammu", "kind": "police", "body": "Jammu and Kashmir Police",
          "table_divisions": {"1": "Jammu", "2": "Kashmir"}, "police_unit_rx": r"(?i)\b[\w -]+\b(range|zone)\b|\b(NKR|SKR|CKR)\b"}

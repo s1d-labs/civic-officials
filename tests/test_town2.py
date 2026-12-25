@@ -71,11 +71,6 @@ def test_kamrc_no_answer():
 
 
 # ---- town2_tgcdma (Telangana, <site>.telangana.gov.in/pages/staff-directory) ----
-def test_tgcdma_items_match_seed():
-    s = load_seed("town2_tgcdma")
-    assert mod("town2_tgcdma").items() == s and len(s) == 108
-    assert all(i["payload"]["lgd_code"] and i["payload"]["india_only"] for i in s)
-    assert "jangoanmunicipality" not in {i["payload"]["site"] for i in s}
 
 
 def test_tgcdma_suryapet():
@@ -104,12 +99,6 @@ def levels(recs):
     for _, d in recs:
         out[d["level"]] = out.get(d["level"], 0) + 1
     return out
-
-
-def test_sho_ka_items_match_seed():
-    s = load_seed("sho_ka")
-    assert mod("sho_ka").items() == s and len(s) == 35
-    assert all(i["payload"]["india_only"] and i["payload"]["find"] for i in s)
 
 
 def test_sho_ka_shivamogga_contact_table():

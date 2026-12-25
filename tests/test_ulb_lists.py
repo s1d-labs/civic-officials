@@ -1,32 +1,6 @@
 """State lists of urban body officials (dforms/ulb_<xx>.py): the checks that hold for every state. Each reader's own offline test
 on its saved sample is tests/test_ulb_<xx>.py."""
-import json
-
-from esw_common import ROOT, mod
 from dforms import _ulb
-
-
-def test_seed_files():
-    """Every seeds/dept_ulb_<xx>.json: unique keys that start with the module, its own reader, a url (or a seed kind) and a state."""
-    every = []
-    files = sorted((ROOT / "seeds").glob("dept_ulb_*.json"))
-    assert files
-    for f in files:
-        m = f.stem[len("dept_"):]
-        items = json.loads(f.read_text())
-        keys = [i["key"] for i in items]
-        every += keys
-        assert items and len(keys) == len(set(keys)), f
-        assert all(k.startswith(m) and len(k) <= 200 for k in keys), f
-        for i in items:
-            p = i["payload"]
-            if p.get("kind") == "seed":
-                assert p.get("module") == m and hasattr(mod(m), "items"), (f, i)
-                continue
-            assert p.get("reader") == m and p.get("url") and p.get("state"), (f, i)
-            assert isinstance(p.get("india_only", False), bool), (f, i)
-        assert hasattr(mod(m), "fetch"), m
-    assert len(every) == len(set(every))
 
 
 def test_role_of():

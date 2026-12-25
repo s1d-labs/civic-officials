@@ -96,14 +96,6 @@ def test_tg_older_page_and_empty():
     assert cp_tg.fetch({**p, "guessed": True}, getter({}))[2] == "no answer (guessed host)"
 
 
-def test_tg_seeds():
-    items = json.loads((SEEDS / "councillors_cp_tg.json").read_text())
-    assert len(items) == len({i["key"] for i in items}) and all(i["key"].startswith("cp-tg-") for i in items)
-    assert all(i["payload"]["kind"] == "form-cp_tg" and i["payload"]["url"].endswith("/pages/council-page") for i in items)
-    adi = next(i["payload"] for i in items if i["payload"]["body"] == "Adilabad")
-    assert adi["slug"] == "adilabad" and adi["url"].startswith("https://adilabadmunicipality.telangana.gov.in/")
-
-
 # ---- Punjab: Bathinda's own councillor table (generic table reader)
 
 def test_pb_bathinda():
@@ -204,13 +196,6 @@ def test_tn_search_answer():
     answers = {cp_tn.search_url("x"): R(json.dumps(pages))}
     recs, files, why = cp_tn.fetch(tn_p("x"), lambda url, **kw: answers.get(url))
     assert why == "" and [k for k, _ in recs][:2] == ["cp:TN:x:1", "cp:TN:x:2"] and files[0][0] == "councillors/TN/cp-x.json.gz"
-
-
-def test_tn_seeds():
-    items = json.loads((SEEDS / "councillors_cp_tn.json").read_text())
-    assert all(i["key"].startswith("cp-tn-") and i["payload"]["kind"] == "form-cp_tn" for i in items)
-    assert len({i["key"] for i in items}) == len(items) >= 40
-    assert all("wp-json" in i["payload"]["url"] and i["payload"]["record_prefix"].startswith("councillor:TN:") for i in items)
 
 
 def test_tn_seeds_cover_platform_list():

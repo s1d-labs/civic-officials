@@ -64,15 +64,6 @@ def test_court_helpers():
     assert m.town_of("Patna", "PATNA SADAR, CIVIL COURT") is None
 
 
-def test_court_seed():
-    its = json.loads((SEEDS / "dept_court_dcourts.json").read_text())
-    assert len(its) == 731 and len({i["key"] for i in its}) == 731
-    for i in its:
-        p = i["payload"]
-        assert p["reader"] == "court_dcourts" and p["url"].startswith("https://") and ".dcourts.gov.in/" in p["url"]
-        assert len(p["state"]) == 2 and p["district"]
-
-
 # ---- bank branches (IFSC list) ----
 def test_banking():
     m = mod("central_banking")

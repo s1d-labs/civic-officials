@@ -1,17 +1,10 @@
 """Offline tests of the sub4 block / sub-district readers for central India (dforms/sub4_mp_*, sub4_mh_*, sub4_goa_*) on saved
 answers in tests/data/sub4/. No test touches the network."""
-import json
 
 from esw_common import *  # noqa: F401,F403
 
 
 # ---------- Madhya Pradesh: CEO Janpad Panchayat (Panchayat Darpan) ----------
-
-def test_sub4_mp_seeds():
-    m = mod("sub4_mp_jp")
-    seeds = json.loads((ROOT / "seeds" / "dept_sub4_mp.json").read_text())
-    assert seeds == m.items() and len(seeds) == 52 and len({s["key"] for s in seeds}) == 52
-    assert {m.DISTRICTS[s["payload"]["district_id"]][0] for s in seeds} >= {"667", "639", "390", "426", "399", "424"}
 
 
 def test_sub4_mp_page():

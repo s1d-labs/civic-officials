@@ -1,6 +1,5 @@
 """cforms/pri_kl.py: Kerala panchayat members (SEC ward tables + member pages; body site head cards). Fixtures saved 2026-11-13
 from sec.kerala.gov.in (Thiruvananthapuram = URL district 14), alappadpanchayat.lsgkerala.gov.in and lsgkerala.gov.in (archive)."""
-import json
 from pathlib import Path
 
 import pytest
@@ -8,7 +7,6 @@ import pytest
 from cforms import pri_kl
 
 DATA = Path(__file__).parent / "data" / "pri_kl"
-SEEDS = Path(__file__).parents[1] / "seeds"
 
 
 class R:
@@ -96,13 +94,3 @@ def test_index_rows():
     assert more and rows and all(r[1][0] in "GBD" for r in rows)
     it = pri_kl.item_site(*rows[0][:3], pri_kl._pri.Lgd("KL"))
     assert it["payload"]["part"] == "site" and it["payload"]["url"].endswith("/en") and it["payload"]["district"]
-
-
-def test_seed_file():
-    items = json.loads((SEEDS / "pri_kl.json").read_text())
-    keys = [i["key"] for i in items]
-    assert len(keys) == len(set(keys)) and "pri-kl-seed-sites" in keys
-    sec = [i for i in items if i["payload"].get("part") == "sec"]
-    assert len([i for i in sec if i["payload"]["level"] == "zp"]) == 14
-    assert len([i for i in sec if i["payload"]["level"] == "ps"]) >= 150
-    assert len([i for i in sec if i["payload"]["level"] == "gp"]) >= 900

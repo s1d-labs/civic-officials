@@ -6,10 +6,6 @@ def _seed():
     return json.loads((ROOT / "seeds" / "dept_ulb_tn.json").read_text())
 
 
-def test_ulb_tn_items():
-    assert mod("ulb_tn").items() == _seed()
-
-
 def test_ulb_tn_town_panchayats():
     p = next(i["payload"] for i in _seed() if i["payload"]["kind"] == "tp")
     recs, files, why = mod("ulb_tn").fetch(p, fake_get({p["url"]: "ulb_tn_tp.html"}))

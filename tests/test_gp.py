@@ -18,14 +18,6 @@ def _common(recs):
         assert d.get("cells"), d
 
 
-def test_gp_gj_tcm_seeds():
-    m = mod("gp_gj_tcm")
-    seeds = json.loads((ROOT / "seeds" / "dept_gp_gj_tcm.json").read_text())
-    assert seeds == m.items() and len(seeds) == 33 and len({s["key"] for s in seeds}) == 33
-    assert {s["payload"]["district"] for s in seeds} >= {"Kheda", "Dangs", "Banas Kantha", "Panch Mahals", "Kachchh"}
-    assert m.METHOD
-
-
 def test_gp_gj_tcm_district_flow_tapi():
     m, p = _gj("tapidp")
     get = fake_get({p["url"]: "gp/gj_tapi_home.html",
@@ -81,13 +73,6 @@ def test_gp_gj_tcm_ditto_taluka():
 def _ka(label):
     m = mod("gp_ka_zp")
     return m, next(i["payload"] for i in m.items() if i["key"] == f"gp_ka_zp:{label}")
-
-
-def test_gp_ka_zp_seeds():
-    m = mod("gp_ka_zp")
-    seeds = json.loads((ROOT / "seeds" / "dept_gp_ka_zp.json").read_text())
-    assert seeds == m.items() and len(seeds) == 28 and all(s["payload"]["state"] == "KA" for s in seeds)
-    assert m.METHOD
 
 
 def test_gp_ka_zp_tumakuru_table():

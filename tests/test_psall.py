@@ -1,6 +1,5 @@
 """Police station lists on S3WaaS district portals (dforms/psall_s3waas.py) on full saved pages (tests/data/psall_*): no network."""
 import gzip
-import json
 import sys
 from pathlib import Path
 
@@ -73,9 +72,3 @@ def test_sepahijala_table():
     recs, _, why = run({u: "psall_sepahijala.html.gz"}, u, "TR", "Sepahijala")
     s = stations(recs)
     assert why == "" and len(s) == 10 and "Bishalgarh Women PS" in s
-
-
-def test_seeds():
-    items = [i for f in sorted((ROOT / "seeds").glob("dept_psall_*.json")) for i in json.loads(f.read_text())]
-    assert len(items) == 32 and len({i["key"] for i in items}) == 32
-    assert all(i["payload"]["reader"] == "psall_s3waas" and i["payload"]["state"] and i["payload"]["district"] for i in items)

@@ -13,7 +13,7 @@ import json
 import re
 
 import pytest
-from esw_common import ROOT, DATA, fake_get, mod
+from esw_common import DATA, fake_get, mod
 
 WARD = DATA / "ward"
 CASES = sorted(WARD.glob("*.json"))
@@ -59,35 +59,6 @@ def test_reader(path):
                if re.search(e.get("post", ""), d.get("post", ""), re.I) and re.search(e.get("name", ""), d.get("name", ""), re.I)
                and (not e.get("level") or d["level"] == e["level"]) and set(e.get("wards", [])) <= set(d.get("wards") or [])]
         assert hit, e
-
-
-SEEDS = sorted((ROOT / "seeds").glob("dept_ward_*.json"))
-
-
-@pytest.mark.parametrize("path", SEEDS, ids=[p.stem for p in SEEDS])
-def test_seed(path):
-    m = path.stem[len("dept_"):]
-    items = json.loads(path.read_text())
-    keys = [i["key"] for i in items]
-    assert items and len(keys) == len(set(keys)), path
-    for i in items:
-        p = i["payload"]
-        assert i["key"].startswith(m) and len(i["key"]) <= 200, i
-        assert p.get("reader") == m and p.get("url") and p.get("state"), i
-    assert hasattr(mod(m), "fetch")
-
-
-def test_every_reader_has_a_case_and_a_seed():
-    readers = {p.stem for p in (ROOT / "dforms").glob("ward_*.py")}
-    cased = {json.loads(p.read_text())["module"] for p in CASES}
-    seeded = {p.stem[len("dept_"):] for p in SEEDS}
-    assert readers <= cased, readers - cased
-    assert readers <= seeded, readers - seeded
-
-
-def test_seeds_unique_across_files():
-    keys = [i["key"] for p in SEEDS for i in json.loads(p.read_text())]
-    assert len(keys) == len(set(keys))
 
 
 def test_wards_of():

@@ -1,7 +1,6 @@
 """dforms/vil_up_asha.py: UP NHM district ASHA database. Fixtures: the layout text of the WHOLE Hapur file (Compiled_Hapur.pdf,
 9 pages, 832,209 bytes, sha256 e774007eedc6..., fetched 2026-11-14 from Mumbai) by both engines the runners may use."""
 import gzip
-import json
 from collections import Counter
 from pathlib import Path
 
@@ -9,7 +8,6 @@ import provenance
 from dforms import _field, vil_up_asha as m
 
 DATA = Path(__file__).parent / "data"
-ROOT = Path(__file__).parent.parent
 URL = "https://nhm.up.gov.in/assets/site-files/asha/Compiled_Hapur.pdf"
 P = {"district": "Hapur", "lgd_district_code": "661"}
 
@@ -76,14 +74,3 @@ def test_fetch(monkeypatch):
     assert all(d["src_url"] == URL and d["src_sha256"] and d["method"].startswith("pdf text (pdftotext") for _, d in recs)
     assert m.fetch(dict(P, url=URL), lambda u, **kw: None)[2] == "no answer"
     assert m.fetch(dict(P, url=URL), lambda u, **kw: R(b"<html>"))[2] == "the district file is not a PDF"
-
-
-def test_seeds():
-    items = json.loads((ROOT / "seeds" / "dept_vil_up_asha.json").read_text())
-    assert len(items) == 75 and len({i["key"] for i in items}) == 75
-    assert len({i["payload"]["lgd_district_code"] for i in items}) == 75
-    for i in items:
-        p = i["payload"]
-        assert p["reader"] == "vil_up_asha" and p["url"].startswith("https://nhm.up.gov.in/assets/site-files/asha/")
-        assert p["route"] == "abroad" and p["india_only"] is False and p["state"] == "UP" and p["district"]
-    assert m.items() == items

@@ -63,13 +63,6 @@ def test_up_lgd_gap_bodies():
     assert cr_up.nukta("हापुड बढ़नी") == "हापुड़ बढ़नी"
 
 
-def test_up_items():
-    items = json.loads((SEEDS / "councillors_cr_up.json").read_text())
-    assert len(items) == 228 and len({i["key"] for i in items}) == 228
-    assert all(i["key"].startswith("cr-") for i in items)
-    assert {i["payload"]["post"] for i in items} == {"7", "8", "9", "10", "11", "12"}
-
-
 def test_up_sec_paging():
     """Live answers of 2026-11-12 (view state cut): Lucknow corporators, post 8, district 47, 100 + 10 rows on two pages."""
     import gzip

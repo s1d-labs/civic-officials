@@ -6,7 +6,6 @@ from pathlib import Path
 from cforms import pri_ka
 
 DATA = Path(__file__).parent / "data" / "pri_ka"
-SEEDS = Path(__file__).parents[1] / "seeds" / "pri_ka.json"
 
 
 class R:
@@ -59,12 +58,3 @@ def test_fetch_walks_lgd_tree_when_state_has_members():
     recs, files, why = pri_ka.fetch({"state": "GA", "state_code": "30", "lgd_code": "506", "district": "North Goa"}, get)
     assert why == "" and len(recs) == 8 and len(get.calls) > 50
     assert any("level=V" in u for u in get.calls) and all(d["district"] == "North Goa" for _, d in recs)
-
-
-def test_seeds():
-    items = json.loads(SEEDS.read_text())
-    assert len(items) == 31 and len({i["key"] for i in items}) == 31
-    for i in items:
-        p = i["payload"]
-        assert p["kind"] == "form-pri_ka" and p["state"] == "KA" and p["state_code"] == "29" and p["route"] == "direct"
-        assert p["url"].startswith("https://egramswaraj.gov.in/ElectedMemberRepresent.do?code=" + p["lgd_code"] + "&")

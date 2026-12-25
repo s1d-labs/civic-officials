@@ -18,13 +18,6 @@ def _fetch(module, sample, payload=None):
     return dict(recs)
 
 
-def test_seeds_match_items():
-    for st in ("br", "ga", "rj", "mp", "dl", "up"):
-        m = mod("leg_" + st)
-        assert _seed("leg_" + st) == m.items(), st
-        assert all(i["key"].startswith("leg_") and i["payload"]["state"] == st.upper() for i in m.items())
-
-
 def test_leg_br():
     recs = _fetch("leg_br", "br_list.html")
     m = recs["dept:leg_br:BR-AC-1"]

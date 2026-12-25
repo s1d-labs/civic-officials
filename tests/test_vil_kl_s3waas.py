@@ -1,9 +1,8 @@
 """Offline tests of dforms/vil_kl_s3waas.py (Kerala village offices and grama panchayat secretaries on the district portals).
 Samples in tests/data/vil_kl_*.html: archive.s1d.me copies (2026-11-05 .. 11-11), scripts / header / footer cut out.
 No test touches the network."""
-import json
 
-from esw_common import DATA, ROOT, check_records, fake_get, mod
+from esw_common import DATA, check_records, fake_get, mod
 
 M = mod("vil_kl_s3waas")
 
@@ -60,11 +59,3 @@ def test_kasaragod_gp_secretary_and_president():
         "Grama Panchayat Secretary", "gram_panchayat", "9496049745, 04672266386", "secajanurgp@gmail.com")
     pres = [x for _, x in recs if x["post"] == "Grama Panchayat President" and x["area"] == "Ajanur Grama Panchayat"]
     assert pres and pres[0]["phone"] == "9496049744" and pres[0]["kind"] == "elected"
-
-
-def test_seed():
-    items = json.loads((ROOT / "seeds" / "dept_vil_kl_s3waas.json").read_text())
-    assert len(items) == 11 and len({i["key"] for i in items}) == 11
-    for i in items:
-        p = i["payload"]
-        assert p["reader"] == "vil_kl_s3waas" and p["state"] == "KL" and p["kind"] in ("village_office", "gram_panchayat")

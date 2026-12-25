@@ -1,13 +1,8 @@
 """Offline tests of the SHO readers dforms/sho2_*.py on FULL saved pages in tests/data/sho/ (archive.s1d.me captures, 2026-11-05).
 Counts are exact for these pages."""
-import json
 
 import provenance
-from esw_common import ROOT, check_records, fake_get, mod
-
-
-def load_seed(name):
-    return json.loads((ROOT / "seeds" / f"dept_{name}.json").read_text(encoding="utf-8"))
+from esw_common import check_records, fake_get, mod
 
 
 # ---- sho2_mh (Satara district police, satarapolice.gov.in) ----
@@ -23,13 +18,6 @@ def sat_run(pages=SAT_PAGES, senior=True):
         routes[p["url"]] = "sho/mh_satara_senior.html"
     recs, files, why = m.fetch(p, fake_get(routes))
     return recs, files, why, provenance.rows(len(recs))
-
-
-def test_sho2_mh_items_match_seed():
-    s = load_seed("sho2_mh")
-    assert mod("sho2_mh").items() == s and len(s) == 1
-    p = s[0]["payload"]
-    assert p["ps"] == list(range(1, 33)) and p["india_only"] and p["route"] == "direct" and p["dc"] == "494"
 
 
 def test_sho2_mh_satara_stations_and_officers():

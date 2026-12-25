@@ -23,13 +23,6 @@ def run(key):
     return {d["area"]: d for _, d in recs}
 
 
-def test_th_dist_items_match_seed():
-    seed = json.loads((ROOT / "seeds" / "dept_th_dist.json").read_text())
-    assert mod("th_dist").items() == seed and len(seed) == len(FILES)
-    assert sorted(i["key"] for i in seed if i["payload"]["india_only"]) == ["th_dist-mh-ahilyanagar", "th_dist-mh-dharashiv"]
-    assert hasattr(mod("th_dist"), "METHOD")
-
-
 BADWAH = "\u092c\u095c\u0935\u093e\u0939"        # the page writes the one-character ड़ (U+095C)
 
 

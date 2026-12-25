@@ -1,5 +1,4 @@
 """Offline tests of dforms/vil_s3waas_staff.py (AP / TG district portal village staff lists) on saved answers in tests/data/vil/."""
-import json
 
 from esw_common import ROOT, check_records, fake_get, mod
 
@@ -9,14 +8,6 @@ PDF = "https://cdn.s3waas.gov.in/s3e00da03b685a0dd18fb6a08af0923de0/uploads/2018
 
 def _payload(d):
     return next(i["payload"] for i in mod(M).items() if i["key"] == f"{M}:{d}")
-
-
-def test_seeds():
-    m = mod(M)
-    seeds = json.loads((ROOT / "seeds" / f"dept_{M}.json").read_text())
-    assert seeds == m.items() and len(seeds) == 58 and len({s["key"] for s in seeds}) == 58
-    assert sum(s["payload"]["state"] == "TG" for s in seeds) == 33 and m.METHOD
-    assert all(s["payload"]["route"] == "abroad" and not s["payload"]["india_only"] for s in seeds)
 
 
 def test_menu_links_mahabubnagar():

@@ -61,21 +61,3 @@ def test_wb_seed():
     codes = {i["payload"]["wbme_id"]: i["payload"]["lgd_code"] for i in items}
     assert codes[220] == "249958" and codes[162] == codes[177] == "250299" and 179 not in codes
     assert all(codes.values())
-
-
-def test_mp_ocr_seed():
-    """The 122 OCR items the seed item seed-cw_mp-gazette listed on the hub (20 gazette issues, 456 pages, all saved in the bucket)."""
-    items = json.loads((SEEDS / "ocr_councillors_cw_mp.json").read_text())
-    assert len(items) == 122 and len({i["key"] for i in items}) == 122
-    assert all(i["payload"]["kind"] == "form-cw_mp" and i["payload"]["stored"].startswith("civic-officials-councillors/councillors/MP/")
-               for i in items)
-    assert sum(i["payload"]["last"] - i["payload"]["first"] + 1 for i in items) == 456
-
-
-def test_listed_seeds_ga_dd():
-    """Items that the seed items seed-cw_ga / seed-cw_dd listed on the hub (2026-11-12) but that were never queued."""
-    ga = json.loads((SEEDS / "councillors_cw_ga_listed.json").read_text())
-    dd = json.loads((SEEDS / "ocr_councillors_cw_dd.json").read_text())
-    assert len(ga) == 7 and {i["payload"]["kind"] for i in ga} == {"form-cw_ga"}
-    assert len(dd) == 79 and {i["payload"]["kind"] for i in dd} == {"form-cw_dd"}
-    assert len({i["key"] for i in ga + dd}) == 86

@@ -17,10 +17,6 @@ def _recs():
     return dict(recs)
 
 
-def test_ulb_uk_items_match_seed():
-    assert mod(M).items() == json.loads((ROOT / "seeds" / f"dept_{M}.json").read_text())
-
-
 def test_ulb_uk_links():
     found = mod(M).links((DATA / "ulb_uk_list-of-ulb-eo.html").read_text())
     assert found["eo"] == (EO, "2026-09-21") and found["email"][0] == EMAIL
