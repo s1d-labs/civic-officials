@@ -112,3 +112,15 @@ def test_the_date_of_a_list_comes_from_its_pdf(monkeypatch):
     assert dates(ward2n_lucknow, "last_updated", pdf(CreationDate=made)) == {"2027-02-03"}
     assert dates(ward2n_kota, "file_date", pdf(CreationDate=made)) == {"2027-02-03"}
     assert dates(ward2n_kota, "file_date", b"%PDF broken") == {None}
+
+
+def test_marathi_assistant_posts_in_every_spelling():
+    from dforms import _ward, ward2n_ahilyanagar, ward2n_kolhapur, ward2n_mirabhayandar as mira
+    for a in ("सहाय्यक ", "सहायक ", "सहा. ", "सहा.", "सहा "):
+        assert mira.en_post(a + "आयुक्त") == "Assistant Commissioner" and mira.en_post(a + "अभियंता") == "Assistant Engineer"
+        en = [next(e for rx, e in ward2n_kolhapur.POSTS if re.search(rx, _ward.hi_norm(a + post))) for post in ("आयुक्त", "आरोग्य निरीक्षक")]
+        assert en == ["Assistant Commissioner", "Assistant Health Inspector"]
+        html = f"<table><tr><td>विभाग प्रमुखाचे नाव</td><td>अ ब</td></tr><tr><td>पदनाम</td><td>{a}आयुक्त</td></tr></table>"
+        (_, d), = ward2n_ahilyanagar.parse(html, {"office": 1, "url": "u"})
+        assert d["post"] == "Assistant Commissioner"
+    assert mira.en_post("कनिष्ठ अभियंता") == "Junior Engineer"

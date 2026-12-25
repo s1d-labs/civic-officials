@@ -24,9 +24,10 @@ N = 6
 
 # Marathi posts -> English (first match wins, longer posts first)
 MR_POSTS = (
-    (r"प्रभाग\s*अधिकारी", "Ward Officer"), (r"सहा\w*\s*आयुक्त", "Assistant Commissioner"),
+    # सहा\S*: सहाय्यक, सहायक, सहा. (\w does not match the virama of सहाय्यक)
+    (r"प्रभाग\s*अधिकारी", "Ward Officer"), (r"सहा\S*\s*आयुक्त", "Assistant Commissioner"),
     (r"कार्यकारी\s*अभियंता", "Executive Engineer"), (r"उप\s*-?\s*अभियंता", "Deputy Engineer"),
-    (r"सहा\w*\s*अभियंता", "Assistant Engineer"), (r"कनिष्ठ\s*अभियंता", "Junior Engineer"),
+    (r"सहा\S*\s*अभियंता", "Assistant Engineer"), (r"कनिष्ठ\s*अभियंता", "Junior Engineer"),
     (r"कर\s*निर[िी]क्षक", "Tax Inspector"), (r"वसुली\s*लिपि?ी?क", "Tax Recovery Clerk"),
     (r"स्वच्छता\s*निर[िी]क्षक", "Sanitary Inspector"), (r"आरोग्य\s*निर[िी]क्षक", "Health Inspector"),
     (r"मुकादम", "Sanitation Mukadam"), (r"फेरीवाला\s*पथ\w*\s*प्रमुख", "Hawker Squad Head"),
