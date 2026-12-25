@@ -12,7 +12,8 @@ blocks are in English. One queue item = one PDF (block files 10-50 pages). Steps
   2. columns per page, learned from the row lines: block files: a row line holds the post ("ljiap"/"iap", "Sarpanch"/"Panch");
      the chunks (runs split by 2+ spaces) before it are [serial, GP,] ward ("&" = - for the Sarpanch), name, father/husband,
      after it the reservation. ZP / PS files: a row line starts with the ward number; [serial, samiti,] ward, name,
-     father/husband, reservation, party. The start column of each part is the median over the page's well-formed rows;
+     father/husband, reservation, party (the samiti only in the row of its first ward: it goes on to the rows after it). The
+     start column of each part is the median over the page's well-formed rows;
   3. every chunk of every line goes to the nearest column start (a chunk that runs over the next column start is cut at the
      last space before it), so wrapped names and reservations (next lines) join their row;
   4. Kruti Dev cells are mapped to Unicode (dforms/_ward_kd.convert); the raw cell is kept in cells_raw.
@@ -125,11 +126,11 @@ def _body_lines(text):
 
 
 def parse(pages, p):
-    """[row] from the page texts of one file; row = {"cells": {column: text}, "gp": GP name (block files), "page", "line",
-    "line_text"}."""
+    """[row] from the page texts of one file; row = {"cells": {column: text}, "gp": GP name (block files), "samiti": the row above
+    (or this one) that prints the samiti (PS files), "page", "line", "line_text"}."""
     kind = p.get("kind", "gp")
     names = ["ward", "name", "father", "post", "reservation"] if kind == "gp" else ["ward", "name", "father", "reservation", "party"]
-    rows, cur, gp = [], None, None
+    rows, cur, gp, head, last_ward = [], None, None, None, 0
     for pi, text in enumerate(pages, 1):
         lines = _body_lines(text)
         parsed, good, gp_x = [], [], []
@@ -144,14 +145,15 @@ def parse(pages, p):
                         gp_x.append(pre[1][0])
                 parsed.append((n, line, ch, k))
             else:
-                k = 0 if ch and WARD.match(ch[0][1]) else None
-                if k == 0 and len(ch) == 5:
+                k = 0 if ch and (WARD.match(ch[0][1]) or kind == "ps" and len(ch) > 4 and WARD.match(ch[1][1])) else None
+                if k == 0 and len(ch) == 5 and WARD.match(ch[0][1]):
                     good.append(ch)
                 parsed.append((n, line, ch, k))
         cols = _learn(good, names)
         if kind == "gp" and gp_x:
             cols["gp"] = statistics.median(gp_x)
         if len(cols) < 4:
+            head = None                 # a page that is not read can hold the start of the next samiti
             continue
         cont_cols = {c: x for c, x in cols.items() if c not in ("ward", "post")}
         for n, line, ch, k in parsed:
@@ -194,13 +196,23 @@ def parse(pages, p):
                     cells["post"] = post[0][1]
                     cells["reservation"] = " ".join(x for _, x in post[1:])
                 else:
-                    wi = next((i for i, (s, x) in enumerate(ch) if WARD.match(x) and abs(s - cols.get("ward", s)) <= 6), 0)
+                    wi = next((i for i, (s, x) in enumerate(ch) if WARD.match(x) and abs(s - cols.get("ward", s)) <= 6),
+                              0 if WARD.match(ch[0][1]) else 1)
                     cells = {c: " ".join(v) for c, v in _assign(ch[wi + 1:], {c: cols[c] for c in names[1:] if c in cols}).items()}
                     cells["ward"] = ch[wi][1]
                     if wi:                              # [serial, samiti,] before the ward (PS files)
                         cells["samiti"] = " ".join(x for _, x in ch[:wi] if not WARD.match(x))
                 cur = {"cells": cells, "gp": gp, "page": pi, "line": n, "line_text": line}
                 rows.append(cur)
+                if kind == "ps" and cells.get("name"):       # the samiti stands only in the row of its first ward
+                    ward = int(cells["ward"].rstrip("."))
+                    cont_cols.pop("samiti", None)
+                    if cells.get("samiti"):
+                        head = cur
+                        cont_cols["samiti"] = next(s for s, x in ch if not WARD.match(x))     # "Farrukh", next line "Nagar"
+                    elif ward <= last_ward:     # the numbers start again: the first row of the next samiti was not read
+                        head = None
+                    cur["samiti"], last_ward = head, ward
                 continue
             if cur is None or re.search(r"(?i)unopposed|fufoZjks/k|^\s*\*\s*-|Commissioner|vk;qDr|DHANPAT|H\.G\.P|C\.S\.—|^\s*/k", line):
                 continue
@@ -258,7 +270,8 @@ def build(rows, p, pages, src_url):
             if not ward:
                 provenance.skip_row(r, 'skip: not ward')
                 continue
-            body = p["district"] if kind == "zp" else uni(c.get("samiti", ""), is_kd) or p["district"]
+            head = r.get("samiti")
+            body = p["district"] if kind == "zp" else uni(head["cells"]["samiti"], kdp.get(head["page"], False)) if head else None
             key = f"{dsl}:{kind}:w{ward}"
             rec = dict(level=kind, role="member", body_name=body, ward_no=ward, party=uni(c.get("party", ""), is_kd),
                        post="Member, Zila Parishad" if kind == "zp" else "Member, Panchayat Samiti",

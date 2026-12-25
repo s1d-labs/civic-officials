@@ -96,6 +96,37 @@ def test_pri_hr_garbled_ps():
     assert not m.garbled([(DATA / "pri" / "hr_ambala_zp.txt").read_text()])
 
 
+# lines as in the Gurugram, Fatehabad and Karnal files (pypdf layout)
+PS_P1 = """
+ 1       Sohna              1         Sumit Kumar         Santraj                 Scheduled            Independent
+                            2         Asha Devi           Ram Pal                 Women                Independent
+                            3         Mohan Lal           Hari Singh              Women                Independent
+ 3       Farrukh            1         Harkesh             Surat Singh             Other then           Independent
+         Nagar                        Yadav                                       Women
+"""
+PS_P2 = """
+                            2         Sunita Devi         Sunil Kumar             Women                Independent
+                            3         Ramesh              Chuni Lal               Women                Independent
+         Fatehabad          1         Bhramjeet           Shankar Lal             Scheduled            Independent
+                            2         Bhajan Lal          Khan Chand              Women                Independent
+                            2         Lost Header         Jagtar Singh            Women                Independent
+                            3         Next Row            Dilbag Singh            Women                Independent
+"""
+
+
+def test_pri_hr_ps_samiti_goes_on_to_its_rows():
+    m = mod("pri_hr")
+    p, pages = {"district": "Gurugram", "kind": "ps", "state": "HR"}, [PS_P1, PS_P2]
+    recs = m.build(m.parse(pages, p), p, pages, "https://a.test/x.pdf")
+    check_pri(recs, "pri_hr", "HR")
+    assert [(d.get("body_name"), d["ward_no"], d["name"]) for _, d in recs] == [
+        ("Sohna", "1", "Sumit Kumar"), ("Sohna", "2", "Asha Devi"), ("Sohna", "3", "Mohan Lal"),
+        ("Farrukh Nagar", "1", "Harkesh Yadav"), ("Farrukh Nagar", "2", "Sunita Devi"), ("Farrukh Nagar", "3", "Ramesh"),
+        ("Fatehabad", "1", "Bhramjeet"), ("Fatehabad", "2", "Bhajan Lal"),        # its row starts with the samiti, no serial
+        (None, "2", "Lost Header"), (None, "3", "Next Row")]          # the numbers start again without a samiti: not known
+    assert [rid for rid, _ in recs][:4] == [f"pri:pri_hr:gurugram:ps:w{x}:en" for x in (1, 2, 3)] + ["pri:pri_hr:gurugram:ps:w1:en-2"]
+
+
 # ---------------------------------------------------------------- Punjab
 
 def test_pri_pb_parse_ps_rows():
