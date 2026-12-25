@@ -27,7 +27,9 @@ def test_post_en():
                      ("सहायक नगर आयुक्त", "Assistant Municipal Commissioner"), ("उप नगर आयुक्त", "Deputy Municipal Commissioner"),
                      ("अपर नगर आयुक्त", "Additional Municipal Commissioner"), ("आयुक्त", "Commissioner"), ("नगर आयुक्त", "Commissioner"),
                      ("जोन आयुक्त", "Zone Commissioner"), ("सहायक राजस्व अधिकारी", "Assistant Revenue Officer"),
-                     ("राजस्व अधिकारी", "Revenue Officer"), ("सहायक राजस्व निरीक्षक", "Assistant Revenue Inspector")):
+                     ("राजस्व अधिकारी", "Revenue Officer"), ("सहायक राजस्व निरीक्षक", "Assistant Revenue Inspector"),
+                     ("सहा० आयुक्त", "Assistant Commissioner"), ("संयुक्त आयुक्त", "Joint Commissioner"),
+                     ("उप राजस्व निरीक्षक", "Revenue Sub Inspector")):
         assert c3.post_en(post) == en, post
 
 
