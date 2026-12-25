@@ -132,6 +132,17 @@ def test_mp_tables():
     check_seed("police2s_mp")
 
 
+def test_mp_officers_whose_names_hold_a_header_word():
+    """पदम, पद्मा and नामदेव are names, not the header words पद and नाम: rows without a number were left out as header rows."""
+    rows = [["नाम अधिकारी", "पद / थाना"], ["पदम सिंह", "थाना प्रभारी कोतवाली"], ["पद्मा वर्मा", "चौकी प्रभारी सिटी"],
+            ["श्री राज नामदेव", "थाना प्रभारी मोबाइल यूनिट"], ["श्री आर के जैन", "थाना प्रभारी नगर"]]
+    html = "<table>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows) + "</table>"
+    recs = police2s_mp.records(html, "u", {"district": "Bhopal"})
+    assert [d["name"] for _, d in recs] == [r[0] for r in rows[1:]]
+    for h in (["पद", "अधिकारी का नाम", "सीयूजी", "मोबाइल नं"], ["मोबाइलनम्बर", "थाना"], ["Name", "Designation"], ["पदनाम"]):
+        assert police2s_mp.is_header(h)
+
+
 def test_police_email_cells():
     from dforms._police import email
     assert email("sp@x.gov.in, dsp@x.gov.in") == email("sp[at]x[dot]gov[dot]in dsp[at]x[dot]gov[dot]in") == "sp@x.gov.in, dsp@x.gov.in"
