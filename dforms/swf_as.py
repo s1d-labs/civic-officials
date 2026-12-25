@@ -14,7 +14,7 @@ Measured 2026-11-12 from Mumbai: kamrup.assam.gov.in answers in 1.7 s; the hub's
 (GitHub runners: ConnectTimeout; Indian proxies: HTTP 504 and 429), so the items are India-only and the project should run
 slowly (1 worker per host).
 
-Records (depts.py contract): dept administration (district sites) or the payload's dept; level district, or subdivision for a
+Records (depts.py contract): dept administration (district sites) or the payload's dept; level district (state on a department site), or subdivision for a
 Co-District Commissioner / SDO (area = the place in the office address: "O/o the Co-District Commissioner, Rangia" -> Rangia),
 or subdistrict for a Circle Officer; post = the designation, category = the heading on the Who's Who page, name, phone, email,
 address, district + district_code (LGD, from the payload), page, last_updated (the page footer "Last Updated: 30-Oct-2026").
@@ -123,7 +123,8 @@ def page_updated(html):
     return None
 
 
-def level_area(post, address, district):
+def level_area(post, address, district, level="district"):
+    """level: the level of the site, for a post without an area of its own."""
     p = post.lower()
     place = re.sub(r"(?i)^.*?(commissioner|officer|sdo|sdm|circle)\s*(\(civil\))?\s*,?\s*", "", address or "").strip(" ,.")
     place = re.split(r",", place)[0].strip() if place else ""
@@ -131,7 +132,7 @@ def level_area(post, address, district):
         return "subdivision", place or district
     if re.search(r"circle officer|revenue circle", p):
         return "subdistrict", place or district
-    return "district", district
+    return level, district
 
 
 def build(pages, p):
@@ -158,7 +159,7 @@ def build(pages, p):
     recs = []
     for k in order:
         f = merged[k]
-        level, area = level_area(f["post"], f["address"], district or "Assam")
+        level, area = level_area(f["post"], f["address"], district or "Assam", p.get("level") or "district")
         recs.append(_esw.record(MODULE, f"{host}:{k[0]}:{k[1] or 'officer'}", dept=dept, level=level, area=area, post=f["post"],
                                 category=f["category"] or None, name=f["name"], phone=f["phone"], email=f["email"],
                                 fax=f["fax"] or None, address=f["address"], state="AS", district=district or None,

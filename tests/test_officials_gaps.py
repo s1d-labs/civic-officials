@@ -86,6 +86,16 @@ def test_swf_as_district_site():
     assert by["dept:swf_as:kamrup.assam.gov.in:niranjan-chandra-baro:nazir"]["phone"] == "9954005806"
 
 
+def test_swf_as_department_site_is_state_level():
+    m = mod("swf_as")
+    page = [("https://dhs.assam.gov.in/whos-who", (DATA / "swf_as" / "kamrup_whos-who.html").read_text())]
+    p = next(i["payload"] for i in m.items() if i["payload"]["host"] == "dhs.assam.gov.in")
+    by = {d["post"]: d for _, d in m.build(page, p)}
+    d = by["Additional District Commissioner"]
+    assert d["level"] == "state" and d["area"] == "Assam" and "district" not in d
+    assert by["Co-District Commissioner"]["level"] == "subdivision"           # a post with an area of its own keeps it
+
+
 def test_swf_as_missing_page_is_a_reason():
     m = mod("swf_as")
     p = next(i["payload"] for i in m.items() if i["payload"]["host"] == "kamrup.assam.gov.in")
