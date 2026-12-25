@@ -80,7 +80,8 @@ COLS = [
 
 # Hindi post -> rank key (_state.RANK), longest / most specific first
 KINDS = [
-    (r"राज्यपाल", "governor"), (r"मुख्यमंत्री", "chief_minister"), (r"मंत्री", "minister"),
+    (r"निजी?\s*(?:सचिव|सहायक)", "personal_staff"),
+    (r"राज्यपाल", "governor"), (r"(?<!उप )(?<!उप-)मुख्यमंत्री", "chief_minister"), (r"मंत्री", "minister"),
     (r"अपर मुख्य सचिव", "acs"), (r"मुख्य सचिव", "chief_secretary"), (r"प्रमुख सचिव", "principal_secretary"),
     (r"विशेष सचिव", "special_secretary"), (r"अपर सचिव", "additional_secretary"), (r"संयुक्त सचिव", "joint_secretary"),
     (r"उप सचिव", "deputy_secretary"), (r"अवर सचिव", "under_secretary"),
@@ -93,6 +94,10 @@ KINDS = [
      r"मुख्य कार्यपालन अधिकारी|कुलपति|लोकायुक्त", "head_of_department"),
 ]
 _KINDS = [(re.compile(rx), k) for rx, k in KINDS]
+# "सचिव, मुख्यमंत्री", "राज्यपाल के सचिव": the post's own rank, not that of the person it works for (as _state.post_kind does in English)
+_HIGH = r"(?:माननीय\s+)?(?:राज्यपाल|(?:उप[\s-]*)?मुख्यमंत्री|(?:राज्य\s*)?मंत्री)"
+_TO_HIGH = re.compile(rf"^(.*(?:सचिव|सहायक|अधिकारी|सलाहकार))[\s,.–-]+{_HIGH}.*$")
+_OF_HIGH = re.compile(rf"^{_HIGH}(?:जी)?\s+(?:के|का|की)\s+")
 
 # Hindi department words -> TAGGING.md dept key (first match wins); else _state.dept_key on the English post
 HI_DEPTS = [
@@ -195,6 +200,7 @@ def district_of(s):
 
 def kind_of(post):
     t = _esw.clean(post)
+    t = _OF_HIGH.sub("", _TO_HIGH.sub(r"\1", t))
     for rx, k in _KINDS:
         if rx.search(t):
             return k

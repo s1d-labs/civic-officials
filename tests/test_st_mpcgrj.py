@@ -42,6 +42,16 @@ def test_mp_diary_mantralaya():
     assert {"acs", "principal_secretary", "secretary", "additional_secretary"} <= kinds
 
 
+def test_mp_diary_staff_of_the_chief_minister_keep_their_own_rank():
+    r = by_id(st_mp_diary.parse(read("st_mp_diary_7.html"), 7, st_mp_diary.BASE + "7"))
+    kinds = {d["post"]: d.get("post_kind") for d in r.values()}
+    assert kinds["मुख्यमंत्री"] == "chief_minister" and kinds["निज सचिव, मुख्यमंत्री"] == "personal_staff"
+    for post, kind in (("सचिव, मुख्यमंत्री", "secretary"), ("मुख्यमंत्री के प्रमुख सचिव", "principal_secretary"), ("राज्यपाल के सचिव", "secretary"),
+                       ("राज्यपाल", "governor"), ("माननीय मुख्यमंत्री", "chief_minister"), ("उप मुख्यमंत्री", "minister"),
+                       ("राज्य मंत्री (स्वतंत्र प्रभार)", "minister"), ("मंत्री, लोक निर्माण", "minister")):
+        assert st_mp_diary.kind_of(post) == kind, post
+
+
 def test_mp_diary_division_and_district_grids():
     r = by_id(st_mp_diary.parse(read("st_mp_diary_46.html"), 46, st_mp_diary.BASE + "46"))
     dc = r["dept:st_mp_diary:46:1:3"]
