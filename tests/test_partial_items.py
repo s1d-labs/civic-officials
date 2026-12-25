@@ -2,10 +2,12 @@
 item is tried again, and after its last attempt it ends "done" with the reason in the failures (2026-12-25: it ended "done" at once)."""
 import json
 import zlib
+from types import SimpleNamespace
 
 import pytest
 
 import councillors
+import tess
 
 PROJECT = "civic-officials-test"
 
@@ -73,6 +75,19 @@ def test_records_of_a_partial_attempt_stay_counted(work):
     q, recs, failures, tries = work(lambda n: (offices(2), [], "only 2 of 3 offices") if n == 1 else ([], [], "no answer"))
     assert tries == [1, 2, 3] and q["status"] == "done" and q["fetched"] == 2 and "Office 1" in recs
     assert failures[-1] == "gave up after 3 attempts"
+
+
+def test_failed_tesseract_is_a_reason_when_the_reader_gives_none(work, monkeypatch):
+    monkeypatch.setattr(tess.subprocess, "run", lambda cmd, **kw: SimpleNamespace(returncode=codes.pop(0), stdout=""))
+    codes = [0, 1, 0, 0]          # the second page of the first attempt fails
+
+    def read(n):
+        for page in (1, 2):
+            tess.run([f"/tmp/p{page}.png", "-"])
+        return offices(n), [], ""
+    q, recs, failures, tries = work(read)
+    assert tries == [1, 2] and q["status"] == "done" and q["fetched"] == 2
+    assert failures == ["Tesseract failed on 1 images: p2.png", "cleared depts a-1"]
 
 
 def test_kl_body_names_the_member_pages_it_did_not_read():

@@ -200,17 +200,18 @@ def stored(p, get):
 def ocr_page(pdf, page, tmp):
     """OCR text of one page. Tesseract runs single-threaded (OMP_THREAD_LIMIT=1: the pages already run in parallel; nested
     OpenMP threads made pages 11-30 run past the time limit on 2026-11-12). A page that takes longer than 300 s is read again
-    at 200 dpi with --psm 6; when that fails too the page gives "" (its rows are missing, the rest of the item is kept)."""
+    at 200 dpi with --psm 6; when that fails too the page gives None (its rows are missing, the rest of the item is kept)."""
     for dpi, psm, limit in (("300", "4", 300), ("200", "6", 240)):
         base = os.path.join(tmp, f"p{page}-{dpi}")
         try:
             subprocess.run(["pdftoppm", "-r", dpi, "-gray", "-png", "-singlefile", "-f", str(page), "-l", str(page), pdf, base],
                            capture_output=True, timeout=300)
             r = tess.run([base + ".png", "-", "-l", "eng", "--psm", psm], timeout=limit)
-            return r.stdout
+            if not r.returncode:
+                return r.stdout
         except subprocess.TimeoutExpired:
             continue
-    return ""
+    return None
 
 
 def fetch(p, get):

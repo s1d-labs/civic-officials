@@ -33,7 +33,7 @@ def test_limit_is_set_for_the_tesseract_process_only(monkeypatch):
     monkeypatch.delenv("OMP_THREAD_LIMIT", raising=False)
     monkeypatch.setenv("TESSDATA_PREFIX", "/x")
     seen = []
-    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: seen.append((cmd, kw)))
+    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: seen.append((cmd, kw)) or SimpleNamespace(returncode=0))
     tess.run(["a.png", "-", "-l", "tam"], timeout=5)
     (cmd, kw), = seen
     assert cmd == ["tesseract", "a.png", "-", "-l", "tam"]
