@@ -359,16 +359,19 @@ def fetch(p, get, module=M):
     files = [gz(module, f"{name}.html", r.content)]
     pages = [(url, r.text)]
     base, nums = next_pages(r.text, url)
-    seen, n = {1}, 2
-    while n in nums and n not in seen and n <= int(p.get("max_pages", 30)):
-        seen.add(n)
+    missed = []
+    for n in range(2, int(p.get("max_pages", 30)) + 1):
+        if n not in nums:
+            break
         u = f"{base}page/{n}/"
         r2 = get(u)
         if r2 is None:
-            break
+            missed.append(str(n))
+            continue
         files.append(gz(module, f"{name}-page-{n}.html", r2.content))
         pages.append((u, r2.text))
         nums |= next_pages(r2.text, u)[1]
-        n += 1
     recs = uniq(records(module, pages, p))
+    if missed:
+        return recs, files, f"no answer from page {', '.join(missed)} of {url}"
     return recs, files, "" if recs else "no rows"

@@ -7,7 +7,8 @@ import pytest
 import councillors
 import directory
 from cforms import br, br_head, ka, pri_ka, pri_kl
-from dforms import (_esw, civic_health_in, court_dcourts, emerg_fire_dl, leg_od, leg_tg, pri_br, pri_mp, pri_uk, st_ap_portal, st_br_police,
+from dforms import (_esw, civic_health_in, court_dcourts, emerg_fire_dl, leg_od, leg_tg, police2n_dir, police3_cg,
+                    police_s3waas, pri_br, pri_mp, pri_uk, psall_s3waas, st_ap_portal, st_br_police,
                     st_div_pages, st_div_s3waas, sub2_ap, sub2_cg, sub4_mp_jp, ulb2_as, ulb_as, ward2n_pimprichinchwad, water_dl)
 from esw_common import DATA, Answer
 
@@ -351,3 +352,22 @@ def test_directory_json_source_that_answers_with_an_error_page_fails():
     assert recs == [] and files and why == "not json"
     recs, _, why = directory.run(item, lambda *a: Answer(b"[]", "u"))
     assert [d["type"] for _, d in recs] == ["source"] and why == ""
+
+
+# ---- police contact pages on S3WaaS
+S3_POLICE = "https://x.gov.in/public-utility-category/police-station/"
+S3_CARD = '<div class="public-utlty-catg"><h2>{} Police Station</h2><ul><li><strong>Phone :</strong> 9876543210</li></ul></div>'
+
+
+@pytest.mark.parametrize("reader", [police_s3waas, police2n_dir, psall_s3waas, police3_cg])
+def test_s3waas_police_reads_the_pages_after_a_missing_one(reader):
+    pager = "".join(f'<a href="{S3_POLICE}page/{n}/">{n}</a>' for n in (2, 3))
+    pages = {S3_POLICE: S3_CARD.format("Alpha") + pager, S3_POLICE + "page/2/": S3_CARD.format("Beta"),
+             S3_POLICE + "page/3/": S3_CARD.format("Gamma")}
+    pages = {u: f"<html><body>{h}</body></html>".encode() for u, h in pages.items()}
+    p = {"url": S3_POLICE, "state": "CG", "district": "X"}
+    recs, _, why = reader.fetch(p, answers(pages))
+    assert len(recs) == 3 and why == ""
+    del pages[S3_POLICE + "page/2/"]
+    recs, _, why = reader.fetch(p, answers(pages))
+    assert [d["area"].split()[0] for _, d in recs] == ["Alpha", "Gamma"] and why == f"no answer from page 2 of {S3_POLICE}"

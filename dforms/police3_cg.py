@@ -118,4 +118,4 @@ def fetch(p, get):
     if r is None:
         return [], [], "no answer"
     recs = tables(r.text, url, p["district"], p["state"])
-    return recs, [gz(M, slug(p["district"]), r.content)], "" if recs else "no rows"
+    return recs, [gz(M, slug(p["district"]), r.content)], "" if recs and why == "no rows" else why
