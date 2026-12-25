@@ -250,7 +250,7 @@ def parse(pdf, p, use_ocr=True):
     if "name" not in role:
         shutil.rmtree(tmp, ignore_errors=True)
         return recs
-    last_ward, ward_n, unknown = "", 0, []
+    last_ward, ward_n, unknown, x = "", 0, [], "x"
     seats, seen = set(), set()         # seats read in the current ward; record ids given
     for pg, k, row in data:
         ws, hs, rows = pages[pg]
@@ -276,7 +276,8 @@ def parse(pdf, p, use_ocr=True):
             ward = num(seat_t)
         above = not ward and bool(last_ward)       # no number on this row: a wrapped or continued ward keeps the number of the row above
         if above and seat == "अ" and seat in seats:
-            above, last_ward = False, ""           # the seats start again: a new ward whose number was not read
+            # the seats start again: a new ward whose number was not read. The page is in its id, because a notice can be two items
+            above, last_ward, x = False, "", f"p{pg}x"
         ward = ward or last_ward
         if not ward:
             # no ward number at all: the seats restart at अ with each ward; count the wards so that no row takes the id of
@@ -326,7 +327,7 @@ def parse(pdf, p, use_ocr=True):
             rec["ward_from"] = f"order: ward {len(unknown)} of the notice, no ward number read"
         elif above:
             rec["ward_from"] = "ward of the row above, no ward number read"
-        wkey = ward or f"x{len(unknown)}"
+        wkey = ward or f"{x}{len(unknown)}"
         key = f"councillor:MH:{p.get('slug', 'x')}:{wkey}" + (f"-{seat}" if seat else (f"-s{serial}" if not ward else ""))
         if key in seen:                # a second row with this ward and seat: its place in the file, so that no row replaces another
             key += f"-p{pg}r{k + 1}"

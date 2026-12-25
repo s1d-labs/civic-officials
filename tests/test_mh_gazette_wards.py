@@ -85,7 +85,7 @@ def test_ruled_table_rows_of_an_unread_ward_do_not_replace_the_ward_above(monkey
     monkeypatch.setattr(mh.gj, "box_text", lambda ws, x0, y0, x1, y1: cells[int((y0 + y1) / 2) // 20][int(x0) // 100])
     recs = mh.parse("a.pdf", {"slug": "t", "url": "u"}, use_ocr=False)
     ids = [rid.split(":", 2)[2] for rid, _ in recs]
-    assert ids == ["t:1-अ", "t:1-ब", "t:x1-अ", "t:x1-ब", "t:3-अ", "t:3-अ-p1r6", "t:3-ब"]
+    assert ids == ["t:1-अ", "t:1-ब", "t:p1x1-अ", "t:p1x1-ब", "t:3-अ", "t:3-अ-p1r6", "t:3-ब"]
     assert [d["name"] for _, d in recs] == names and [d["ward_no"] for _, d in recs] == ["1", "1", "", "", "3", "3", "3"]
     above, unread = "ward of the row above, no ward number read", "order: ward 1 of the notice, no ward number read"
     assert [d.get("ward_from") for _, d in recs] == [None, above, unread, unread, None, None, above]
