@@ -123,7 +123,7 @@ def main():
     s = requests.Session()
     s.verify = trust()
     s.headers.update(HEADERS)
-    trail = provenance.Trail(os.environ.get("SCRAPE_TASK", "directory"), project, getattr(hub, "run_id", ""))
+    trail = provenance.Trail(os.environ.get("SCRAPE_TASK", "directory"), project, getattr(hub, "run_id", ""), getattr(hub, "known", None))
 
     def get(method, url, data):
         t = time.time()

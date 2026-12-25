@@ -4,7 +4,10 @@ Every response a reader gets through the pool loop's get() is noted: requested u
 status, content type, size, sha256 of the body, fetch time, and where the copy is:
   - live responses: the body is saved ONCE in the project's bucket at sources/<sha[:2]>/<sha256><ext>.gz (gzip of the exact
     bytes; the path is the content hash, so the same bytes always land on the same key) and a record "src:<sha256>" (type
-    source_copy) indexes it;
+    source_copy) indexes it. Bytes whose src: record the project already has are not uploaded again (2026-12-25), so that record
+    keeps the url and fetch time of the FIRST read; every later read is on its own trail. RECOPY_SOURCES=1 in the project env
+    uploads every copy again (to repair missing or damaged copies). To read a copy, take "file" from its src: record: <ext> comes
+    from the content type, so a later trail can name another <ext> when a site sends the same bytes with a new type;
   - archive-first hits: no new copy; the trail names the archive.s1d.me capture (url + capture time).
 Per queue item one record "trail:<item key>:<UTC time>" (type trail) lists the reader, the git commit of the family checkout,
 the task, project, run, worker, start/end time and every source of the item in fetch order.
@@ -245,10 +248,12 @@ def default_method(ctype):
 class Trail:
     """One per worker thread. begin(item) -> the loop's get() calls note(...) for each response -> finish(recs, files)."""
 
-    def __init__(self, task, project, run_id=""):
+    def __init__(self, task, project, run_id="", known=None):
+        """known: hub.known, which record ids of the project the hub has (None: every copy new to this process is uploaded)."""
         self.task, self.project, self.run_id = task, project, str(run_id or "")
         self.worker = os.environ.get("SCRAPE_RUN_ID") or socket.gethostname()
-        self.stored = set()          # sha256 copied by this process already
+        self.known = None if os.environ.get("RECOPY_SOURCES") == "1" else known
+        self.stored = set()          # sha256 copied by this process, or by an earlier run (skip_known)
         self.lock = threading.Lock()
         self.item = None
         self.sources, self.bodies, self.held = [], {}, 0
@@ -296,6 +301,20 @@ class Trail:
                 self.held += len(body)
         self.sources.append(e)
 
+    def skip_known(self):
+        """One question to the hub per item: which of its copies have a src: record? The file goes up before that record is sent,
+        so a record means the copy is in the bucket. No answer: they are uploaded, as if new."""
+        with self.lock:
+            ask = [f"src:{sha}" for sha in self.bodies if sha not in self.stored]
+        if not self.known or not ask:
+            return
+        try:
+            have = {rid[4:] for rid in self.known(ask)}
+        except Exception:
+            return
+        with self.lock:
+            self.stored |= have
+
     def finish(self, recs, files, reader_method=""):
         """Add the copies, the source_copy index records and the trail record to (recs, files); annotate the data records.
         Returns (recs, files). Data records are the ones given; the added records are appended."""
@@ -332,6 +351,7 @@ class Trail:
                                                                          or (next(iter(ctypes)) if len(ctypes) == 1 else "")))
         self.row_counts = rows(sum(1 for _, d in recs if isinstance(d, dict)))
         rows_reset()
+        self.skip_known()
         extra_recs, extra_files = [], []
         for s in self.sources:
             c = s.get("copy") or {}
