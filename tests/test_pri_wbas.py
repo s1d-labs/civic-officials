@@ -105,7 +105,7 @@ def test_pri_as_place_columns_are_not_the_person():
     row = lambda cells, tag="td": "<tr>" + "".join(f"<{tag}>{c}</{tag}>" for c in cells) + "</tr>"
     table = lambda *head: "<table>" + row(head, "th") + row(["PLACE", "PERSON", "INC", "12"]) + "</table>"
     for head in (("Constituency Name", "Candidate", "Party", "Votes"), ("District Name", "Name of the Winner", "Party", "Votes"),
-                 ("Panchayat Name", "Name", "Party", "Votes")):
+                 ("Panchayat Name", "Name", "Party", "Votes"), ("Total Seats", "Name", "Party", "Votes", "Elected")):
         d = m.table_records(table(*head), m.URL, None, "t")[0][1]
         assert (d["name"], d["party"], d["votes"]) == ("PERSON", "INC", 12), head
     assert m.table_records(table("Constituency Name", "Candidate", "Party", "Votes"), m.URL, None, "t")[0][1]["constituency"] == "PLACE"
