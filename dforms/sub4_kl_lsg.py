@@ -303,4 +303,4 @@ def fetch(p, get):
         files.append(_esw.keep(MODULE, f"{p['code'].lower()}-emails", e.text))
         off, subs = office(e.text)
     recs = build(p, staff, off, subs, emails_url)
-    return recs, files, "" if recs else "no staff rows"
+    return recs, files, "no answer from the emails page" if e is None else "" if recs else "no staff rows"

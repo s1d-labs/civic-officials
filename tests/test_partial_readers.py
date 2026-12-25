@@ -6,13 +6,13 @@ import pytest
 
 import councillors
 import directory
-from cforms import br, br_head, cp_gj, ka, pri_ka, pri_kl
-from dforms import (_civic_fps, _esw, civic_fps2_rj, civic_health_in, court_dcourts, emerg_fire_dl, health_ap_hmfw, health_br_shs,
+from cforms import br, br_head, cp_gj, ka, pri_ka, pri_kl, tn_heads
+from dforms import (_civic_fps, _esw, civic_fps2_pb, civic_fps2_rj, civic_health_in, court_dcourts, emerg_fire_dl, health_ap_hmfw, health_br_shs,
                     health_od_cdmo, leg_od, leg_tg, police2n_dir, police2s_kl, police2s_mh_old, police3_cg, police_ar, police_gj, police_pb,
                     police_s3waas, pri_br, pri_mp, pri_uk, psall_s3waas, sho_ka, st_ap_portal, st_br_police, st_div_pages,
-                    st_div_s3waas, st_jk_gad, st_wb_police, sub2_ap, sub2_cg, sub2_mh_zp, sub4_kl_lsg, sub4_mp_jp, town3_od_wp, ulb2_as,
-                    ulb_as, ulb_kl, ward2n_bhavnagar, ward2n_pimprichinchwad, ward3_agra, ward3_erode, ward3_prayagraj, ward3_siliguri,
-                    ward3_thoothukudi, water_dl)
+                    st_div_s3waas, st_jk_gad, st_sk_portal, st_wb_police, sub2_ap, sub2_cg, sub2_mh_zp, sub4_kl_lsg, sub4_mp_jp, town3_od_wp, th_tn,
+                    ulb2_as, ulb_as, ulb_kl, ward2n_bhavnagar, ward2n_pimprichinchwad, ward3_agra, ward3_erode, ward3_prayagraj, ward3_pune,
+                    ward3_siliguri, ward3_thoothukudi, water_dl)
 from esw_common import DATA, Answer
 
 
@@ -551,3 +551,36 @@ def test_bhavnagar_ward_offices_name_the_page_without_an_answer(monkeypatch):
     pages = {"https://x/d": b'<a href="?page=2">2</a><a href="?page=3">3</a>', "https://x/d?page=3": b"-"}
     recs, _, why = ward2n_bhavnagar.fetch(p, answers(pages))
     assert len(recs) == 2 and why == "no answer from page 2"
+
+
+def test_punjab_shops_name_the_office_without_an_answer():
+    def get(url, method="GET", data=None, headers=None):
+        if url.endswith("afso_fps_details.action"):
+            return Answer(body("fps2/fps2_pb_afso.html"), url)
+        return Answer(body("fps2/fps2_pb_fps.html"), url) if data["office_code"] == "1036001" else None
+    recs, _, why = civic_fps2_pb.fetch({"dist_code": "036"}, get)
+    assert recs and why == "no answer for " + civic_fps2_pb.offices(body("fps2/fps2_pb_afso.html").decode())[1][1]
+
+
+@pytest.mark.parametrize("down, reason", [
+    (["TEL"], "telephone-directory"), (["HOD"], "head-of-departments"), (["DC", "EMP_FIRST"], "district-collectors, employees"), ([], "")])
+def test_sikkim_reads_the_other_pages_after_a_missing_one(down, reason):
+    pages = {"TEL": "st_sk_tel.html", "HOD": "st_sk_hod.html", "DC": "st_sk_dc.html", "EMP_FIRST": "st_sk_emp_p6.html"}
+    get = answers({getattr(st_sk_portal, k): body(v).replace(b'id="totalRec"', b"") for k, v in pages.items() if k not in down})
+    recs, files, why = st_sk_portal.fetch({}, get)
+    assert why == (f"no answer from {reason}" if reason else "") and len(files) == 4 - len(down)
+    assert any(":dc:" in rid for rid, _ in recs) == ("DC" not in down)
+
+
+def test_tamil_nadu_towns_name_the_search_without_an_answer():
+    p, en = {"site": "ambur"}, body("th_tn_ambur_en.json")
+    assert th_tn.fetch(p, answers({th_tn.search_url("ambur", "commissioner"): en}))[2] == "no answer to the search for ஆணையாளர்"
+    assert tn_heads.fetch(p, answers({tn_heads.search_url("ambur", "chair"): b"[]"}))[2] == "no answer to the search for mayor, தலைவர்"
+
+
+def test_pune_names_the_list_that_is_missing():
+    zones = b'[{"title": "Zone 1", "officers": [{"name": "A", "phone": "9876543210"}]}]'
+    p = {"url": ward3_pune.ZONES}
+    recs, _, why = ward3_pune.fetch(p, answers({ward3_pune.ZONES: zones}))
+    assert len(recs) == 1 and why == "ward-offices: no answer"
+    assert ward3_pune.fetch(p, answers({ward3_pune.ZONES: zones, ward3_pune.WARDS: b"<html>"}))[2] == "ward-offices: not a json list"

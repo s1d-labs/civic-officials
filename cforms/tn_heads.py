@@ -168,11 +168,12 @@ def parse(answers, p):
 
 def fetch(p, get):
     site = p["site"]
-    answers, files = [], []
+    answers, files, lost = [], [], []
     for term in TERMS:
         url = search_url(site, term)
         r = get(url)
         if r is None:
+            lost.append(term)
             continue
         answers.append((url, r.text))
     if not answers:
@@ -187,7 +188,7 @@ def fetch(p, get):
         ds.sort(key=lambda d: d.get("page_modified") or "", reverse=True)
         for i, d in enumerate(ds):
             out.append((base if i == 0 else f"{base}-{i + 1}", d))
-    return out, files, "" if out else "no head page"
+    return out, files, f"no answer to the search for {', '.join(lost)}" if lost else "" if out else "no head page"
 
 
 def items(get=None):

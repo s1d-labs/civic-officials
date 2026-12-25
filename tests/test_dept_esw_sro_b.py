@@ -21,7 +21,7 @@ def test_sro_tn():
     recs, files, why = mod("sro_tn").fetch(p, get)
     check_records(recs, "sro_tn", "registration")
     d = dict(recs)
-    assert len(d) == 5 and why == "only 5 of 595 offices"           # the other 58 pages are not in the fake
+    assert len(d) == 5 and why.startswith("only 5 of 595 offices; no answer from pages 3, 4, ")     # the other 58 pages are not in the fake
     a = d["dept:sro_tn:TN-SRO-aathur-dindugal"]
     assert a["area"] == "Aathur" and a["district"] == "Dindugul" and a["phone"] == "0451 -2556987"
     assert a["email"] == "sroattur_dindugal@tnreginet.net" and a["level"] == "subdistrict" and a["state"] == "TN"

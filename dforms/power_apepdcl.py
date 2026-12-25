@@ -103,5 +103,5 @@ def fetch(p, get):
             continue
         files.append(raw(MOD, f"{code}-{i}", f.content, "html"))
         parse(f.text, circle, t, out, u)
-    why = "" if out.recs else "no rows" + (f" ({len(missing)} headings did not answer)" if missing else "")
+    why = f"no answer for {', '.join(missing)}" if missing else "" if out.recs else "no rows"
     return out.recs, files, why

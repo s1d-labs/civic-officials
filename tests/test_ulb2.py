@@ -644,7 +644,7 @@ def test_ulb2_tg_new_platform():
     base = p["url"] + "asifabad/"
     recs, files, why = mod(M_TG).fetch(p, fake_get({p["url"]: "ulb2_tg_new_home.html", base + "chairperson": "ulb2_tg_new_chair.html",
                                                  base + "contact": "ulb2_tg_new_contact.html"}))
-    assert why == "" and len(files) == 2
+    assert why == "no answer from organizational-chart" and len(files) == 2       # not in the fake
     check_records(recs, M_TG, "town_body")
     d = dict(recs)
     c = d["dept:ulb2_tg:TG-kumuram-bheem-asifabad-asifabad-chairperson"]

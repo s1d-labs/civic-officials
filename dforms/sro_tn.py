@@ -94,11 +94,12 @@ def fetch(p, get):
     for rid, d in parse(r.text, LIST, provenance.at(r)):
         recs[rid] = d
     tmpl, last = pages(r.text)
-    want = total(r.text)
+    want, lost = total(r.text), []
     for n in range(2, min(last, MAX_PAGES) + 1):
         u = urljoin(BASE, re.sub(r"(d-\d+-p=)\d+", rf"\g<1>{n}", tmpl))
         rp = get(u)
         if rp is None:
+            lost.append(str(n))
             continue
         files.append(_esw.keep(MODULE, f"sro-list-p{n}", rp.content))
         for rid, d in parse(rp.text, LIST, provenance.at(rp, u)):
@@ -107,4 +108,6 @@ def fetch(p, get):
     why = "" if out else "no rows"
     if out and want and len(out) < want * 0.9:
         why = f"only {len(out)} of {want} offices"
+    if lost:
+        why = "; ".join(x for x in (why, f"no answer from pages {', '.join(lost)}") if x)
     return out, files, why

@@ -261,11 +261,12 @@ def parse(answers, p):
 
 
 def fetch(p, get):
-    answers, files, rs = [], [], []
+    answers, files, rs, lost = [], [], [], []
     for term in TERMS:
         url = search_url(p["site"], term)
         r = get(url)
         if r is None or getattr(r, "status_code", 200) != 200:
+            lost.append(term)
             continue
         answers.append((url, r.text))
         rs.append((url, r))
@@ -277,4 +278,4 @@ def fetch(p, get):
     for _, d in recs:
         if shas.get(d.get("src_url")):
             d["src_sha256"] = shas[d["src_url"]]
-    return recs, files, "" if recs else "no officer page"
+    return recs, files, f"no answer to the search for {lost[0]}" if lost else "" if recs else "no officer page"
