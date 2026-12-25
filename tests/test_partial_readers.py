@@ -17,8 +17,9 @@ def answers(pages):
 
 
 # ---- Karnataka town sites
-@pytest.mark.parametrize("down, reason, status", [("/en/", "en page did not answer", []), ("/kn/", "", ["no members listed"])])
-def test_ka_makes_no_statement_when_the_english_page_is_down(down, reason, status):
+@pytest.mark.parametrize("down, reason, status", [("/en/", "en page did not answer", []), ("/kn/", "kn page did not answer", []),
+                                                  ("/none/", "", ["no members listed"])])
+def test_ka_makes_no_statement_when_a_page_is_down(down, reason, status):
     p = {"host": "x.mrc.gov.in", "url": "http://x.mrc.gov.in/en/council-members", "slug": "x-tmc", "body": "X"}
     recs, _, why = ka.fetch(p, lambda url, **k: None if down in url or url.endswith("/en") else Answer(b"<html><p>Page</p></html>", url))
     assert (why, [d["status"] for _, d in recs]) == (reason, status)

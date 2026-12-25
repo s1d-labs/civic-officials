@@ -323,7 +323,7 @@ def fetch(p, get):
                    "note": "no council members listed; the head's message page names the Administrator", "url": url, **provenance.at(r, url),
                    "src_pos": {"part": "message page text"}, "method": "html text (town site head's message page)"}
             return [(f"body_status:KA:{sl}", {k: v for k, v in rec.items() if v not in (None, "")})], files, ""
-    if why.startswith("en "):       # the page that lists the members did not answer: no statement about the town, try again
+    if why:         # one of the two pages did not answer, and either can hold the members: no statement about the town, try again
         return [], files, why
     if seen:        # the town's own site answered but lists no member: say so on the town page, with the page as source
         url, r = seen
