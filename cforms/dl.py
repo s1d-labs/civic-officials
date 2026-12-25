@@ -172,10 +172,12 @@ def parse_row(text):
 
 
 def scan_page(p, pdf, page, tmp, state):
+    """state: {"last": the last ward read, "unread": rows seen since then that could not be read}."""
     out = []
     for k, text in enumerate(strips(hr.render(pdf, page, tmp), tmp, page, p.get("lang", "eng")), 1):
         got = parse_row(text)
         if not got:
+            state["unread"] = state.get("unread", 0) + bool(re.search(r"\d", text))      # the heading row has no digit
             continue
         (sr, wd), wname, res, name, pty = got
         if state.get("last") is None:           # first row of an item that starts inside the file: trust the reading
@@ -184,9 +186,21 @@ def scan_page(p, pdf, page, tmp, state):
             ward = int(wd or sr)
         else:
             nxt = int(state["last"]) + 1
-            # rows run 1..250 in order and Sr. No = Ward No: take the reading that fits the order, else the order itself
-            ward = next((int(v) for v in (wd, sr) if v and int(v) == nxt), nxt)
-        state["last"] = ward
+            # rows run 1..250 in order and Sr. No = Ward No: take the reading that fits the order (rows that could not be read
+            # leave a gap), or that both columns give, else the order itself; after an unread row the order is not known
+            read, gap = [int(v) for v in (wd, sr) if v], state.get("unread", 0)
+            fits = [v for v in read if nxt <= v <= nxt + gap]
+            if fits:
+                ward = min(fits)
+            elif len(read) == 2 and read[0] == read[1] > nxt:
+                ward = read[0]
+            elif not gap:
+                ward = nxt
+            else:
+                provenance.skipped("ward number not read after an unread row")
+                state["unread"] = gap + 1
+                continue
+        state["last"], state["unread"] = ward, 0
         # source trail: k = the row's place among the page's ruled rows (top to bottom), its OCR text as read
         out.append(record(p, ward, wname, res, name, pty, page, "ocr", {"row": k, "line_text": text}))
     return out
