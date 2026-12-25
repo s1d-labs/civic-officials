@@ -4,8 +4,9 @@ did not answer from dev-vps-3 on 2026-11-13). Live sample from dev-vps-3 (Mumbai
 site only from Indian vantages (IN, IN-proxy).
 Columns: SR. | OFFICERS NAME | DESIGNATION | OFFICE PHONE NO | MOBILE NO. | EMAIL ADDRESS; a block starts at a line with a serial
 number, the name and the designation wrap onto the lines below it, the email wraps in its own column, and the lines below a
-deputy commissioner list his portfolio (kept in "portfolio"). Centred lines without a serial are section titles ("Assistant
-Municipal Commissioner", "Zonal Assistant Municipal Commissioner (Senior)/H.O.D.", ...): kept in "section".
+deputy commissioner list his portfolio (kept in "portfolio"; it can go on at the top of the next page). Centred lines without a
+serial are section titles ("Assistant Municipal Commissioner", "Zonal Assistant Municipal Commissioner (Senior)/H.O.D.", ...): kept
+in "section".
 Levels: an assistant municipal commissioner of named wards ("Assistant Municipal Commissioner W Z - 4 Ranip & Nava Vadaj Ward")
 -> level "ward" (ward_names = the ward names as written; AMC wards are known by name, so wards = [] and wards_note says so);
 a post that names a zone (Dy. MC- WEST ZONE, Addl. MOH West Zone, Collector East Zone, ...) -> level "zone"; the rest -> "body".
@@ -36,20 +37,26 @@ def items(get=None):
                                                        "route": "proxy"}}]
 
 
+def is_title(rs):
+    """A section title is alone on its line and centred on the page; the lines of the designation column end left of the centre
+    and those of the email column begin right of it."""
+    return len(rs) == 1 and "@" not in rs[0][1] and rs[0][0] < 75 and rs[0][0] + len(rs[0][1]) / 2 > 57
+
+
 def runs(line):
     return [(m.start(), m.group(0).replace("\u00a0", " ")) for m in re.finditer(r"\S+(?:\s\S+)*", line)]
 
 
 def blocks(pages):
-    """[{serial, page, line, raw, start: [(x, text)], cont: [(line_no, [(x, text)])], section}] in page order."""
-    out, section = [], ""
+    """[{serial, page, line, raw, start: [(x, text)], cont: [(line_no, [(x, text)])], more: [text], section}] in page order. more:
+    the portfolio lines at the top of the next page (its columns stand at another x)."""
+    out, section, cur = [], "", None
     for pn, pg in enumerate(pages, 1):
-        cur = None
         for ln, raw in enumerate(pg.splitlines(), 1):
             m = START.match(raw)
             if m and not NUM.match(m.group(3).split("  ")[0]):
                 cur = {"serial": m.group(2), "page": pn, "line": ln, "raw": raw, "name_x": m.start(3),
-                       "start": runs(raw[m.start(3):]), "cont": [], "section": section}
+                       "start": runs(raw[m.start(3):]), "cont": [], "more": [], "section": section}
                 cur["start"] = [(x + cur["name_x"], t) for x, t in cur["start"]]
                 out.append(cur)
                 continue
@@ -57,13 +64,14 @@ def blocks(pages):
             if not rs:
                 provenance.skip_line(raw, 'skip: not rs')
                 continue
-            if cur is None or (len(rs) == 1 and rs[0][1].isupper() and len(rs[0][1]) > 25):
+            if is_title(rs) or cur is None:
                 if len(rs) == 1 and "@" not in rs[0][1]:
-                    section = _esw.clean(rs[0][1])
-                    if cur is not None:
-                        cur = None
+                    section, cur = _esw.clean(rs[0][1]), None
                 continue
-            cur["cont"].append((ln, rs))
+            if pn == cur["page"]:
+                cur["cont"].append((ln, rs))
+            else:
+                cur["more"] += [t for x, t in rs if x < 57]
     return out
 
 
@@ -73,6 +81,10 @@ def split_start(start):
     for x, t in start:
         if "@" in t:
             email_x, email = x, t
+            m = re.search(r"(?<=[a-z])[6-9]\d{9}$", t)
+            if m:                   # "rpjoshi@ahmedabadcity.gov.in9978404994": the mobile ran into the email
+                email = t[:m.start()]
+                nums.append(m.group(0))
         elif NUM.match(t) and email_x is None:
             nums.append(t)
         elif email_x is None:
@@ -110,6 +122,7 @@ def person(b):
             else:
                 in_post = False
                 portfolio.append(t)
+    portfolio += b["more"]          # also a designation that goes on: the level and the record id come from the first page
     full_name = _esw.clean(" ".join([name] + name_more))
     post_lines = [t for t in post_lines if t not in ("-", "–")]
     m = re.search(r"\s(\d{8,10})$", post_lines[0]) if post_lines else None
