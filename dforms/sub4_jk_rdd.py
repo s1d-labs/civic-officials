@@ -163,6 +163,7 @@ def fetch(p, get):
     recs, failed = [], 0
     for block in blocks:
         r = get(AJAX, method="POST", data={"block": block})
+        failed += r is None             # the block's list of halqas
         gps = options(r.text) if r is not None else []
         pages = []
         for gp in gps:
@@ -173,4 +174,4 @@ def fetch(p, get):
                 continue
             pages.append((gp, url, a.text))
         recs += build(district, block, pages)
-    return recs, [], "" if recs else (f"no rows ({failed} halqa pages did not answer)" if failed else "no rows")
+    return recs, [], f"{failed} halqa pages or lists did not answer" if failed else "" if recs else "no rows"

@@ -26,7 +26,8 @@ def test_sub4_jk_fetch_one_block():
               m.gp_url("Chatloora", "Rafiabad"): "sub4/jk_gp_chatloora.html"}
     p = {s["key"]: s["payload"] for s in m.items()}["sub4_jk_rdd-baramulla"]
     recs, files, why = m.fetch(p, fake_get(routes))
-    assert why == "" and files == []
+    assert files == []
+    assert why == "39 halqa pages or lists did not answer"         # the samples hold 2 of the 16 halqas, and 1 of the 26 blocks
     by = dict(recs)
     assert len(recs) == 23 and len(by) == 23
     d = by["dept:sub4_jk_rdd:baramulla:rafiabad:chanum:2"]

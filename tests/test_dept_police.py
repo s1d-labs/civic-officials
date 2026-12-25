@@ -467,6 +467,9 @@ def test_thane():
     assert a["name"] == "Shri. Shabbir Sayyed" and a["mobile"] == "8007965786" and a["rank"] == "Senior Inspector of Police"
     assert a["landline"] == "0251-2682310" and a["area_regional"] == "अंबरनाथ" and a["lat"] == 19.211315
     assert len(recs) == 2 and not why
+    get.routes = {k: v for k, v in get.routes.items() if k != m.MAP} | {m.MAP + "/": lambda *a: None}
+    down, _, why = m.fetch({"reader": m.M, "url": m.MAP, "action_id": "a"}, get)
+    assert len(down) == 2 and why == "no answer for the officers of 1 stations"
     assert m.stations("0:{}\n1:not json") == []
     check_seed(m.M)
 
