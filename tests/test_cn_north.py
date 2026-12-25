@@ -15,8 +15,8 @@ def read(name):
 
 
 def test_two_mobiles_with_only_a_space_between_them():
-    from cforms import cp_common, ka
-    for m in (cn_up.phones, cn_pb.phones, cp_common.phones, ka._phone):
+    from cforms import city, cp_common, ka
+    for m in (cn_up.phones, cn_pb.phones, cp_common.phones, ka._phone, city.phones):
         assert m("9988755533 7889267809") == "9988755533, 7889267809" and m("99887-55533") == "9988755533", m.__module__
     assert cn_up.phones("9988755533   7889267809, 9988755533") == "9988755533, 7889267809"
     assert ka._phone("08375 222333") == "08375222333"
