@@ -16,6 +16,7 @@ all; each answer about 100 kB). Answered dev-vps-3 (Mumbai) on 2026-11-13; abroa
 Records (dept rural_development, level block): area = the janpad name (title case, as LGD writes blocks), district = LGD district
 (janpads of the new districts Maihar, Pandhurna, Mauganj go there by the LGD block list, dforms/sub4_mp_blocks.json from
 lgd.blocks), lgd_block_code when the name matches an LGD block of that district, office_id = the site's LBID, address.
+A page without a CEO name, or with "जानकारी उपलब्ध नहीं", gives a record without a name; the site does not say that a post is vacant.
 Record ids: dept:sub4_mp_jp:<site district id>:<LBID>.
 """
 import json
@@ -120,7 +121,7 @@ def record(did, lbid, lbname, info, url, r=None):
     rid, d = _esw.record(MODULE, f"{did}:{lbid}", dept="rural_development", level="block", area=area,
                          area_regional=info.get("body"), district=dname, district_code=dc2, state="MP", name=info.get("name"),
                          post=POST, designation=info.get("designation"), address=info.get("address"), office_id=lbid,
-                         lgd_block_code=code or None, source=url, vacant=None if info.get("name") else True,
+                         lgd_block_code=code or None, source=url,
                          src_pos={"element": "span#ctl00_ContentPlaceHolder1_lblCEO_Name", "janpad": lbid})
     d.update(provenance.at(r, url) if r is not None else {"src_url": url})
     return rid, d
