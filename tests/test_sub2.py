@@ -322,6 +322,15 @@ def test_sub2_rj_bdo_list():
     assert {x.get("cadre", "")[:7].replace(" ", "")[:4] for x in d.values()} == {"", "RRDS", "आरडी"}      # plain English between Kruti Dev
 
 
+def test_sub2_rj_bdo_date_comes_from_the_list(monkeypatch):
+    m = mod("sub2_rj_bdo")
+    pdf, new = (DATA / "sub2" / "rj_bdo_list_p1.pdf").read_bytes(), "https://x/2026/Dec/new.pdf"
+    monkeypatch.setattr(m, "current_url", lambda get: new)
+    date = lambda: {d.get("last_updated") for _, d in m.fetch({"discover": True}, lambda u: Answer(pdf, u))[0]}
+    assert m.list_date(pdf) == "2026-08-17" and date() == {"2026-08-17"}
+    monkeypatch.setattr(m, "list_date", lambda c: None)
+    assert date() == {None}                      # a new list without a readable date does not get the date of the old one
+
 
 def test_sub2_rj_bdo_fallback_url():
     m = mod("sub2_rj_bdo")
