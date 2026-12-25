@@ -349,9 +349,9 @@ def main(run_fn=None, task="councillors"):
             # records and a reason = a partial answer: what was read is stored and the item is tried again. The last attempt
             # ends it "done", because some sources never give the rest
             if why and (not n_data or item.get("attempts", 0) < tries):
-                saver.save(item, recs, files, "failed", why, fetched=n_data or None, url=url)
+                saver.save(item, recs, files, "failed", why, fetched=n_data or None, url=url, trail=trail)
             else:
-                saver.save(item, recs, files, "done", f"partial after {tries} attempts: {why}" if why else "", fetched=n_data, url=url)
+                saver.save(item, recs, files, "done", f"partial after {tries} attempts: {why}" if why else "", fetched=n_data, url=url, trail=trail)
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])

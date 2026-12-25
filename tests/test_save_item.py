@@ -142,6 +142,16 @@ def test_a_refused_file_costs_one_item_and_no_records(world, task):
     assert error is None and [i["status"] for i in q.values()] == ["failed", "done", "done"] and len(data) == 3 * N
 
 
+@pytest.mark.parametrize("task", ["councillors", "blo", "directory", "whoswho"])
+def test_the_trail_hears_that_its_copies_are_not_stored(world, monkeypatch, task):
+    """Else the same page in a later item gets no copy and no src: record, but its trail names the copy."""
+    import provenance
+    told = []
+    monkeypatch.setattr(provenance.Trail, "forget", lambda self, recs: told.append({rid[0] for rid, _ in recs if rid[1] == ":"}))
+    world(task, lambda endpoint, body: 422 if endpoint == "upload-urls" and body["files"][0]["path"] == "a.html" else None)
+    assert told == [{"a"}]
+
+
 @pytest.mark.parametrize("task", TASKS)
 def test_a_refused_record_costs_one_item(world, task):
     bad = lambda endpoint, body: 422 if endpoint == "batches" and any(r["record_id"] == "a:3" for r in body.get("records") or []) else None  # noqa: E731

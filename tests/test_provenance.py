@@ -43,6 +43,18 @@ def test_one_source_copied_once_and_records_annotated():
     assert recs2[0][1]["src"]["sha256"] == sha
 
 
+def test_copy_whose_upload_failed_is_made_again():
+    t = provenance.Trail("depts", "p")
+    made = []
+    for key in "ab":
+        t.begin({"key": key, "payload": {}}, "r")
+        t.note(resp(b"x"), "https://a.gov.in/p")
+        recs, files = t.finish([("dept:x:1", {})], [])
+        made.append(len(files))
+        t.forget(recs)
+    assert made == [1, 1]
+
+
 def read_pages(known, *bodies):
     """One item that read these pages: (src: record ids, uploaded paths, the trail's sources, their hashes)."""
     t = provenance.Trail("depts", "p", known=known)

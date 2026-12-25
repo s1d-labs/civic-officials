@@ -315,6 +315,11 @@ class Trail:
         with self.lock:
             self.stored |= have
 
+    def forget(self, recs):
+        """The src: records of recs were not stored: the same bytes in a later item are copied again."""
+        with self.lock:
+            self.stored -= {str(rid)[4:] for rid, _ in recs if str(rid).startswith("src:")}
+
     def finish(self, recs, files, reader_method=""):
         """Add the copies, the source_copy index records and the trail record to (recs, files); annotate the data records.
         Returns (recs, files). Data records are the ones given; the added records are appended."""

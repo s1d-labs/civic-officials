@@ -274,7 +274,7 @@ def main():
                 for _, data in site.records:
                     data["tls_unverified"] = True
             saver.save(item, site.records, site.files, "done" if ok else "failed", "" if ok else why[:200],
-                       fetched=site.n_rows if ok or site.n_rows else None, url=site.url)
+                       fetched=site.n_rows if ok or site.n_rows else None, url=site.url, trail=trail)
 
     def thread():
         try:
