@@ -226,6 +226,15 @@ def records(html, url, kind, p, lgd=None):
     return recs
 
 
+def add(recs, rid, d):
+    """The first page wins (office bearer page before the member list). The ids made of a table row (m<table>-<row>) or of the post text
+    can also be another person's (the same row on two pages, two chairs of the same post): that person gets the name in the id."""
+    who = mr_key(d["name"])
+    if rid in recs and re.search(r":(m\d|chair-|post-)[^:]*$", rid) and who != mr_key(recs[rid]["name"]):
+        rid += "-" + hashlib.sha1(who.encode()).hexdigest()[:8]
+    recs.setdefault(rid, d)
+
+
 L_FILE = re.compile(r"सदस्य|निकाल|पदाधिकारी|सभापती|member|result|office\s*bearer", re.I)   # "राजपत्र" (gazette) alone: other acts too
 MAX_FILES = 3
 
@@ -268,14 +277,15 @@ def fetch(p, get):
     found = found[:6]
     pdfs = [(u, t, "home") for u, t in pdf_links(r.text, base)]
     lgd = _pri.Lgd("MH")
-    recs, empty = {}, []
+    recs, empty, missed = {}, [], []
     for kind, u, _ in found:
         pr = get(u)
         if pr is None:
+            missed.append(u)
             continue
         got = records(pr.text, u, kind, p, lgd)
         for rid, d in got:
-            recs.setdefault(rid, d)      # first page wins (office bearer page before the member list)
+            add(recs, rid, d)
         if not got:
             empty.append(u)
             pdfs += [(x, t, kind) for x, t in pdf_links(pr.text, u)]
@@ -302,6 +312,8 @@ def fetch(p, get):
                           else "linked pages have no name tables (" + ", ".join(empty[:3]) + ")")
     if out and not n_people:
         why = "only files saved (no name tables)"
+    if missed:       # any of the pages can hold people that no other page names
+        why = "; ".join(x for x in (why, "no answer " + ", ".join(missed)) if x)
     return out, files, why
 
 

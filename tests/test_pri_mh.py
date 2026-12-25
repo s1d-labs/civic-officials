@@ -74,3 +74,24 @@ def test_deputy_chairperson_is_not_the_chairperson():
     assert vice[0] == "pri:MH:ps:4872:vice" and vice[1]["head_rank"] == 2 and vice[1]["post"].startswith("Deputy Chairperson")
     assert [d["head_rank"] for _, d in pri_mh.records(html, "u", "ps_heads", P)] == [1, 2]
     assert pri_mh.post_of("उप सभापती, आरोग्य समिती")[2:] == ("Deputy Chairperson, subject committee", 0)
+
+
+def test_fetch_keeps_two_people_of_one_id_and_names_the_page_without_an_answer():
+    u = "https://www.punezp.gov.in/"
+    member = ("अ.क्र.", "सदस्याचे नाव")
+    pages = {u: f'<a href="{u}b">पदाधिकारी</a><a href="{u}m">जिल्हा परिषद सदस्य</a><a href="{u}n">सदस्य</a>',
+             u + "b": table(("1", "श्री. अ पवार", "सभापती, विषय समिती"), ("2", "श्री. ब शिंदे", "सभापती, विषय समिती")),
+             u + "m": table(("1", "क कदम"), head=member), u + "n": table(("1", "ड देसाई"), head=member)}
+
+    class R:
+        def __init__(self, url):
+            self.url, self.text = url, pages[url]
+
+    recs, _, why = pri_mh.fetch(P, lambda x: R(x) if x in pages else None)
+    assert why == "" and len(recs) == len(dict(recs)) == 4
+    assert sorted(d["name"] for _, d in recs) == ["अ पवार", "क कदम", "ड देसाई", "ब शिंदे"]
+    pages[u + "n"] = pages[u + "m"]                 # the same list on two pages: one record
+    assert len(pri_mh.fetch(P, lambda x: R(x))[0]) == 3
+    del pages[u + "n"]
+    recs, _, why = pri_mh.fetch(P, lambda x: R(x) if x in pages else None)
+    assert len(recs) == 3 and why == f"no answer {u}n"
