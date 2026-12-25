@@ -140,6 +140,23 @@ def test_a_refused_record_costs_one_item(world, task):
     assert error is None and q["a"]["status"] in ("failed", "done") and [q[k]["status"] for k in "bc"] == ["done"] * 2
 
 
+@pytest.mark.parametrize("value,ends_run", [(float("nan"), False), ({1}, True)])
+@pytest.mark.parametrize("task", TASKS)
+def test_a_record_that_is_no_json_leaves_no_item_claimed(world, monkeypatch, task, value, ends_run):
+    """NaN costs one item. A type the encoder does not know is a bug in the reader: the run ends, with the item reported."""
+    real = save_item.Saver.save
+
+    def save(self, item, recs, *a, **k):
+        return real(self, item, [(rid, {**d, "x": value}) if rid == "a:3" else (rid, d) for rid, d in recs], *a, **k)
+    monkeypatch.setattr(save_item.Saver, "save", save)
+    q, data, error, state = world(task, lambda *a: None)
+    # "done": client 0.11 leaves the one record out and reports it
+    if ends_run and q["a"]["status"] != "done":
+        assert isinstance(error, TypeError) and [i["status"] for i in q.values()] == ["failed", "pending", "pending"]
+    else:
+        assert error is None and q["a"]["status"] in ("failed", "done") and [q[k]["status"] for k in "bc"] == ["done"] * 2
+
+
 def test_full_bucket_stops_every_whoswho_thread(world):
     gate = threading.Barrier(4, timeout=20)
 
@@ -183,5 +200,11 @@ def test_no_wait_after_a_stop_or_the_deadline(monkeypatch, stopped, left):
 
 def test_only_the_hub_itself_counts_as_a_hub_error():
     assert save_item.hub_status(RuntimeError("hub /api/v1/runs/7/upload-urls: 507")) == 507
+
+    class HubError(RuntimeError):           # a later client: its own class, and the hub's reason after the code
+        status = 507
+
+    assert save_item.hub_status(HubError('hub /api/v1/runs/7/upload-urls: 507 {"detail":"bucket is full"}')) == 507
+    assert save_item.hub_away(HubError("hub /api/v1/runs/7/batches: 502 Bad Gateway"))
     for text in ("upload of a.html: HTTP 503, etag - vs md5 0", "hub /api/v1/runs/7/complete: 409", "x hub /a: 500"):
         assert save_item.hub_status(RuntimeError(text)) is None

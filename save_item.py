@@ -4,7 +4,8 @@
   Files that are stored are not sent again, and a record is given to the client only once.
 - The bucket is full (507), or a file is refused: the data records are stored, without the src: / trail: records that point at the files,
   and the item ends "failed". A refused file costs one item. A full bucket ends the run, because no later item can store its files.
-- The hub refuses a record (422): the item fails and the worker goes on.
+- The hub refuses a record (422), or a record cannot be sent as JSON (NaN): the item fails and the worker goes on.
+- Any other error ends the run, and the item is reported first, so that it does not stay claimed.
 """
 import contextlib
 import re
@@ -23,14 +24,20 @@ class BucketFull(RuntimeError):
 
 
 def hub_status(e):
-    """The HTTP code when the client gave up on a 5xx of the hub, else None. The client has only the text "hub <path>: <code>"; an error of
-    the file storage ("upload of ...: HTTP 503 ...") is a different thing."""
-    m = type(e) is RuntimeError and re.fullmatch(r"hub /\S*: (5\d\d)", str(e))
+    """The HTTP code when the client gave up on a 5xx of the hub, else None. Client 0.10 has only the text "hub <path>: <code>"; a later
+    one can put the hub's reason after it, in a class of its own with the code in .status. An error of the file storage ("upload of ...:
+    HTTP 503 ...") is a different thing."""
+    m = isinstance(e, RuntimeError) and re.match(r"hub /\S*: (5\d\d)\b", str(e))
     return int(m[1]) if m else None
 
 
+def bad_json(e):
+    """Our own data cannot be sent (NaN): the same on every try. requests counts it as a RequestException, like an answer that is no JSON."""
+    return isinstance(e, requests.exceptions.InvalidJSONError) and not isinstance(e, requests.exceptions.JSONDecodeError)
+
+
 def hub_away(e):
-    return isinstance(e, requests.RequestException) or hub_status(e) not in (None, 507)
+    return isinstance(e, requests.RequestException) and not bad_json(e) or hub_status(e) not in (None, 507)
 
 
 class Saver:
@@ -62,7 +69,7 @@ class Saver:
                         self.hub.metric("bucket_full")
                     error = error or (f"bucket full: {e}" if full else f"upload refused: {type(e).__name__}: {e}")[:200]
                     status, files = FULL_STATUS if full else "failed", []
-                    recs = [(rid, d) for rid, d in recs if not rid.startswith(("src:", "trail:"))]
+                    recs = [(rid, d) for rid, d in recs if not str(rid).startswith(("src:", "trail:"))]
                 while n_recs < len(recs):
                     n_recs += 1                       # first: the client keeps a record for its next flush also when this flush fails
                     self.hub.record(*recs[n_recs - 1])
@@ -72,15 +79,13 @@ class Saver:
                         told = True
                     self.hub.complete([item["key"]], status, error=error, fetched=fetched)
                 break
-            except HubRejected as e:
-                self.fail(item, recs, f"hub refused: {e}"[:200], detail)
-                break
-            except (requests.RequestException, RuntimeError) as e:
-                if not hub_away(e):
-                    raise
-                if last:                              # also a batch the hub can never store: it must not wait there for the next item
-                    with contextlib.suppress(requests.RequestException, RuntimeError):
-                        self.fail(item, recs, f"not stored: {e}"[:200], detail)
+            except Exception as e:
+                if isinstance(e, HubRejected) or bad_json(e):
+                    self.fail(item, recs, f"hub refused: {e}"[:200], detail)
+                    break
+                if last or not hub_away(e):           # also a batch the hub can never store: it must not wait there for the next item
+                    with contextlib.suppress(Exception):
+                        self.fail(item, recs, f"not stored: {type(e).__name__}: {e}"[:200], detail)
                     raise
                 last = not self.pause(waits.pop(0)) or not waits
         if full:
