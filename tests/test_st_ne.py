@@ -176,3 +176,16 @@ def test_tripura_untitled_name_with_serial_is_a_person():
                                                           ("Shri. Nirmal Adhikari, IAS", "9436540890"),
                                                           ("Kabita Debbarma, TCS", "+91-9366113876")]
     assert r[2][1]["email"] == "mwtripura@gmail.com"
+
+
+def test_tripura_subdivision_and_block_posts_are_not_state_level(monkeypatch):
+    def one(post, org):
+        monkeypatch.setattr(st_tr_dirs.st_ne, "pdf_blocks", lambda text: [{"page": 1, "line": 1, "line_text": "x"}])
+        monkeypatch.setattr(st_tr_dirs.st_ne, "block_fields", lambda b: ("A. Das", post, "9436000001", "", []))
+        (_, d), = st_tr_dirs.parse("x", {"url": "https://tripura.gov.in/f/a.pdf", "org": org, "group": "district"})
+        return d["level"], d["area"], d.get("district"), d.get("district_match")
+    miss = "no district in the post"
+    assert one("SDM, Sadar", "Sub-Divisional Magistrates") == ("subdivision", "SDM, Sadar", None, miss)
+    assert one("BDO, Mohanpur RD Block", "Block Development Officers") == ("block", "BDO, Mohanpur RD Block", None, miss)
+    assert one("Sadar", "Sub-Divisional Magistrates")[0] == "subdivision"
+    assert one("District Magistrate & Collector, Dhalai", "District Magistrate & Collector") == ("district", "Dhalai", "Dhalai", None)
