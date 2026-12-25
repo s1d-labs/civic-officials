@@ -141,13 +141,17 @@ def fetch(p, get):
     files = [_police.gz(M, "dgp/orgchart.html", r.content)]
     chart = orgchart(r.text)
     base = url.split("CMS.aspx")[0]
-    pages = {}
+    pages, missed = {}, []
     for did, *_ in chart:
         durl = f"{base}CMS.aspx?orgchart=true&designation_id={did}"
         x = get(durl)
         if x is None:
+            missed.append(did)
             continue
         files.append(_police.gz(M, f"dgp/designation-{did}.html", x.content))
         pages[did] = (durl, contact(x.text))
-    recs = build(chart, pages, url)
+    # a post whose page did not answer: no record, because an empty one would replace the officer that an earlier run read
+    recs = [(rid, d) for rid, d in build(chart, pages, url) if d["office_id"] not in missed]
+    if missed:
+        return recs, files, f"no answer from {len(missed)} of {len(chart)} designation pages"
     return recs, files, "" if recs else "empty org chart"
