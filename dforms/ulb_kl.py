@@ -75,8 +75,8 @@ def items(get=None):
     out, seen = [], set()
     for n in range(PAGES):
         r = get(INDEX if n == 0 else f"{INDEX}?page=%2C%2C%2C{n}")
-        if r is None:
-            break
+        if r is None:       # a part of the list must not pass as the whole list: the seed item fails and is tried again
+            raise RuntimeError(f"index page {n + 1} did not answer")
         rows, more = index_rows(r.text)
         for name, code, site in rows:
             if code not in seen:

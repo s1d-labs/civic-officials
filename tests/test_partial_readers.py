@@ -9,8 +9,8 @@ import directory
 from cforms import br, br_head, cp_gj, ka, pri_ka, pri_kl
 from dforms import (_esw, civic_health_in, court_dcourts, emerg_fire_dl, leg_od, leg_tg, police2n_dir, police3_cg, police_ar, police_pb,
                     police_s3waas, pri_br, pri_mp, pri_uk, psall_s3waas, sho_ka, st_ap_portal, st_br_police, st_div_pages,
-                    st_div_s3waas, st_jk_gad, st_wb_police, sub2_ap, sub2_cg, sub2_mh_zp, sub4_mp_jp, town3_od_wp, ulb2_as,
-                    ulb_as, ward2n_pimprichinchwad, ward3_agra, water_dl)
+                    st_div_s3waas, st_jk_gad, st_wb_police, sub2_ap, sub2_cg, sub2_mh_zp, sub4_kl_lsg, sub4_mp_jp, town3_od_wp, ulb2_as,
+                    ulb_as, ulb_kl, ward2n_pimprichinchwad, ward3_agra, water_dl)
 from esw_common import DATA, Answer
 
 
@@ -36,6 +36,14 @@ def test_health_layers_missing_layer_fails_the_seed_item():
     assert len(civic_health_in.items(lambda url: Answer(ok, url))) == 4
     with pytest.raises(RuntimeError, match="centres"):
         civic_health_in.items(lambda url: Answer(ok, url) if "Hospital_Directory" in url else None)
+
+
+@pytest.mark.parametrize("m", [ulb_kl, sub4_kl_lsg, pri_kl])
+def test_kerala_index_page_without_an_answer_fails_the_seed_item(m):
+    first = (DATA / "ulb_kl_index.html").read_bytes()             # it links the next page
+    with pytest.raises(RuntimeError, match="index page 2 did not answer"):
+        m.items(answers({m.INDEX: first}))
+    m.items(answers({m.INDEX: first, m.INDEX + "?page=%2C%2C%2C1": b"<html></html>"}))
 
 
 # ---- Bihar panchayat results

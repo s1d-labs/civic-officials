@@ -9,12 +9,11 @@ def test_ulb_kl_items():
     seed = json.loads((ROOT / "seeds" / "dept_ulb_kl.json").read_text())
     assert mod("ulb_kl").items() == seed and seed[0]["payload"]["kind"] == "seed"
     # on the hub: the index pages give one item per municipality / corporation (grama and block panchayats are left out)
-    get = fake_get({INDEX: "ulb_kl_index.html"})
-    items = mod("ulb_kl").items(get)
+    pages = {INDEX: (DATA / "ulb_kl_index.html").read_bytes(), INDEX + "?page=%2C%2C%2C1": b"<html></html>"}
+    items = mod("ulb_kl").items(lambda url: Answer(pages[url], url))
     assert items == [{"key": "ulb_kl-m030100", "payload": {
         "reader": "ulb_kl", "kind": "body", "url": "https://adoormunicipality.lsgkerala.gov.in/en", "state": "KL", "india_only": False,
         "body": "Adoor", "body_type": "Municipality", "code": "M030100", "district": "Pathanamthitta", "name_list": "Adoor Municipality"}}]
-    assert [c[1] for c in get.calls] == [INDEX, INDEX + "?page=%2C%2C%2C1"]        # page 2 gives no answer here: the walk stops
 
 
 def test_ulb_kl_pala():

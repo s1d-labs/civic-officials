@@ -23,8 +23,8 @@ def test_sub4_kl_seed_and_index():
 
 def test_sub4_kl_index_walk():
     m = mod("sub4_kl_lsg")
-    get = fake_get({m.INDEX: "sub4/kl_index.html"})        # page 2 answers None: the walk stops
-    out = m.items(get)
+    pages = {m.INDEX: (DATA / "sub4" / "kl_index.html").read_bytes(), m.INDEX + "?page=%2C%2C%2C1": b"<html></html>"}
+    out = m.items(lambda url: Answer(pages[url], url))     # page 2 links no next page: the walk stops
     assert len(out) == 19 and len({i["key"] for i in out}) == 19
 
 
