@@ -23,7 +23,6 @@ import concurrent.futures
 import gzip
 import os
 import re
-import subprocess
 import tempfile
 
 import provenance
@@ -140,16 +139,6 @@ def stored(p, get):
     return None
 
 
-def ocr_page(pdf, page, tmp):
-    base = os.path.join(tmp, f"p{page}")
-    try:
-        subprocess.run(["pdftoppm", "-r", "300", "-gray", "-png", "-singlefile", "-f", str(page), "-l", str(page), pdf, base],
-                       capture_output=True, timeout=300)
-        return tess.run([base + ".png", "-", "-l", "eng", "--psm", "6"], timeout=300).stdout
-    except subprocess.TimeoutExpired:
-        return ""
-
-
 def fetch(p, get):
     name = file_name(p["url"])
     if p.get("step") == "save":
@@ -183,11 +172,13 @@ def fetch(p, get):
         with open(pdf, "wb") as f:
             f.write(content)
         with concurrent.futures.ThreadPoolExecutor(max(1, os.cpu_count() or 1)) as ex:
-            texts = list(zip(range(1, n + 1), ex.map(lambda pg: ocr_page(pdf, pg, tmp), range(1, n + 1))))
+            texts = list(zip(range(1, n + 1), ex.map(lambda pg: tess.page_text(pdf, pg, tmp, "eng", 300), range(1, n + 1))))
+    why = tess.lost_pages(texts)
+    texts = [(pg, t or "") for pg, t in texts]
     raw = "".join(f"\f### page {pg}\n{t}" for pg, t in texts)
     files.append((f"pri/PB/ocr-{name}.txt.gz", gzip.compress(raw.encode("utf-8")), "application/gzip"))
     recs = build(parse(texts, p), p, p["url"])
     for _, d in recs:
         if key:
             d["src"] = provenance.file_src(content, p["url"], key)
-    return recs, files, "" if recs else f"no rows (ocr {sum(len(t) for _, t in texts)} chars)"
+    return recs, files, why if recs or why else f"no rows (ocr {sum(len(t) for _, t in texts)} chars)"
