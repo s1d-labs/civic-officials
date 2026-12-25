@@ -234,18 +234,21 @@ def fetch(p, get):
         pdf = os.path.join(tmp, "a.pdf")
         with open(pdf, "wb") as f:
             f.write(content)
-        pages = list(range(first, last + 1))
+        # the page before too: a constituency that runs over the page break has its number there
+        pages = list(range(max(1, first - 1), last + 1))
         with concurrent.futures.ThreadPoolExecutor(max(1, os.cpu_count() or 1)) as ex:
             texts = list(zip(pages, ex.map(lambda pg: ocr_page(pdf, pg, tmp), pages)))
-    raw = "".join(f"\f### page {pg}\n{t}" for pg, t in texts)
+    raw = "".join(f"\f### page {pg}\n{t or ''}" for pg, t in texts)
     files.append((f"depts/{MODULE}/ocr-p{first:03d}-{last:03d}.txt.gz", gzip.compress(raw.encode("utf-8")), "application/gzip"))
-    # a constituency that starts on the page before this item's first page: its rows here are read from the next AC line on
-    recs = build(parse(texts), (p.get("url") or URL))
+    rows = parse(texts)
+    own = [r for r in rows if r["page"] >= first]
+    provenance.filtered("row of the page before", len(rows) - len(own))
+    recs = build(own, (p.get("url") or URL))
     for _, d in recs:          # src_pos = page + line of the OCR text (saved too: pages_of() reads it back)
         d["src_url"] = p.get("url") or URL
         if key:
             d["src"] = provenance.file_src(content, d["src_url"], key)
-    return recs, files, "" if recs else f"no rows (ocr {sum(len(t) for _, t in texts)} chars)"
+    return recs, files, tess.lost_pages(texts) if recs else f"no rows (ocr {sum(len(t or '') for _, t in texts)} chars)"
 
 
 def pages_of(raw):

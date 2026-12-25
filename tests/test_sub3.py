@@ -120,7 +120,7 @@ def test_sub3_mh_seeds():
 
 
 def test_sub3_mh_ocr_page_timeout_falls_back(monkeypatch, tmp_path):
-    """A page that runs past the limit is read again at 200 dpi / psm 6, single-threaded; a second timeout gives ""."""
+    """A page that runs past the limit is read again at 200 dpi / psm 6, single-threaded; a second timeout, or an error, gives None."""
     import subprocess
     m = mod("sub3_mh_aero")
     calls = []
@@ -133,6 +133,26 @@ def test_sub3_mh_ocr_page_timeout_falls_back(monkeypatch, tmp_path):
     monkeypatch.setattr(m.subprocess, "run", run)
     assert m.ocr_page("a.pdf", 12, str(tmp_path)) == "47 - Nashik"
     assert calls == [("pdftoppm", "300", None), ("tesseract", "4", "1"), ("pdftoppm", "200", None), ("tesseract", "6", "1")]
+    monkeypatch.setattr(m.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, "", "error"))
+    assert m.ocr_page("a.pdf", 12, str(tmp_path)) is None
+
+
+def test_sub3_mh_constituency_over_the_page_break_of_two_items(monkeypatch):
+    """Items have ten pages each; until 2026-12-25 the rows before the first constituency number of an item were lost."""
+    from esw_common import Answer
+    from forms import blo2_ocr
+    m = mod("sub3_mh_aero")
+    monkeypatch.setattr(blo2_ocr, "tools", lambda lang: True)
+    text = {30: "46 - Erandol | 1 | Tahsildar, Erandol\n47 - Nashik | 1 | Tahsildar, Nashik", 31: "2 | Tahsildar, Igatpuri\n48 - Deolali | 1 | Tahsildar, Deolali"}
+    monkeypatch.setattr(m, "ocr_page", lambda pdf, page, tmp: text.get(page, ""))
+
+    def get(url):
+        return Answer(b"%PDF-1", url)
+    ids = [[rid.split(":", 2)[2] for rid, _ in m.fetch({"first": a, "last": b}, get)[0]] for a, b in ((21, 30), (31, 40))]
+    assert ids == [["AC-46:1", "AC-47:1"], ["AC-47:2", "AC-48:1"]]
+    text[35] = None
+    recs, files, why = m.fetch({"first": 31, "last": 40}, get)
+    assert len(recs) == 2 and why == "OCR failed on 1 of 11 pages: 35" and files[-1][0].endswith("/ocr-p031-040.txt.gz")
 
 
 def test_sub3_mh_parse_ocr():
