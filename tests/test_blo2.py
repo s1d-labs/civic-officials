@@ -40,3 +40,11 @@ def test_haryana_nuh_links():
     assert r["cells"]["lat"].startswith("28.2192") and r["cells"]["lon"].startswith("77.0827")
     assert {x["ac_no"] for x in rows} == {79, 80, 81}
     assert blo.form_rows({"state": "HR", "url": "u"}, rows)[0][0] == "blo:HR:79:1"
+
+
+def test_a_file_that_is_no_pdf_gives_a_reason():
+    from types import SimpleNamespace
+    item = {"key": "k", "payload": {"url": "u", "kind": "pdf", "state": "MN"}}
+    for body in (b"<html>error</html>", b"%PDF-1.4 cut off"):
+        recs, files, why = blo.run(item, lambda *a: SimpleNamespace(content=body))
+        assert recs == [] and len(files) == 1 and why == "not a readable PDF"

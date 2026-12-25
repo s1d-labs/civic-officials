@@ -128,7 +128,7 @@ def run(item, get):
             recs.append((f"blo:{st}:{key}:p{i}", {"type": "blo_pdf_page", "state": st, "url": p["url"], "page": i, "text": text,
                                                   "file": files[0][0], **{k: p[k] for k in ("ac_no", "label") if k in p},
                                                   "src_pos": {"page": i}, "method": "pdf text (pypdf, one record per page)"}))
-        return recs, files, ""
+        return recs, files, "" if recs else "not a readable PDF"
     files = [(f"blo/{st}/{key}.{'json' if kind.endswith('json') else 'html'}.gz", gzip.compress(r.content), "application/gzip")]
     if kind == "ka-ac-json":
         try:
