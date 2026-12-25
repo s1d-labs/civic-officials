@@ -330,6 +330,8 @@ def test_page_sample(monkeypatch):
 import datetime as _dt
 import io as _io
 
+import pytest
+
 from cforms import cw_dd, cw_ga, cw_gj
 
 
@@ -429,6 +431,18 @@ def test_gj_items_split_and_store():
     assert [i["payload"]["first"] for i in got] == [1, 7] and got[1]["payload"]["last"] == 8
     assert got[0]["payload"]["election"] == "Gujarat 2026" and got[0]["payload"]["body_type"] == "Municipal Corporation"
     assert "stored" not in got[0]["payload"] and got[1]["payload"]["stored"].startswith("civic-officials-councillors-ocr/councillors/GJ/")
+
+
+@pytest.mark.parametrize("text, election", [("Dated 23-02-2021", None), ("૨૮-૨-૨૦૧૮", None), ("Rules 2013, dated 13-10-2026", "Gujarat 2026"),
+                                            ("", "Gujarat"), ("Phone 079-23202150", "Gujarat")])
+def test_gj_items_leave_out_the_results_of_past_councils(monkeypatch, text, election):
+    """A file whose first page names an older year only is a past council; a first page without a year (a scan) is still read."""
+    import pypdf
+    from types import SimpleNamespace
+    monkeypatch.setattr(pypdf, "PdfReader", lambda f: SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: text)]))
+    new = cw_gj.BASE + "images/pdf/surat-corpo-result.pdf"
+    got = cw_gj.items(lambda u, **k: _Resp(content=b"%PDF-") if u == new else _Resp(f'<a href="{new}">x</a>'))
+    assert [i["payload"]["election"] for i in got] == ([election] if election else [])
 
 
 # Real SEC Goa winners files (fetched from dev-vps-3, Mumbai, 2026-11-12): Ponda 2023 and Sanquelim 2023 (ward | name | address in
