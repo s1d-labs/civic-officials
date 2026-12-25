@@ -127,9 +127,9 @@ def test_up_gp_contacts_hathras():
 
 def test_rev_north_vacant_is_the_whole_cell():
     m = rev
-    for t in ("Vacant", "vacant (charge Ram Lal)", "Not available", "N.A.", "NA", "n.a. (vacant)", "Nil", "-", "--"):
+    for t in ("Vacant", "vacant (charge Ram Lal)", "Not available", "N.A.", "NA", "n.a. (vacant)", "Nil", "-", "--", "- -", "-Vacant-", "-NA-", "Nil.", "--nil--"):
         assert m.VACANT.match(t), t
-    for t in ("N.A. Khan", "Na Ram", "Nil Kamal", "-9419000000", "- 9419000000"):
+    for t in ("N.A. Khan", "Na Ram", "Nil Kamal", "-9419000000", "- 9419000000", "", "(Ram)"):
         assert not m.VACANT.match(t), t
     assert m.row_fields(["-9419000000", "-"], {0: "phone", 1: "phone"})["phones"] == ["-9419000000"]
     d = m.build({"name": "N.A. Khan", "post": "Patwari", "phones": ["9419000000"]}, {}, "", "")
