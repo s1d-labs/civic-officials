@@ -25,7 +25,7 @@ This family collects the officials that Indian government sites list on their Wh
 ## Run and test
 
 - Run one site without the hub: `python whoswho.py --local https://patna.nic.in/`
-- Run the tests: `python -m pytest tests`
+- Run the tests: `python -m pytest tests` (needs `poppler-utils`)
 - Run the check against a local hub: `scrape-check --items 2 --project civic-officials-districts`
 
 ## Sites that do not answer from abroad
