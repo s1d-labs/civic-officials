@@ -16,7 +16,7 @@ METHOD = "html table"     # source trail (provenance.py): how this reader reads 
 MODULE = "ward2n_amravati"
 BODY, LGD, STATE, DISTRICT = "Amravati Mahanagarpalika", "251328", "MH", "Amravati"
 URL = "https://amravaticorporation.in/administrative-officers/"
-POSTS = ((r"सहा\.?\s*आयुक्त", "Assistant Commissioner"), (r"उप\s*अभियंता", "Deputy Engineer"),
+POSTS = ((r"सहा\S*\s*आयुक्त", "Assistant Commissioner"), (r"उप\s*अभियंता", "Deputy Engineer"),
          (r"कनि(?:ष्ठ|ष्ट)\s*अभियंता", "Junior Engineer"), (r"अतिक्रमण\s*पथक\s*प्रमुख", "Encroachment Squad Head"),
          (r"स्वच्छता\s*निर[िी]क्षक", "Sanitary Inspector"), (r"कर\s*निर[िी]क्षक", "Tax Inspector"))
 ZONE = re.compile(r"झोन\s*(?:क्र\.?)?\s*(\d)(?:\s*(?:व|,)\s*(\d))?")

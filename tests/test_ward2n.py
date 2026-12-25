@@ -115,7 +115,7 @@ def test_the_date_of_a_list_comes_from_its_pdf(monkeypatch):
 
 
 def test_marathi_assistant_posts_in_every_spelling():
-    from dforms import _ward, ward2n_ahilyanagar, ward2n_kolhapur, ward2n_mirabhayandar as mira
+    from dforms import _ward, ward2n_ahilyanagar, ward2n_amravati, ward2n_jalgaon, ward2n_kolhapur, ward2n_mirabhayandar as mira
     for a in ("सहाय्यक ", "सहायक ", "सहा. ", "सहा.", "सहा "):
         assert mira.en_post(a + "आयुक्त") == "Assistant Commissioner" and mira.en_post(a + "अभियंता") == "Assistant Engineer"
         en = [next(e for rx, e in ward2n_kolhapur.POSTS if re.search(rx, _ward.hi_norm(a + post))) for post in ("आयुक्त", "आरोग्य निरीक्षक")]
@@ -123,4 +123,10 @@ def test_marathi_assistant_posts_in_every_spelling():
         html = f"<table><tr><td>विभाग प्रमुखाचे नाव</td><td>अ ब</td></tr><tr><td>पदनाम</td><td>{a}आयुक्त</td></tr></table>"
         (_, d), = ward2n_ahilyanagar.parse(html, {"office": 1, "url": "u"})
         assert d["post"] == "Assistant Commissioner"
+        html = f"<table><tr><th>Name</th><th>Designation</th><th>Mobile</th></tr><tr><td>अ ब</td><td>{a}आयुक्त झोन क्र. 1</td><td>9</td></tr></table>"
+        (_, d), = ward2n_amravati.parse(html, {"url": "u"})
+        assert d["post"] == "Assistant Commissioner"
+        html = f"<table><tr><td>नाव</td><td>अ ब</td></tr><tr><td>हुद्दा</td><td>{a}आयुक्त तथा प्रभाग अधिकारी</td></tr></table>"
+        (_, d), = ward2n_jalgaon.parse(html, {"office": 1, "url": "u"})
+        assert d["post"] == "Assistant Commissioner and Ward Officer"
     assert mira.en_post("कनिष्ठ अभियंता") == "Junior Engineer"

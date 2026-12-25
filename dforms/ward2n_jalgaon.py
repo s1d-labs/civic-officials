@@ -40,7 +40,7 @@ def parse(html, p):
         m = re.search(r"प्रभाग\s*समिती\s*(\d)", post_mr)
         if m and int(m.group(1)) != n:
             continue
-        post = "Assistant Commissioner and Ward Officer" if re.search(r"सहा\s*-?\s*आयुक्त", post_mr) else "Ward Officer"
+        post = "Assistant Commissioner and Ward Officer" if re.search(r"सहा\S*\s*-?\s*आयुक्त", post_mr) else "Ward Officer"
         joined = _ward.hi_norm(kv.get("कार्यग्रहण दिनांक (JCMC)", "")) or None
         recs.append(_ward.record(MODULE, f"ps{n}:ward-officer", seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT,
                                  level="zone", area=area, zone=area, post=post, post_regional=post_mr, name=name,
