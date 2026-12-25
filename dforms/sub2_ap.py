@@ -314,14 +314,17 @@ def read(p, get, module=MODULE, state=STATE, hosts=None, kinds=None, posts=None)
             pages.append((extra, kind_of(urlparse(extra).path.replace("-", " ")) or "subdistrict", ""))
     if not pages:
         return [], files, "no mandal / division pages in the menu"
-    recs, seen = [], set()
+    recs, seen, lost = [], set(), []
     for purl, k, _ in pages:
         a = get(purl)
         if a is None:
+            lost.append(purl)
             continue
         files.append(_esw.keep(module, f"{host}-{_esw.slug(urlparse(purl).path) or 'page'}", a.content))
         where = []
         recs += build(module, state, host, district, purl, k, rows(a.text, k, where), last_updated(a.text), seen, posts, where)
+    if lost:
+        return recs, files, f"{len(lost)} of {len(pages)} linked pages did not answer: {', '.join(lost)}"
     return recs, files, "" if recs else "no officer rows"
 
 

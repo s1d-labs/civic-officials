@@ -172,6 +172,8 @@ def fetch(p, get):
             doc, rr = _json(get, API + g[key])
             if rr is not None:
                 files.append(_esw.keep(MODULE, g[key], rr.content, "json"))
+            if not rows(doc):         # without its names the officers have no department or district
+                return [], files, f"no list {g[key]}"
             if key == "master":
                 master = doc
             else:

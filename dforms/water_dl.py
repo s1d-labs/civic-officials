@@ -7,7 +7,8 @@ the colony-wise supply hours and the tanker list (kept in the bucket file, not p
 One officer (a CE, SE or EE, and some AEs and JEs) is listed in the file of every constituency he serves. One queue item therefore
 reads all 68 files and gives one record per officer (same name and post): "acs" lists every constituency ("DL-AC-<no>"), "ac" is
 the first, the area of an AE or JE names all of them, and "sections" lists the headings ("PPP Area") when they differ. When a
-file does not answer, the item fails (and is tried again), so no officer gets a short list. An item with "url" (one file, the old queue items) still reads that
+file does not answer, the item fails (and is tried again), so no officer gets a short list; a file that cannot be read or has no
+officer table is named in the item's reason. An item with "url" (one file, the old queue items) still reads that
 file alone. A phone written on the name line ("Sh. Amit Prajapati 8851283671", "Bairwa(9650888215) Sh.Akshay Kumar") is cut off
 the name; two officers on one line become two records.
 Record ids: dept:water_dl:DL-AC-<no>:<ce|se|ee|ae|je>:<slug of the post or n>[:<slug of heading>], <no> = the officer's first
@@ -223,7 +224,8 @@ def _one(url, p, get):
     pages = _esw.pdf_pages(r.content)
     if not pages:
         return [], file, "not a readable pdf"
-    return parse(pages, dict(p, url=url, ac=int(no), _src=provenance.at(r, url))), file, ""
+    rs = parse(pages, dict(p, url=url, ac=int(no), _src=provenance.at(r, url)))
+    return rs, file, "" if rs else "no officer table"
 
 
 def fetch(p, get):
