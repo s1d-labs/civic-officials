@@ -228,11 +228,13 @@ def fetch(p, get):
     pages = pdf_parts(r.content)
     if not pages:
         return [], files, "not a readable PDF"
-    phones, purl = {}, p.get("phones_url", PHONES_URL)
+    phones, why, purl = {}, "", p.get("phones_url", PHONES_URL)
     if purl:
         q = get(purl)
         if q is not None:
             files.append(_emerg.keep(MODULE, "fire_station", q.content, "pdf"))
             phones = phone_list(q.content)
+        if not phones:
+            why = "no answer (station phone list)" if q is None else "no phones read from the station phone list"
     recs = records(pages, phones, url, purl)
-    return recs, files, "" if recs else "no rows"
+    return recs, files, why if recs else "no rows"

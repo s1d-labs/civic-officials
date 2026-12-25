@@ -154,7 +154,6 @@ def fetch(p, get):
         url = getattr(jr, "url", "") or SEARCH
         files.append(_esw.keep(MODULE, f"{did}-{lbid}", jr.content))
         recs.append(record(did, lbid, name, page(jr.text), url, jr))
-    why = "" if recs else "no janpad pages"
     if recs and fails:
-        why = ""   # partial: the records name what was read
-    return recs, files, why
+        return recs, files, f"{fails} of {len(jps)} janpad pages did not answer"
+    return recs, files, "" if recs else "no janpad pages"

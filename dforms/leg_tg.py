@@ -130,5 +130,5 @@ def fetch(p, get):
         recs.append(record(row, prof, kind, p["url"]))
     files.append((f"depts/{MODULE}/profiles-{kind.lower()}.json.gz", __import__("gzip").compress(json.dumps(saved).encode()),
                   "application/gzip"))
-    why = "" if recs and missing <= len(recs) // 4 else f"{missing} of {len(recs)} profiles did not answer"
+    why = "" if recs and not missing else f"{missing} of {len(recs)} profiles did not answer"
     return recs, files, why

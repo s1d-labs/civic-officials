@@ -110,7 +110,7 @@ def fetch_sec(p, get):
     if r is None:
         return [], [], "no answer"
     rows = ward_rows(r.text, p["url"])
-    recs = []
+    recs, missed = [], 0
     for n, wno, wname, mname, post_ml, party, resv, murl in rows:
         if councillors.stop:
             break
@@ -131,12 +131,16 @@ def fetch_sec(p, get):
         else:
             d["url"] = murl or p["url"]
             d["member_page"] = "no answer" if murl else "no link"
+            missed += bool(murl)
         rank = head_of(post_ml, d.get("post"))
         if rank:
             d.update({"head": True, "head_rank": rank})
         d["post"] = d.get("post") or {1: "President", 2: "Vice President"}.get(rank) or "Member"
         rid, data = _pri.record(STATE, p["level"], pkey=_pri.post_key(ward_no=wno), **d, **src)
         recs.append((rid, data))
+    missed += len(rows) - len(recs)          # and the members after a stop signal
+    if recs and missed:
+        return recs, [], f"{missed} of {len(rows)} member pages were not read"
     return recs, [], "" if recs else "no members"
 
 

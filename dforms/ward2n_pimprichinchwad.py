@@ -123,17 +123,20 @@ def parse(zone_html, hod_pages, p):
 
 
 def fetch(p, get):
-    files, hods = [], []
+    files, hods, missed = [], [], []
     r = get(p["url"])
     zone_html = r.text if r is not None else ""
     if r is not None:
         files.append(_esw.keep(MODULE, "ward_info", r.content))
+    if not zones(zone_html):          # the zone offices and the wards of the heads come from this page only
+        missed.append("no zone tables on /ward_info" if r is not None else "no answer /ward_info")
     for i in HOD_IDS:
         u = f"{BASE}/departments-details?Id={i}"
         a = get(u)
         if a is None:
+            missed.append(f"no answer /departments-details?Id={i}")
             continue
         files.append(_esw.keep(MODULE, f"departments-details-{i}", a.content))
         hods.append((u, a.text))
     recs = parse(zone_html, hods, p)
-    return recs, files, "" if recs else "no zone tables and no HOD pages"
+    return recs, files, "; ".join(missed) if recs else "no zone tables and no HOD pages"

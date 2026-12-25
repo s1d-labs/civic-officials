@@ -109,7 +109,8 @@ def parse_page(p, html, url, src=None):
     return out
 
 
-def pager(p, html, url, get):
+def pager(p, html, url, get, missed):
+    """missed: a list; it gets the pager pages without an answer."""
     out, calls = [], 0
     for kind in ("ww", "dir"):
         pg = officials.pager_blocks(html, kind)
@@ -122,6 +123,7 @@ def pager(p, html, url, get):
                                                 "profile_image": pg["profile"], "filter": pg["filter"], "security": pg["nonce"]})
                 calls += 1
                 if r is None:
+                    missed.append(f"{url} ({b['slug']}, page {k})")
                     break
                 rows = officials.ajax_rows(r.text)
                 if not rows:
@@ -139,15 +141,16 @@ def pager(p, html, url, get):
 
 
 def fetch(p, get):
-    recs, files, seen = [], [], set()
+    recs, files, seen, missed = [], [], set(), []
     for url in p["urls"]:
         r = get(url)
         if r is None or getattr(r, "status_code", 200) >= 400:
+            missed.append(url)
             continue
         html = r.text
         files.append(_esw.keep(MODULE, f"{p['host']}/{slug(url)}", r.content))
-        for rid, d in parse_page(p, html, url) + pager(p, html, url, get):
+        for rid, d in parse_page(p, html, url) + pager(p, html, url, get, missed):
             if rid not in seen:
                 seen.add(rid)
                 recs.append((rid, d))
-    return recs, files, "" if recs else "no rows"
+    return recs, files, ("no answer " + ", ".join(missed) if missed else "") if recs else "no rows"
