@@ -66,7 +66,7 @@ ROLES = [  # (role, header regex); first match wins
     ("address", r"address|office"),
 ]
 TITLE_TEHSIL = re.compile(r"(?i)^\s*(sub[\s-]*)?tehsil\s*[:\-]\s*(.+)$")
-VACANT = re.compile(r"(?i)^\s*(vacant|not available|n\.?a\.?|-+|nil)\b")
+VACANT = re.compile(r"(?i)^\s*(?:(?:vacant|not available)\b|(?:n\.?a\.?|-+|nil)\s*(?:\(|$))")     # not "N.A. Khan", "Na Ram", "-9419..."
 SERVICE = re.compile(r"(?i)\(?\b(ias|jkas|kas|hcs|pcs|ras)\b\)?")
 
 

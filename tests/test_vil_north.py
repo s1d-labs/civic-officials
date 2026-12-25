@@ -123,3 +123,14 @@ def test_up_gp_contacts_hathras():
     p = next(d for _, d in recs if d["role"] == "pradhan" and d["area"] == "AMOSI")
     assert p["elected"] is True and p["name"] == "SAROJ DEVI" and p["last_updated"] == "2026-08-04"
     assert not any(d["role"] == "rozgar" and d["area"] == "AMOSI" for _, d in recs)      # "NA" = nobody
+
+
+def test_rev_north_vacant_is_the_whole_cell():
+    m = rev
+    for t in ("Vacant", "vacant (charge Ram Lal)", "Not available", "N.A.", "NA", "n.a. (vacant)", "Nil", "-", "--"):
+        assert m.VACANT.match(t), t
+    for t in ("N.A. Khan", "Na Ram", "Nil Kamal", "-9419000000", "- 9419000000"):
+        assert not m.VACANT.match(t), t
+    assert m.row_fields(["-9419000000", "-"], {0: "phone", 1: "phone"})["phones"] == ["-9419000000"]
+    d = m.build({"name": "N.A. Khan", "post": "Patwari", "phones": ["9419000000"]}, {}, "", "")
+    assert d["name"] == "N.A. Khan" and not d.get("vacant")
