@@ -1,8 +1,8 @@
 """Madhya Pradesh: MLAs of the 16th MP Vidhan Sabha (2023-) from the assembly's district-wise member list
 (mpvidhansabha.nic.in/sadasyasuchi16vs.pdf, 33 pages, printed from frm_add_distwise.aspx on 2026-08-03; in Hindi only).
-The site answers from Germany too, but the item is india_only: the India pool servers have poppler's pdftotext, which reads
-this PDF's Nirmala UI text well; pypdf (the fallback on GitHub runners) loses most conjuncts (" ी" for "श्री"), so the reader
-refuses to read the PDF without pdftotext.
+The site answers from Germany too, but the item is india_only. poppler's pdftotext reads this PDF's Nirmala UI text well (the
+reader installs it on a GitHub runner); pypdf loses most conjuncts (" ी" for "श्री"), so the reader refuses to read the PDF
+without pdftotext.
 
 Layout: a district heading "जिला - श्योपुर", then per member a header line "श्री बाबू जन्डेल, इं.ने.कां. , 1-श्योपुर"
 (name, party, AC number - constituency), an optional post line (मंत्री, अध्यक्ष ...), then two columns: left = Bhopal address,
@@ -110,13 +110,14 @@ def parse(pages, url=URL):
 
 
 def fetch(p, get):
-    from dforms import _pdftext
+    from dforms import _pdfcells, _pdftext
     r = get(p["url"])
     if r is None:
         return [], [], "no answer"
     files = [_leg.keep(MODULE, "sadasyasuchi16vs", r.content, "pdf")]
     if r.content[:5] != b"%PDF-":
         return [], files, "not a pdf"
+    _pdfcells.ensure_poppler()
     pages, engine = _pdftext.layout_pages(r.content)
     if engine != "pdftotext":
         return [], files, "needs pdftotext: pypdf loses the Hindi conjuncts of this PDF"
