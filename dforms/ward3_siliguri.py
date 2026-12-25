@@ -130,11 +130,12 @@ def parse_pwd(html, url, wards_of_borough, seen):
 
 
 def fetch(p, get):
-    seen, recs, files, wards = set(), [], [], {}
+    seen, recs, files, wards, missed = set(), [], [], {}, []
     for n, path in BOROUGHS:
         url = BASE + path
         r = get(url)
         if r is None:
+            missed.append(f"borough {n}")
             continue
         files.append(_esw.keep(MODULE, f"borough-{ROMAN[n]}", r.content))
         got, w = parse_borough(r.text, n, url, seen)
@@ -144,6 +145,10 @@ def fetch(p, get):
     if r is not None:
         files.append(_esw.keep(MODULE, "pwd", r.content))
         recs += _ward.tag(parse_pwd(r.text, BASE + PWD, wards, seen), r, BASE + PWD, METHOD)
+    else:
+        missed.append("pwd")
     if not files:
         return [], [], "no answer"
+    if missed:
+        return recs, files, f"no answer from {', '.join(missed)}"
     return recs, files, "" if recs else "no officers found"

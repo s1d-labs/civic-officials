@@ -105,4 +105,4 @@ def fetch(p, get):
         if not got:
             why.append(f"no rows on {name}")
         recs += got
-    return recs, files, "; ".join(why) if not recs else ""
+    return recs, files, "; ".join(why)

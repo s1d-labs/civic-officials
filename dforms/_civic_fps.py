@@ -168,17 +168,21 @@ def sp_fetch(p, get, module, state):
     dists = [(str(p["dist_code"]), p.get("district", ""))] if p.get("dist_code") else sp_districts(get, base)
     if not dists:
         return [], [], "no district list"
-    recs, files = [], []
+    recs, files, missed = [], [], []
     for code, dname in dists:
         r = get(f"{base}/Epos_Spring/api/fpsdevicemapping/device", method="POST", data={"dist_code": code},
                 headers={"Content-Type": "application/x-www-form-urlencoded"})
         device = _json(r)
         if not isinstance(device, dict):
+            if r is None:
+                missed.append(dname or code)
             continue
         offices, raw = sp_offices(get, base, code)
         files.append(_esw.keep(module, f"device-{code}", r.content, "json"))
         files.append(_esw.keep(module, f"search-{code}", json.dumps(raw, ensure_ascii=False), "json"))
         recs += sp_parse(device, offices, module, state, base, code, dname, provenance.at(r, f"{base}/Epos_Spring/api/fpsdevicemapping/device"))
+    if missed:
+        return recs, files, f"no answer for {', '.join(missed)}"
     return recs, files, "" if recs else "no rows"
 
 
@@ -253,12 +257,15 @@ def jsp_fetch(p, get, module, state):
         dists = jsp_districts(page.text) if page is not None else []
     if not dists:
         return [], [], "no district list"
-    recs, files = [], []
+    recs, files, missed = [], [], []
     for code, dname in dists:
         r = get(f"{base}/fps_device.action", method="POST", data={"dist_code": code},
                 headers={"Content-Type": "application/x-www-form-urlencoded"})
         if r is None:
+            missed.append(dname or code)
             continue
         files.append(_esw.keep(module, f"device-{code}", r.content))
         recs += jsp_parse(r.text, module, state, base, code, dname, provenance.at(r, f"{base}/fps_device.action"))
+    if missed:
+        return recs, files, f"no answer for {', '.join(missed)}"
     return recs, files, "" if recs else "no rows"

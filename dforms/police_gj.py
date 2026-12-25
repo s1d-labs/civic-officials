@@ -108,7 +108,7 @@ def fetch(p, get):
         return [], [], "no answer"
     files = [gz(M, f"{unit}/orgchart.html", r.content)]
     base = url.split("CMS.aspx")[0]
-    recs = []
+    recs, missed = [], 0
     for did, text, _, parents in orgchart(r.text):
         lv = level(text)
         if not lv:
@@ -118,6 +118,7 @@ def fetch(p, get):
         x = get(durl)
         if x is None:
             provenance.skipped('skip: x is None')
+            missed += 1
             continue
         files.append(gz(M, f"{unit}/designation-{did}.html", x.content))
         c = contact(x.text)
@@ -129,4 +130,6 @@ def fetch(p, get):
                         post=desig, name=c["name"], phone=phones(mob, land), mobile=mob, landline=land, fax=phones(c["fax"]),
                         email=c["email"], address=re.sub(r"\s*,(\s*,)+", ",", c["address"] or "").strip(" ,"), subdivision=div, zone=zone, unit=unit,
                         district=p.get("district"), state="GJ", office_id=did, source=durl))
+    if missed:
+        return uniq(recs), files, f"{missed} designation pages did not answer"
     return uniq(recs), files, "" if recs else "no station posts in the org chart"

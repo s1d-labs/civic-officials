@@ -7,10 +7,12 @@ import pytest
 import councillors
 import directory
 from cforms import br, br_head, cp_gj, ka, pri_ka, pri_kl
-from dforms import (_esw, civic_health_in, court_dcourts, emerg_fire_dl, leg_od, leg_tg, police2n_dir, police3_cg, police_ar, police_pb,
+from dforms import (_civic_fps, _esw, civic_fps2_rj, civic_health_in, court_dcourts, emerg_fire_dl, health_ap_hmfw, health_br_shs,
+                    health_od_cdmo, leg_od, leg_tg, police2n_dir, police2s_kl, police2s_mh_old, police3_cg, police_ar, police_gj, police_pb,
                     police_s3waas, pri_br, pri_mp, pri_uk, psall_s3waas, sho_ka, st_ap_portal, st_br_police, st_div_pages,
                     st_div_s3waas, st_jk_gad, st_wb_police, sub2_ap, sub2_cg, sub2_mh_zp, sub4_kl_lsg, sub4_mp_jp, town3_od_wp, ulb2_as,
-                    ulb_as, ulb_kl, ward2n_pimprichinchwad, ward3_agra, water_dl)
+                    ulb_as, ulb_kl, ward2n_bhavnagar, ward2n_pimprichinchwad, ward3_agra, ward3_erode, ward3_prayagraj, ward3_siliguri,
+                    ward3_thoothukudi, water_dl)
 from esw_common import DATA, Answer
 
 
@@ -417,6 +419,11 @@ def test_town3_names_the_staff_page_without_an_answer():
     del pages[p["pages"][1]]
     recs, _, why = town3_od_wp.fetch(p, answers(pages))
     assert recs and why == f"no answer from {p['pages'][1]}"
+    # both staff pages are down and a link of the home page gives rows: that page is not the two missing ones
+    home = f'<a href="{p["url"].rstrip("/")}/officers-contact/">Officers</a>'.encode()
+    pages = {p["url"]: home, p["url"].rstrip("/") + "/officers-contact/": pages[p["pages"][0]]}
+    recs, _, why = town3_od_wp.fetch(dict(p, pages=p["pages"][:1]), answers(pages))
+    assert recs and why == f"no answer from {p['pages'][0]}"
 
 
 # ---- Punjab and Karnataka police
@@ -481,3 +488,66 @@ def test_sub2_mh_zp_names_the_pages_without_an_answer():
     pages = {url: html.replace(b"</body>", more + b"</body>"), url + "page/3/": b"<html></html>"}
     recs, files, why = sub2_mh_zp.fetch({"url": url, "district": "Yavatmal"}, answers(pages))
     assert recs and len(files) == 2 and why == f"no answer: {url}page/2/"
+
+
+# ---- readers with a fixed list of pages (or a pager) that left out a page without a word
+def body(name):
+    return (DATA / name).read_bytes()
+
+
+def test_health_lists_name_the_page_without_an_answer():
+    p = {"district_id": "28"}
+    recs, _, why = health_br_shs.fetch(p, answers({health_br_shs.BASE + health_br_shs.KINDS["district"]: body("gaps2/br_shs_district_28.html")}))
+    assert len(recs) == 16 and why == "block page 1: no answer"
+    recs, _, why = health_od_cdmo.fetch({}, answers({health_od_cdmo.URL: body("west/od_cdmo_p0.html")}))
+    assert recs and why == "page 1: no answer"
+    recs, _, why = health_ap_hmfw.fetch({}, answers({health_ap_hmfw.CONTACT: body("gaps2/ap_hmfw_contact.html")}))
+    assert recs and why == "no answer from csms"
+
+
+def test_police_lists_name_the_pages_without_an_answer(monkeypatch):
+    rec = [("dept:x:1", {"name": "A", "area": "X"})]
+    monkeypatch.setitem(police2s_kl.PARSE, "cards", lambda html, u, p: [(f"dept:x:{u}", {"name": u})])
+    recs, _, why = police2s_kl.fetch({"url": "https://x/a"}, answers({"https://x/a": b'<a href="?page=2">2</a><a href="?page=3">3</a>',
+                                                                      "https://x/a?page=3": b"<html>"}))
+    assert len(recs) == 2 and why == "no answer from page 2"
+    base = "https://hingolipolice.gov.in/"
+    monkeypatch.setattr(police2s_mh_old, "hingoli_stations", lambda h, u: [base + "1", base + "2"])
+    monkeypatch.setattr(police2s_mh_old, "hingoli_station", lambda h, p, r, u: rec)
+    recs, _, why = police2s_mh_old.fetch({"url": base + "en/about/police-station-incharge"}, answers({base + "PoliceStation": b"-", base + "2": b"-"}))
+    assert recs and why == "1 of 2 station pages did not answer"
+    org = police_gj.ORG.format(u="cpahmedabad")
+    one = org.split("CMS.aspx")[0] + "CMS.aspx?orgchart=true&designation_id=1852"
+    recs, _, why = police_gj.fetch({"unit": "cpahmedabad"}, answers({org: body("police_gj_ahd_org.html"), one: body("police_gj_ahd_1852.html")}))
+    assert len(recs) == 1 and why.endswith("designation pages did not answer")
+
+
+def test_shop_lists_name_the_district_without_an_answer(monkeypatch):
+    def get(url, method="GET", data=None, headers=None):
+        return None if "2" in (data or {}).values() else Answer(b"{}", url)
+    monkeypatch.setattr(_civic_fps, "jsp_districts", lambda h: [("1", "A"), ("2", "B")])
+    monkeypatch.setattr(_civic_fps, "sp_districts", lambda g, b: [("1", "A"), ("2", "B")])
+    monkeypatch.setattr(civic_fps2_rj, "districts", lambda h: [("1", "A"), ("2", "B")])
+    monkeypatch.setattr(civic_fps2_rj, "form_fields", lambda h: {"__VIEWSTATE": "x"})
+    for fetch in (_civic_fps.jsp_fetch, _civic_fps.sp_fetch):
+        assert fetch({"url": "https://x"}, get, "x", "MP")[2] == "no answer for B"
+    assert civic_fps2_rj.fetch({"url": "https://x"}, get)[2] == "no answer for B"
+
+
+@pytest.mark.parametrize("m, parser, p, pages, missing", [
+    (ward3_erode, "parse", {"pages": ["https://x/a/", "https://x/b/"]}, ["https://x/a/"], "https://x/b/"),
+    (ward3_prayagraj, "parse", {}, [ward3_prayagraj.url(n) for n in ward3_prayagraj.PAGES if n != "zone_wards"], "zone_wards"),
+    (ward3_thoothukudi, "parse", {}, [ward3_thoothukudi.URL, ward3_thoothukudi.SAN_URL], "wards"),
+    (ward3_siliguri, None, {}, [ward3_siliguri.BASE + x for _, x in ward3_siliguri.BOROUGHS], "pwd")])
+def test_ward_offices_name_the_page_without_an_answer(m, parser, p, pages, missing, monkeypatch):
+    if parser:
+        monkeypatch.setattr(m, parser, lambda *a: ([], []) if m is ward3_prayagraj else [])
+    assert m.fetch(p, answers({u: b"<html></html>" for u in pages}))[2] == f"no answer from {missing}"
+
+
+def test_bhavnagar_ward_offices_name_the_page_without_an_answer(monkeypatch):
+    monkeypatch.setitem(ward2n_bhavnagar.PARSERS, "drainage-ward-offices", lambda h, p, seen: [("dept:x:1", {})])
+    p = {"page": "drainage-ward-offices", "url": "https://x/d"}
+    pages = {"https://x/d": b'<a href="?page=2">2</a><a href="?page=3">3</a>', "https://x/d?page=3": b"-"}
+    recs, _, why = ward2n_bhavnagar.fetch(p, answers(pages))
+    assert len(recs) == 2 and why == "no answer from page 2"

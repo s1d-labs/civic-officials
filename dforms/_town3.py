@@ -182,10 +182,8 @@ def fetch(module, p, get, rows=None):
             for u in links(home.text, p["url"]):
                 if n[0] >= 3:
                     break
-                if u not in p.get("pages", []):
-                    read(u)
-        if recs:                  # the links of the home page gave the staff instead
-            missed = []
+                if u not in p.get("pages", []) and read(u) is not None:       # a known page under its www. address: not missing
+                    missed = [m for m in missed if urlparse(m)[2:5] != urlparse(u)[2:5]]
     if not n[1]:
         return [], [], "no answer"
     if missed:

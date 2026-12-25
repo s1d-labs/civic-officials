@@ -364,13 +364,16 @@ def _list(p, get, files, list_url, finder, parse, tag, limit=40):
     urls = finder(r.text, list_url)
     if not urls:
         return [], "no station list on the page"
-    recs = []
+    recs, missed = [], 0
     for u in urls[:limit]:
         x = get(u)
         if x is None:
+            missed += 1
             continue
         files.append(gz(M, f"{tag}-{slug(u.rsplit('/', 1)[-1])}"[:90] + ".html", x.content))
         recs += parse(x.text, p, x, u)
+    if missed:
+        return recs, f"{missed} of {len(urls[:limit])} station pages did not answer"
     return recs, "" if recs else f"no officer on {len(urls)} station pages"
 
 
@@ -408,4 +411,4 @@ def fetch(p, get, first=None):
     recs = uniq(recs)
     for _, d in recs:
         d["layout"] = "old site"
-    return recs, files, "" if recs else (why or "no officers")
+    return recs, files, why or ("" if recs else "no officers")

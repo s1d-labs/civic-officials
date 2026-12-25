@@ -87,4 +87,4 @@ def fetch(p, get):
         if rid not in seen:
             seen.add(rid)
             out.append((rid, d))
-    return out, files, "" if out else (why or "no rows")
+    return out, files, why or ("" if out else "no rows")
