@@ -197,6 +197,7 @@ per thread. `HubClient` is thread-safe for `record`, `metric`, `failure`, `uploa
 ### Testing
 
 - **Parsing**: keep `parse()` pure and test it with saved pages (`tests/test_parse.py`, pages in `tests/pages/`); `python -m pytest tests`.
+  The tests need poppler (`pdftotext`, `pdftoppm`); without it the run stops at the start and says so.
 - **One page, no hub**: `python crawl.py --local <url>` (template) fetches a page and prints the records.
 - **Against the hub's API**: `scrape-check` (from `scrape-hub-client` ≥ 0.5, `pip install "scrape-hub-client @ git+https://github.com/s1d-labs/runner@main#subdirectory=sdk"`).
   It runs `setup_family.py` and one task against `scrape_hub_client.testhub.TestHub`, a local stand-in that answers the same runner API
@@ -207,7 +208,8 @@ per thread. `HubClient` is thread-safe for `record`, `metric`, `failure`, `uploa
   registered), health checks, and for each run: exits on its own with code 0, starts a run, waits while paused (an empty claim while
   `paused` is not the end of the queue), claims all N items, completes every claimed item, ≥ 1 done, records stored, `n_http` and
   `t_http_s` reported, run closed as finished, no call rejected; then the rerun stores the same record ids. Output in `.scrape-check/`.
-- **CI**: `.github/workflows/check.yml` (template) runs the parsing tests and `scrape-check --items 2` on every push.
+- **CI**: `.github/workflows/check.yml` (template) runs the parsing tests and `scrape-check --items 2` on every pull request and
+  every push to `main`. For a branch without a pull request: Actions -> check -> Run workflow.
 - **First pool run**: seed 3-5 items, run setup, and watch scrape.s1d.me → Runs before seeding the rest.
 
 ### Common pitfalls

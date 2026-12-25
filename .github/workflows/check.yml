@@ -31,7 +31,7 @@ jobs:
           python3 -c "import json; [print(c) for c in json.load(open('scrape.json')).get('setup', [])]" | grep -v "requirements.txt" | while IFS= read -r cmd; do bash -c "$cmd"; done
       - name: Test tools (poppler-utils for the PDF readers, pytest-xdist)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          sudo apt-get install -y -qq poppler-utils || { sudo apt-get update -qq; sudo apt-get install -y -qq poppler-utils; }
           pdftotext -v && pdftoppm -v
           pip install -q pytest-xdist
       - name: Parsing tests
