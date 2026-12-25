@@ -1,0 +1,104 @@
+"""An item whose reader gives records and also a reason ("9 of 21 offices", "GP page 5: no answer") is partial: the records are stored, the
+item is tried again, and after its last attempt it ends "done" with the reason in the failures (2026-12-25: it ended "done" at once)."""
+import json
+import zlib
+
+import pytest
+
+import councillors
+
+PROJECT = "civic-officials-test"
+
+
+@pytest.fixture
+def work(tmp_path, monkeypatch):
+    """work(run, **payload) -> (queue item, records, failure reasons, attempts used) after the pool loop, on the local stand-in hub."""
+    import scrape_hub_client
+    from scrape_hub_client.testhub import TestHub
+    hub = TestHub(store_dir=tmp_path / "up")
+    hub.start()
+    for k, v in {"SCRAPE_HUB_URL": hub.url, "SCRAPE_HUB_TOKEN": "x", "SCRAPE_POOL_PROJECT": PROJECT, "SCRAPE_MAX_HOURS": "1"}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("ARCHIVE_FIRST", raising=False)
+    monkeypatch.setattr(scrape_hub_client, "HUB_URL", hub.url, raising=False)
+    monkeypatch.setattr(councillors.time, "sleep", lambda s: None)
+    monkeypatch.setattr(councillors, "stop", councillors.stop)      # main() may replace it
+    failures = []
+    monkeypatch.setattr(scrape_hub_client.HubClient, "failure", lambda self, kind, key, reason="", **k: failures.append(reason))
+    monkeypatch.setattr(scrape_hub_client.HubClient, "clear_failure", lambda self, kind, key: failures.append(f"cleared {kind} {key}"))
+
+    def go(run, **payload):
+        item = {"key": "a-1", "payload": {"reader": "t", "url": "http://a.test/", **payload}, "status": "pending", "attempts": 0,
+                "fetched": 0, "error": "", "partition_id": zlib.crc32(b"a-1") % 1_000_000, "order": 0}
+        hub.state["projects"][PROJECT] = {"settings": {}}
+        hub.state["queue"][PROJECT] = {"a-1": item}
+        tries = []
+
+        def run_fn(it, get):
+            tries.append(it["attempts"])
+            return run(len(tries))
+        for _ in range(8):      # one worker after the other, as the pool starts them; each ends when nothing is left to claim
+            councillors.main(run_fn, "depts")
+            if item["status"] == "done":
+                break
+            item["status"] = "pending"      # the stand-in hub does not hand failed items out again; the real one does, after 3 minutes
+        return item, json.dumps(hub.state["records"].get(PROJECT, {}), default=str), failures, tries
+    yield go
+    hub.stop()
+
+
+def offices(n):
+    return [(f"t:{i}", {"type": "dept_office", "name": f"Office {i}"}) for i in range(n)]
+
+
+def test_partial_item_is_tried_again_until_complete(work):
+    q, recs, failures, tries = work(lambda n: (offices(2), [], "only 2 of 3 offices") if n == 1 else (offices(3), [], ""))
+    assert tries == [1, 2] and failures == ["only 2 of 3 offices", "cleared depts a-1"]
+    assert q["status"] == "done" and q["fetched"] == 3 and "Office 2" in recs
+
+
+def test_item_that_is_never_complete_ends_after_its_attempts(work):
+    q, recs, failures, tries = work(lambda n: (offices(2), [], "only 2 of 3 offices"))
+    assert tries == [1, 2, 3] and q["status"] == "done" and q["fetched"] == 2 and "Office 1" in recs
+    assert q["error"] == "partial after 3 attempts: only 2 of 3 offices"
+    assert failures == ["only 2 of 3 offices"] * 2 + ["partial after 3 attempts: only 2 of 3 offices"]
+
+
+def test_one_attempt_item_is_not_fetched_twice(work):
+    q, _, failures, tries = work(lambda n: (offices(2), [], "only 2 of 3 offices"), max_attempts=1)
+    assert tries == [1] and q["status"] == "done" and q["fetched"] == 2 and failures == ["partial after 1 attempts: only 2 of 3 offices"]
+
+
+def test_records_of_a_partial_attempt_stay_counted(work):
+    q, recs, failures, tries = work(lambda n: (offices(2), [], "only 2 of 3 offices") if n == 1 else ([], [], "no answer"))
+    assert tries == [1, 2, 3] and q["status"] == "done" and q["fetched"] == 2 and "Office 1" in recs
+    assert failures[-1] == "gave up after 3 attempts"
+
+
+def test_kl_body_names_the_member_pages_it_did_not_read():
+    class Resp:
+        def __init__(self, text):
+            self.text, self.content, self.url = text, text.encode(), "http://a.test/"
+            self.status_code, self.headers = 200, {}
+
+    base = "http://a.test/public/wyrw/1"
+    table = "<table>" + "".join(f'<tr><td>{i}</td><td><a href="/public/wyr/view/{i}">x</a></td></tr>' for i in (1, 2, 3)) + "</table>"
+    pages = {base: table, **{f"http://a.test/public/wyr/view/{i}": "<p>Ward Number / Name</p><p>Ward No. %d (A)</p>" % i for i in (1, 3)}}
+    recs, _, why = councillors.kl_body({"url": base, "lb_id": "1"}, lambda u, **k: Resp(pages[u]) if u in pages else None)
+    assert len(recs) == 2 and why == "1 of 3 member pages were not read"
+
+
+def test_kl_body_keeps_the_record_ids_when_a_member_page_is_missing():
+    class Resp:
+        def __init__(self, text):
+            self.text, self.content, self.url = text, text.encode(), "http://a.test/"
+            self.status_code, self.headers = 200, {}
+
+    base = "http://a.test/public/wyrw/1"
+    table = "<table>" + "".join(f'<tr><td>{i}</td><td><a href="/public/wyr/view/{i}">x</a></td></tr>' for i in (1, 2, 3)) + "</table>"
+    pages = {base: table, **{f"http://a.test/public/wyr/view/{i}": "<p>no ward label</p>" for i in (1, 2, 3)}}
+
+    def ids(missing=""):
+        return [rid for rid, _ in councillors.kl_body({"url": base, "lb_id": "1"}, lambda u, **k: None if u == missing else Resp(pages[u]))[0]]
+    assert ids() == ["councillor:KL:1:0", "councillor:KL:1:1", "councillor:KL:1:2"]
+    assert ids("http://a.test/public/wyr/view/2") == ["councillor:KL:1:0", "councillor:KL:1:2"]

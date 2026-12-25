@@ -27,6 +27,8 @@ import time
 
 import requests
 
+from save_item import Saver
+
 DPI = 300
 stop = False
 _reader = {}
@@ -197,6 +199,7 @@ def main():
     hub = HubClient(project, job_index=int(os.environ.get("SCRAPE_JOB_INDEX", 0)), total_jobs=int(os.environ.get("SCRAPE_TOTAL_JOBS", 1)))
     signal.signal(signal.SIGINT, on_signal)
     signal.signal(signal.SIGTERM, on_signal)
+    saver = Saver(hub, "ocr2", deadline, lambda: stop)
     try:
         while time.time() < deadline and not stop:
             if hub.settings.get("paused"):
@@ -228,20 +231,12 @@ def main():
             except Exception as e:  # noqa: BLE001
                 recs, why = [], f"{type(e).__name__}: {e}"[:200]
             hub.metric("pages_read", len(recs))
-            for attempt in range(5):
-                try:
-                    for rid, data in recs:
-                        hub.record(rid, data)
-                    if not recs or (why and stop):
-                        hub.failure("ocr2", item["key"], why or "stopped", doc=p.get("doc"))
-                        hub.complete([item["key"]], "failed", error=(why or "stopped")[:200])
-                    elif len(recs) < len(p["pages"]):
-                        hub.complete([item["key"]], "failed", error="stopped before the last page")
-                    else:
-                        hub.complete([item["key"]], "done", fetched=len(recs))
-                    break
-                except requests.RequestException:
-                    time.sleep(30 * (attempt + 1))
+            if not recs or (why and stop):
+                saver.save(item, recs, [], "failed", (why or "stopped")[:200], doc=p.get("doc"))
+            elif len(recs) < len(p["pages"]):
+                saver.save(item, recs, [], "failed", "stopped before the last page", doc=p.get("doc"))
+            else:
+                saver.save(item, recs, [], "done", fetched=len(recs), doc=p.get("doc"))
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])

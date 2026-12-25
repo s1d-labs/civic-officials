@@ -26,6 +26,7 @@ import provenance
 
 from forms import aspnet
 from officials import normalise, tables
+from save_item import Saver
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; s1d-labs public records; +https://labs.s1d.me)"}
 PLAIN_UA = "s1d-labs-public-records/1.0 (+https://labs.s1d.me)"
@@ -195,6 +196,7 @@ def main():
     get.hub = hub      # readers that keep their files in the bucket (forms/blo2_ocr.py) read them back through the hub
     get.trail = trail  # forms/*.py readers use their own session: run_form hooks it into the trail
 
+    saver = Saver(hub, "blo", deadline, lambda: stop)
     try:
         while time.time() < deadline and not stop:
             if hub.settings.get("paused"):
@@ -219,20 +221,11 @@ def main():
                 recs, files, why = [], [], f"{type(e).__name__}: {e}"[:200]
             n_data = len(recs)
             recs, files = trail.finish(recs, files, reader_method(item["payload"]))
-            for attempt in range(5):
-                try:
-                    for i in range(0, len(files), 100):      # source copies can make many files: links in chunks
-                        hub.upload_many(files[i:i + 100])
-                    for rid, data in recs:
-                        hub.record(rid, data)
-                    if why and not n_data:
-                        hub.failure("blo", item["key"], why, url=item["payload"].get("url", ""))
-                        hub.complete([item["key"]], "failed", error=why)
-                    else:
-                        hub.complete([item["key"]], "done", fetched=n_data)
-                    break
-                except requests.RequestException:  # same item again after a pause; records are keyed, so a repeat is harmless
-                    time.sleep(30 * (attempt + 1))
+            url = item["payload"].get("url", "")
+            if why and not n_data:
+                saver.save(item, recs, files, "failed", why, url=url)
+            else:
+                saver.save(item, recs, files, "done", fetched=n_data, url=url)
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])

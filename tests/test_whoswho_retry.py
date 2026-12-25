@@ -59,7 +59,7 @@ def test_no_claimable_item_is_left_when_every_site_is_down(monkeypatch, project)
         visits.append(self.item["key"])
         return False, "ConnectTimeout"
 
-    client = types.SimpleNamespace(HubClient=lambda *a, **k: hub, stop_flag=threading.Event)
+    client = types.SimpleNamespace(HubClient=lambda *a, **k: hub, HubRejected=RuntimeError, stop_flag=threading.Event)
     monkeypatch.setitem(sys.modules, "scrape_hub_client", client)
     monkeypatch.setenv("SCRAPE_POOL_PROJECT", project)
     monkeypatch.setattr(whoswho.Site, "run", down)
