@@ -588,7 +588,10 @@ def test_nationalist_congress_party_is_not_the_congress():
     assert [gj.party_of(t) for t in ("રાષ્ટ્રવાદી કોંગ્રેસ પાર્ટી", "નેશનાલિસ્ટ કોંગ્રેસ પાર્ટી", "ઈન્ડિયન નેશનલ કોંગ્રેસ", "રાષ્ટ્રીય કોંગ્રેસ")] == \
         ["NCP", "NCP", "INC", "INC"]
     assert cw_mp.party_of("राष्ट्रवादी कांग्रेस पार्टी") == "NCP" and cw_mp.party_of("इंडियन नेशनल कांग्रेस") == "INC"
-    assert cn_up.party("राष्ट्रवादी कांग्रेस पार्टी") == "Nationalist Congress Party"
+    assert cw_mp.party_of("नेशनलिस्ट कांग्रेस पार्टी") == "NCP" and cw_mp.party_of("इण्डियन नेशनल काँग्रेस") == "INC"
+    assert {cn_up.party(t) for t in ("राष्ट्रवादी कांग्रेस पार्टी", "नेशनलिस्ट कांग्रेस पार्टी")} == {"Nationalist Congress Party"}
+    assert cn_up.party("इंडियन नेशनल कांग्रेस") == "Indian National Congress"
+    assert cn_up.party("राष्ट्रवादी विकास पार्टी") == "राष्ट्रवादी विकास पार्टी"          # another party: as printed
     assert [m.party("NATIONALIST CONGRESS PARTY") for m in (cn_hr, dl)] == ["Nationalist Congress Party"] * 2
     assert [m.party("INDIAN NATIONAL CONGRESS") for m in (cn_hr, dl)] == ["Indian National Congress"] * 2
     assert [ce_nl.party(t) for t in ("Nationalist Congress Party", "NCP", "Indian National Congress")] == ["NCP", "NCP", "INC"]
