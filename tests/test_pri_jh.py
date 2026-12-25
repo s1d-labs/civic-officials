@@ -41,6 +41,15 @@ def test_rows_to_records():
     assert d["pri:pri_jh:koderma:gp:6-10:w1"]["body_name_regional"] == "मरकच्चो उत्तरी"
 
 
+def test_ids_of_two_ocr_items_of_a_district():
+    """Members without a readable constituency number had one id for every 10-page item, and the hub keeps the last."""
+    def item(page, place):
+        cells = ["विजय साव", "जिला परिषद सदस्य", "अनारक्षित", "अन्य", place]
+        return [rid for rid, _ in M.build(M.page_records([{"cells": cells, "row": n} for n in (4, 5)], P, page))]
+    assert item(3, "VI कोडरमा") == ["pri:pri_jh:koderma:zp:row:p3r4", "pri:pri_jh:koderma:zp:row:p3r5"]
+    assert item(12, "VI कोडरमा-(1)") == ["pri:pri_jh:koderma:zp:1", "pri:pri_jh:koderma:zp:1:p12r5"]
+
+
 def test_post_words():
     assert M.post_of("मुखिया") == ("gp", "head", "Mukhiya")
     assert M.post_of("पंचायत समिति सदस्य")[0] == "ps" and M.post_of("जिला परिषद सदस्य")[0] == "zp"
