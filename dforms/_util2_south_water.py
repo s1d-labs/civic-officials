@@ -59,7 +59,7 @@ def last_updated(soup):
 
 def clean_name(s):
     s = re.sub(r"\s*,\s*$", "", _esw.clean(s))
-    s = re.sub(r"^(Sri|Smt|Kum|Dr|Shri|Thiru)\s*[.,]?\s*", lambda m: m.group(1) + ". ", s)
+    s = re.sub(r"^(Sri|Smt|Kum|Dr|Shri|Thiru)(?:\s*[.,]\s*|\s+)", lambda m: m.group(1) + ". ", s)
     return re.sub(r"\s+,", ",", s).strip(" ,.")
 
 
@@ -139,7 +139,7 @@ def parse_page(html, url, module, state, district, wing, extra=None):
             if not re.search(r"(?i)engineer|officer", t):         # "Contact No.…" on its own line: the post is on the line above
                 prev = [_esw.clean(x) for x in lines[max(0, i - 3):i] if _esw.clean(x)]
                 ctx = (prev[-1] + ", " + t) if prev else t
-            m = re.match(r"(?i)\s*(?:sri|smt|kum|dr)?\.?\s*(.*?(?:engineer|officer)[^,]*)\s*,\s*(.*?)\s*,?\s*(?:contact|ph|cell|mobile|mob)", ctx)
+            m = re.match(r"(?i)\s*(?:(?:sri|smt|kum|dr)[.\s])?[.\s]*(.*?(?:engineer|officer)[^,]*)\s*,\s*(.*?)\s*,?\s*(?:contact|ph|cell|mobile|mob)", ctx)
             if not m:
                 provenance.skip_line(line, 'skip: not m')
                 continue

@@ -174,7 +174,7 @@ def records(content, url, level, source_page=None):
             dist_l = LGD["districts"].get(t.get("dist", ""), {})
             blk_l = LGD["blocks"].get(f"{t.get('dist', '')}|{t.get('jp', '')}", {})
             lgd = dist_l.get("lgd") if level == "zp" else blk_l.get("lgd")
-            name = re.sub(r"^(श्रीमती|श्रीमति|श्री|सुश्री|कु\.)\s*", "", t["name"])
+            name = re.sub(r"^(श्रीमती|श्रीमति|श्री(?=[\s.]|$)|सुश्री|कु\.)\s*", "", t["name"])
             out.append(_pri.record(
                 MODULE, key, state="CG", level=level, role="member", post=post, post_regional=post_reg,
                 name=t["name"], name_plain=name if name != t["name"] else "", father_name=t.get("father"), address=t.get("addr"),

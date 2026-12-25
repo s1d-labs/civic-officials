@@ -162,3 +162,18 @@ def test_rj_jankalyan_keeps_full_date_of_birth():
     recs, _ = m.parse(d, _rj_payload("barmer"))
     got = [x for _, x in recs if x.get("date_of_birth")]
     assert got and got[0]["date_of_birth"] == "1972-05-24" and got[0]["birth_year"] == "1972"
+
+
+def test_honorific_is_cut_only_as_a_word():
+    """A name that begins with the letters of an honorific stays whole: श्रीकांत was stored as कांत."""
+    from cforms import cp_gj, pri_mh, tn_heads
+    from dforms import sub4_tr, ulb_uk, ward2n_kota, ward2s_shillong
+    assert pri_mh.plain_name("Shri. Shrikant Patil") == "Shrikant Patil" and pri_mh.plain_name("Mrunal Mane") == "Mrunal Mane"
+    assert pri_mh.plain_name("Mr.A. B. Rao") == "A. B. Rao" and pri_mh.plain_name("श्रीमती सुनीता") == "सुनीता"
+    assert cp_gj.name_of("શ્રી શ્રીકાંત પટેલ", gu=True) == "શ્રીકાંત પટેલ" and cp_gj.name_of("શ્રીમતી ગીતા", gu=True) == "ગીતા"
+    assert tn_heads.name_clean("திருநாவுக்கரசு") == "திருநாவுக்கரசு" and tn_heads.name_clean("திரு. ராஜா") == "ராஜா"
+    assert tn_heads.name_clean("திருமதி கலா") == "கலா" and tn_heads.name_clean("Thiru.K. Rajan") == "K. Rajan"
+    assert sub4_tr.person("Drupad Das")[0] == "Drupad Das" and sub4_tr.person("Dr. R. Das")[0] == "R. Das"
+    assert ward2s_shillong._name("Kumar Lama") == "Kumar Lama" and ward2s_shillong._name("Smti. A. Lama") == "A. Lama"
+    for rx in (ulb_uk.HONORIFIC, ward2n_kota.HONOR):
+        assert rx.sub("", "श्रीकांत शर्मा") == "श्रीकांत शर्मा" and rx.sub("", "श्री राम") == "राम" and rx.sub("", "श्री") == ""

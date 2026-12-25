@@ -40,7 +40,7 @@ def items(get=None):
 
 
 def _name(s):
-    return re.sub(r"^(Shri|Smti|Kum|Smt|Sri)\.?\s*", "", _esw.clean(s)).strip()
+    return re.sub(r"^(Shri|Smti|Kum|Smt|Sri)(?:\.\s*|\s+)", "", _esw.clean(s)).strip()
 
 
 def parse(html, p):

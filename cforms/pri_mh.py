@@ -81,7 +81,7 @@ def plain_name(s):
     """The name without the honorifics मा. / श्री. / श्रीम. / Shri / Smt (the written form stays in name_as_written)."""
     t = " ".join((s or "").split())
     for _ in range(3):
-        t = re.sub(r"^(मा\.|मा\s|श्रीमती|श्रीम\.|श्री\.|सौ\.|डॉ\.|कु\.|shri\.?|smt\.?|mr\.?|mrs\.?|ms\.?)\s*", "", t, flags=re.I)
+        t = re.sub(r"^(मा\.|मा\s|श्रीमती|श्रीम\.|श्री\.|सौ\.|डॉ\.|कु\.|(?:shri|smt|mr|mrs|ms)(?:\.|\s|$))\s*", "", t, flags=re.I)
     return t.strip()
 
 

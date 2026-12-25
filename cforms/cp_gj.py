@@ -30,7 +30,7 @@ from cforms.cp_common import clean, phones, record, slug, useful, ward_no
 METHOD = "html page (cards, script arguments, detail forms) or pdf text (pypdf layout), by payload layout"     # source trail (provenance.py): how this reader reads its sources
 
 TITLE = re.compile(r"^(shri|shree|smt|mr|mrs|ms|dr|shrimati)\.?\s+", re.I)
-GU_TITLE = re.compile(r"^(શ્રીમતી|શ્રી|ર્ડો\.|ડો\.|ડૉ\.)\s*")
+GU_TITLE = re.compile(r"^(શ્રીમતી|શ્રી(?=[\s.]|$)|ર્ડો\.|ડો\.|ડૉ\.)\s*")
 
 
 def name_of(s, gu=False):

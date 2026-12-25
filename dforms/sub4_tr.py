@@ -53,7 +53,7 @@ SUBDIVS = {'amarpur': ('6695', '654'), 'ambassa': ('6697', '269'), 'belonia': ('
            'kumarghat': ('6694', '655'), 'longtharaivalley': ('6692', '269'), 'ltvalley': ('6692', '269'),
            'mohanpur': ('6689', '272'), 'panisagar': ('6678', '270'), 'sabroom': ('6688', '271'), 'sadar': ('6696', '272'),
            'santirbazar': ('6683', '271'), 'sonamura': ('6680', '653'), 'teliamura': ('6698', '652'), 'udaipur': ('6693', '654')}
-NAME = re.compile(r"^((?:Shri|Smt|Sri|Ms|Mr|Mrs|Dr|Kumari)\.?\s*)", re.I)
+NAME = re.compile(r"^((?:Shri|Smt|Sri|Ms|Mr|Mrs|Dr|Kumari)(?:\.\s*|\s+))", re.I)
 
 
 def items(get=None):

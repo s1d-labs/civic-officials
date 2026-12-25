@@ -36,7 +36,7 @@ EO_PDF = "https://cdnbbsr.s3waas.gov.in/s38208974663db80265e9bfe7b222dcb18/uploa
 EMAIL_PDF = "https://cdnbbsr.s3waas.gov.in/s38208974663db80265e9bfe7b222dcb18/uploads/2026/08/202608051632633803.pdf"
 TYPE = re.compile(r"^(नगर\s*(?:निगम|पालिका\s*परिषद|पा0\s*परिषद|पंचायत))\s*[,]?\s*")
 KIND = {"नगर निगम": "nn", "नगर पालिका परिषद": "npp", "नगर पंचायत": "np"}
-HONORIFIC = re.compile(r"^(?:श्रीमती|श्रीमति|सुश्री|श्री|कु0|कुमारी)\s*")
+HONORIFIC = re.compile(r"^(?:श्रीमती|श्रीमति|सुश्री|श्री(?=[\s.]|$)|कु0|कुमारी(?=[\s.]|$))\s*")
 MOBILE = re.compile(r"(?<!\d)[6-9]\d{9}(?!\d)")
 _LGD = None
 
