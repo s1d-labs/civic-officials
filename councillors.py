@@ -203,7 +203,7 @@ def main(run_fn=None, task="councillors"):
     s.headers.update(HEADERS)
     af = archive_first.from_env()        # ARCHIVE_FIRST=1 + read key in the project env: saved copy before the live site
     live_only = [af is None]
-    trail = provenance.Trail(task, project, getattr(hub, "run_id", ""))     # source trail: every response read, copied once
+    trail = provenance.Trail(task, project, getattr(hub, "run_id", ""), getattr(hub, "known", None))     # source trail: every response read, copied once
 
     def get(url, method="GET", data=None, headers=None):
         if not live_only[0] and archive_first.plain_get(method, data, headers):

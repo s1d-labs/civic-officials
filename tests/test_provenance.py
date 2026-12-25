@@ -43,6 +43,38 @@ def test_one_source_copied_once_and_records_annotated():
     assert recs2[0][1]["src"]["sha256"] == sha
 
 
+def read_pages(known, *bodies):
+    """One item that read these pages: (src: record ids, uploaded paths, the trail's sources, their hashes)."""
+    t = provenance.Trail("depts", "p", known=known)
+    t.begin({"key": "k", "payload": {}}, "r")
+    for i, b in enumerate(bodies):
+        t.note(resp(b, f"https://a.gov.in/{i}"), f"https://a.gov.in/{i}")
+    recs, files = t.finish([], [])
+    return [rid for rid, _ in recs[:-1]], [f[0] for f in files], recs[-1][1]["sources"], [hashlib.sha256(b).hexdigest() for b in bodies]
+
+
+def test_copy_of_an_earlier_run_is_not_uploaded_again():
+    calls, old = [], "src:" + hashlib.sha256(b"old").hexdigest()
+
+    def known(ids):
+        calls.append(ids)
+        return [i for i in ids if i == old]
+    ids, files, sources, shas = read_pages(known, b"old", b"new 1", b"new 2")
+    assert ids == [f"src:{h}" for h in shas[1:]] and files == [f"sources/{h[:2]}/{h}.html.gz" for h in shas[1:]]
+    assert len(calls) == 1 and sorted(calls[0]) == sorted(f"src:{h}" for h in shas)      # one question for the whole item
+    assert [s["copy"] for s in sources] == [{"bucket": f"sources/{h[:2]}/{h}.html.gz"} for h in shas]      # the trail keeps all
+
+
+def test_copies_are_uploaded_when_the_hub_cannot_say_or_recopy_is_set(monkeypatch):
+    def broken(ids):
+        raise RuntimeError("hub: 503")
+    ids, files, _, _ = read_pages(broken, b"a", b"b")
+    assert len(ids) == len(files) == 2
+    monkeypatch.setenv("RECOPY_SOURCES", "1")
+    ids, files, _, _ = read_pages(lambda ids: ids, b"a", b"b")
+    assert len(ids) == len(files) == 2
+
+
 def test_several_sources_reader_names_its_source_and_position():
     t = provenance.Trail("councillors", "p")
     t.begin({"key": "k", "payload": {}}, "cforms.tn_text")

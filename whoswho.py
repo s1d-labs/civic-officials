@@ -234,7 +234,7 @@ def main():
     def worker():
         s = requests.Session()
         s.headers.update(HEADERS)
-        trail = provenance.Trail("whoswho", project, getattr(hub, "run_id", ""))     # one per thread
+        trail = provenance.Trail("whoswho", project, getattr(hub, "run_id", ""), getattr(hub, "known", None))     # one per thread
         while time.time() < deadline and not stop:
             with lock:
                 if hub.settings.get("paused"):
