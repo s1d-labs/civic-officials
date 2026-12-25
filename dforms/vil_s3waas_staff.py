@@ -454,18 +454,22 @@ def fetch(p, get):
     pages = [(p["url"], "home", r)]
     for u, t in menu_links(r.text, p["url"])[:MAX_PAGES]:
         a = get(u)
-        if a is not None and a.content[:5] != b"%PDF-":
+        if a is None:
+            notes.append(u)
+        elif a.content[:5] != b"%PDF-":
             pages.append((u, t, a))
     nfile = 0
     for u, t, a in pages:
         html = a.text
         if u != p["url"]:
+            # all_rows: the words of the revenue layer know VROs, but not panchayat secretaries or secretariat staff
             for rid, d in _field.records(MODULE, _field.html_rows(html), dict(p, tag=_esw.slug(urlparse(u).path)[-50:] or "page",
-                                                                               layer_key="revenue", all_rows=False,
+                                                                               layer_key="revenue", all_rows=True,
                                                                                dept="rural_development"), u):
                 pp = post_of(d.get("post") or "", d.get("caption") or "", " ".join(d.get("table_row") or {}))
-                if pp and re.search(r"(?i)secretar|v\.?r\.?o|v\.?r\.?a|sachivala|assistant", " ".join(
-                        [d.get("post") or "", d.get("caption") or ""] + list(d.get("table_row") or {}))):
+                words = " ".join([d.get("post") or "", d.get("caption") or ""] + list(d.get("table_row") or {}))
+                if pp and re.search(r"(?i)secretar|v\.?r\.?o|v\.?r\.?a|sachivala|assistant", words) and \
+                        (FILE_RX.search(words) or _field.in_layer("revenue", d)):
                     d["post"], d["dept"], d["level"] = (d.get("post") or pp[0]), pp[1], pp[2]
                     recs.append((rid, d))
         for fu, ft in file_links(html, u):
@@ -474,7 +478,7 @@ def fetch(p, get):
             done.add(fu)
             f = get(fu)
             if f is None:
-                notes.append(f"no answer: {fu}")
+                notes.append(fu)
                 continue
             nfile += 1
             sha = hashlib.sha1(fu.encode()).hexdigest()[:12]
@@ -495,5 +499,8 @@ def fetch(p, get):
         seen.add(rid)
         out.append((rid, d))
     staff = [x for x in out if x[1].get("type") == "dept_office"]
+    if notes:        # a missed page or file can hold a staff list: say so, so that the item is tried again
+        more = f" and {len(notes) - 5} more" if len(notes) > 5 else ""
+        return out, files, f"no answer from {len(notes)} pages or files: {', '.join(notes[:5])}{more}"
     why = "" if staff else ("no staff list on the portal pages" + (f" ({len(files)} files: scans or other tables)" if files else ""))
     return out, files, why

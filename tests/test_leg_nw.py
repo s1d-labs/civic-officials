@@ -137,3 +137,15 @@ def test_leg_up_mispaired_numbers():
     assert by_no[36]["constituency"] == "Bilaspur" and by_no[38]["constituency"] == "Milak"
     assert all(d.get("office_id") for d in recs.values())       # no false "two members, one seat" (Bilaspur and Milak on 38)
     assert mod("leg_up").seat_of(0, "Kol") == (75, "") and mod("leg_up").seat_of(217, "Maharajpur") == (217, "")
+
+
+def test_leg_mp_installs_poppler(monkeypatch):
+    """The reader installs pdftotext itself on a runner, as leg_kalc does; without it the item could never be read there."""
+    from esw_common import Answer
+    from dforms import _pdfcells, _pdftext, leg_mp
+    have = []
+    monkeypatch.setattr(_pdfcells, "ensure_poppler", lambda: have.append(1) or True)
+    monkeypatch.setattr(_pdftext, "layout_pages", lambda content: (["1,x"], "pdftotext" if have else "pypdf"))
+    monkeypatch.setattr(leg_mp, "parse", lambda pages, url: [("dept:leg_mp:1", {})])
+    recs, _, why = leg_mp.fetch({"url": leg_mp.URL}, lambda url: Answer(b"%PDF-1", url))
+    assert len(recs) == 1 and why == ""

@@ -1,10 +1,12 @@
 """Every seed file and every reader, checked in one place: the rules that hold for all of them. A new seed file needs no test of its own
 for these; write one only for a rule that is special to that file (one file per AC, a site left out on purpose)."""
+import csv
 import importlib
 import inspect
 import io
 import json
 import socket
+import sys
 
 from esw_common import ROOT
 
@@ -195,3 +197,18 @@ def test_every_reader_names_its_method():
 def test_every_dept_reader_has_fetch():
     used = {reader_of(n, i["payload"]) for n, items in ITEMS.items() for i in items}
     assert not [r for r in sorted(used) if r.startswith("dforms.") and not hasattr(importlib.import_module(r), "fetch")]
+
+
+def test_found_and_big_city_pages_name_no_single_body_when_several_share_them():
+    """whoswho.py writes a site's name, state and LGD code on every row of its pages."""
+    sys.path.insert(0, str(ROOT / "seeds"))
+    import build_found
+    found, big = (list(csv.DictReader(io.StringIO((ROOT / f).read_text(encoding="utf-8")))) for f in ("found_sites.csv", "big_sites.csv"))
+    many = build_found.shared()
+    for r in found + big:
+        assert (r["name"] == r["lgd_code"] == "") == (build_found.address(r["url"]) in many), r
+    shared = {r["domain"] for r in found + big if not r["lgd_code"]}
+    assert {"udd.gujarat.gov.in/corporations.php", "localbodies.up.nic.in/listnn.htm"} <= shared
+    assert not any("amcmizoram" in d or "imc.arunachal" in d for d in shared)       # one corporation, two LGD entries
+    states = json.loads((ROOT / "seeds/raw/search/lgd_state.json").read_text())
+    assert all(r["jurisdiction"] == states[r["state_code"]]["name"] for r in found)

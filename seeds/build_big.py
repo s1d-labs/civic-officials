@@ -1,11 +1,14 @@
 """Big-city officer pages found by the targeted search (seeds/raw/search/out_big_*.csv): HTML pages that answered from India go to
-big_sites.csv (the whoswho task reads the start page itself); PDF and JSON lists go to directories.json. Every item keeps the LGD code."""
+big_sites.csv (the whoswho task reads the start page itself); PDF and JSON lists go to directories.json. Every item keeps the LGD code,
+except a page that lists several bodies (build_found.shared)."""
 import csv
 import glob
 import hashlib
 import json
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from build_found import address, shared
 
 HERE = Path(__file__).parent
 OUT = HERE.parent / "big_sites.csv"
@@ -14,7 +17,7 @@ FAR = HERE.parent / "directories_abroad.json"
 
 
 def main():
-    sites, pdfs, far, seen = [], [], [], set()
+    sites, pdfs, far, seen, many = [], [], [], set(), shared()
     for f in sorted(glob.glob(str(HERE / "raw/search/out_big_*.csv"))):
         for r in csv.DictReader(open(f, newline="", encoding="utf-8")):
             url, fmt, ok = (r.get("url") or "").strip(), (r.get("fmt") or "").strip().lower(), (r.get("verified") or "").strip()
@@ -35,9 +38,10 @@ def main():
                                          "label": f"{r['city']}: {r.get('what', '')}", "lgd_code": r["local_body_code"]}})
             else:
                 u = urlsplit(url)
+                one = address(url) not in many
                 sites.append({"domain": (u.netloc + u.path + ("?" + u.query if u.query else "")).rstrip("/").lower(), "url": url,
-                              "name": r["city"], "kind": "Urban local body (big city)", "state_code": "", "jurisdiction": "",
-                              "lgd_code": r["local_body_code"], "read_start": "1"})
+                              "name": r["city"] if one else "", "kind": "Urban local body (big city)", "state_code": "", "jurisdiction": "",
+                              "lgd_code": r["local_body_code"] if one else "", "read_start": "1"})
     with open(OUT, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=["domain", "url", "name", "kind", "state_code", "jurisdiction", "lgd_code", "read_start"])
         w.writeheader()

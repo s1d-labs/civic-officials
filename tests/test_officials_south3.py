@@ -82,3 +82,14 @@ def test_tg_dse_contact():
     assert by["dept:edu_tg_dse:deo:medchal"]["district"] == "Medchal Malkajgiri"
     assert len([d for d in by.values() if d["level"] == "region"]) == 2
     assert all(isinstance(d["src_pos"]["row"], int) for d in by.values())
+
+
+def test_ka_rti_keeps_the_initial_m_and_the_record_ids():
+    """"M" and "in" are words of a name or a post; only under an e-mail address they are the tail of the address."""
+    m = mod("health_ka_rti")
+    recs = dict(m.parse(_gz("ka_rti_pages.txt.gz")))
+    assert not any(re.search(r"RAJANI (?!M |B N)|Sandeep (?!M )|Sunilkumar (?!M L)", d.get("cell_text") or "") for d in recs.values())
+    d = recs["dept:health_ka_rti:faa:state:dr-rajani-director-sihfw"]          # the ids stay as they were without the initial
+    assert d["name"] == "Dr. RAJANI M" and "dept:health_ka_rti:nodal:vijayanagara:dr-vinay-m-fw-officer-vijayanagara" in recs
+    lines = ["Dr. RAJANI M     9449843141  someone@gmail.com", "Officer in       charge      om"]
+    assert not m.mail_tail(lines, 0, 11, "M") and not m.mail_tail(lines, 1, 8, "in") and m.mail_tail(lines, 1, 29, "om")

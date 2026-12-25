@@ -44,7 +44,7 @@ def test_sub2_ap_menu_and_tables():
     # the menu gives Revenue Divisions, MANDALS LIST and MPDO LIST; Contact Directory (whoswho.py) is not asked
     assert asked == ["https://prakasam.ap.gov.in/", "https://prakasam.ap.gov.in/subdivision-blocks/",
                      "https://prakasam.ap.gov.in/tehsil/", "https://prakasam.ap.gov.in/mpdos"]
-    assert why == "" and len(files) == 3 and files[0][0] == "depts/sub2_ap/prakasam.ap.gov.in-home.html.gz"
+    assert why == "1 of 3 linked pages did not answer: https://prakasam.ap.gov.in/subdivision-blocks/" and len(files) == 3 and files[0][0] == "depts/sub2_ap/prakasam.ap.gov.in-home.html.gz"
     _check_south(recs, "sub2_ap", "AP")
     d = dict(recs)
     t = d["dept:sub2_ap:prakasam.ap.gov.in:subdistrict:chimakurthi"]
@@ -90,7 +90,7 @@ def test_sub2_tg_two_tables_one_page():
     get = fake_get({"https://mulugu.telangana.gov.in/": "sub2/tg_mulugu_menu.html",
                     "https://mulugu.telangana.gov.in/tahsildars-mpdos/": "sub2/tg_mulugu_tahsildars_mpdos.html"})
     recs, files, why = m.fetch(p, get)
-    assert why == "" and len(recs) == 6
+    assert why == "1 of 2 linked pages did not answer: https://mulugu.telangana.gov.in/revenue-division/" and len(recs) == 6
     _check_south(recs, "sub2_tg", "TG")
     d = dict(recs)
     t = d["dept:sub2_tg:mulugu.telangana.gov.in:subdistrict:venkatapur"]

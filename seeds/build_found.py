@@ -1,5 +1,7 @@
 """Build found_sites.csv from the search agents' results (seeds/raw/search/out_g*.csv): bodies whose site or officials page answered
-from India (HTTP 200). The start address is the officials page when there is one, else the site. Each row keeps its LGD code.
+from India (HTTP 200). The start address is the officials page when there is one, else the site. Each row keeps its LGD code, and
+its state comes from that code (seeds/raw/search/lgd_state.json). A page that lists several bodies (shared()) gets no name and no
+LGD code: whoswho.py writes both on every row of the page, so all the officials went to the first body of the list.
 Rajasthan's lsg.rajasthan.gov.in/<vdir> shell answers 200 for any address (an Angular app): those rows are left out here."""
 import csv
 import glob
@@ -27,10 +29,32 @@ def ok(code_text, which):
     return bool(m and m.group(1) == "200")
 
 
+# two LGD entries for one corporation (Itanagar with Naharlagun, Aizawl): their pages are not shared
+SAME_BODY = {"249701": "276621", "249702": "276621", "249770": "277318"}
+
+
+def address(url):
+    return url.strip().split("://", 1)[-1].removeprefix("www.").rstrip("/").lower()
+
+
+def shared():
+    """Addresses that the search results (found sites and big cities) give for more than one body."""
+    bodies = {}
+    for f in glob.glob(str(HERE / "raw/search/out_*.csv")):
+        for r in csv.DictReader(open(f, newline="", encoding="utf-8")):
+            for url in (r.get("officials_url"), r.get("website"), r.get("url")):
+                if url:
+                    code = r["local_body_code"]
+                    bodies.setdefault(address(url), set()).add(SAME_BODY.get(code, code))
+    return {a for a, codes in bodies.items() if len(codes) > 1}
+
+
 def main():
+    many = shared()
+    states = json.loads((HERE / "raw/search/lgd_state.json").read_text())
+    state_of = {c: s for s, d in states.items() for c in d["bodies"]}
     out, seen, pdfs = [], set(), set()
     for f in sorted(glob.glob(str(HERE / "raw/search/out_g*.csv"))):
-        group = Path(f).stem.removeprefix("out_")
         for r in csv.DictReader(open(f, newline="", encoding="utf-8")):
             v = r.get("verified_from_india", "")
             if "(sh" in v or "lsg.rajasthan.gov.in" in (r.get("website") or ""):
@@ -50,8 +74,11 @@ def main():
             if key in seen:
                 continue
             seen.add(key)
-            out.append({"domain": key, "url": start, "name": r["name"], "kind": "Urban local body (search)", "state_code": group,
-                        "jurisdiction": "", "lgd_code": r["local_body_code"], "read_start": "1" if read_start else ""})
+            st = state_of[r["local_body_code"]]
+            one = address(start) not in many
+            out.append({"domain": key, "url": start, "name": r["name"] if one else "", "kind": "Urban local body (search)",
+                        "state_code": st, "jurisdiction": states[st]["name"], "lgd_code": r["local_body_code"] if one else "",
+                        "read_start": "1" if read_start else ""})
     with open(OUT, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=["domain", "url", "name", "kind", "state_code", "jurisdiction", "lgd_code", "read_start"])
         w.writeheader()

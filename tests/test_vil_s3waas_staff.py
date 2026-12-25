@@ -1,6 +1,6 @@
 """Offline tests of dforms/vil_s3waas_staff.py (AP / TG district portal village staff lists) on saved answers in tests/data/vil/."""
 
-from esw_common import ROOT, check_records, fake_get, mod
+from esw_common import ROOT, Answer, check_records, fake_get, mod
 
 M = "vil_s3waas_staff"
 PDF = "https://cdn.s3waas.gov.in/s3e00da03b685a0dd18fb6a08af0923de0/uploads/2018/03/2018031521.pdf"
@@ -27,7 +27,9 @@ def test_flow_mahabubnagar_ps_list():
     recs, files, why = m.fetch(p, get)
     staff = [(r, d) for r, d in recs if d["type"] == "dept_office"]
     src = [d for r, d in recs if d["type"] == "source_file"]
-    assert why == "" and len(staff) == 88 and len(src) == 1 and len(files) == 1
+    assert why.startswith("no answer from 8 pages or files: https://mahabubnagar") and why.endswith(" and 3 more")
+    assert m.fetch(p, lambda u: get(u) or Answer(b"<html></html>", u))[2] == ""           # every page and file answered
+    assert len(staff) == 88 and len(src) == 1 and len(files) == 1
     check_records(staff, M, "rural_development")
     assert sum(1 for _, d in staff if d.get("name")) == 87 and sum(1 for _, d in staff if d.get("phone")) == 83
     assert sum(1 for _, d in staff if d.get("lgd_gp_code")) == 81
@@ -46,7 +48,8 @@ def test_flow_mahabubnagar_ps_list():
 def test_no_list():
     m = mod(M)
     p = _payload("mahabubnagar")
-    recs, files, why = m.fetch(p, fake_get({p["url"]: "vil/tg_mahabubnagar_home.html"}))
+    get = fake_get({p["url"]: "vil/tg_mahabubnagar_home.html"})
+    recs, files, why = m.fetch(p, lambda u: get(u) or Answer(b"<html></html>", u))
     assert recs == [] and files == [] and why.startswith("no staff list")
 
 
@@ -94,3 +97,23 @@ def test_additional_gps_lines_gadwal_narayanpet():
     d = r[3]
     assert (d["name"], d["area"], d["cadre"], d["gps_additional"]) == \
         ("Sri.Shyam Sunder Reddy", "Khanapur", "Rediployeement", ["Amarachintha", "Nandimalla'X'Road", "Pinnamcherla"])
+
+
+def test_staff_lists_in_html_tables():
+    """Rows of panchayat secretaries and secretariat staff are kept; other officers of the page are left out."""
+    from dforms import vil_s3waas_staff
+
+    def table(title, post):
+        return (f"<h3>{title}</h3><table><tr><th>S.No</th><th>Name</th><th>Designation</th><th>Mobile</th></tr>"
+                f"<tr><td>1</td><td>K. Ravi</td><td>{post}</td><td>9440000001</td></tr></table>").encode()
+    url = "https://x.ap.gov.in/panchayat/"
+    home = f'<a href="{url}">Panchayat</a>'.encode()
+
+    def posts(title, post):
+        recs = vil_s3waas_staff.fetch({"url": "https://x.ap.gov.in/", "state": "AP", "district": "x"},
+                                      lambda u: Answer(home if u == "https://x.ap.gov.in/" else table(title, post), u))[0]
+        return [(d["post"], d["dept"], d["level"]) for _, d in recs]
+    assert posts("Staff", "Panchayat Secretary") == [("Panchayat Secretary", "rural_development", "gram_panchayat")]
+    assert posts("Staff", "Digital Assistant") == [("Digital Assistant", "rural_development", "village")]
+    assert posts("Staff", "VRO") == [("VRO", "revenue", "village")]
+    assert posts("Zilla Parishad", "Assistant Executive Officer") == posts("Officers", "Junior Assistant") == []

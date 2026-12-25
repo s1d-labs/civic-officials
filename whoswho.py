@@ -220,6 +220,8 @@ class Site:
                 for v in candidate_links(r.text, final, self.site, limit=10):
                     if v.rstrip("/") not in seen and v not in todo:
                         todo.append(v)
+        if stop:      # the loops above end early on the runner's signal: keep the pages read, try the site again
+            return False, "stopped before the last page"
         return True, ""
 
 
@@ -235,6 +237,7 @@ def main():
 
     def worker():
         s = requests.Session()
+        s.verify = trust()
         s.headers.update(HEADERS)
         trail = provenance.Trail("whoswho", project, getattr(hub, "run_id", ""), getattr(hub, "known", None))     # one per thread
         while time.time() < deadline and not stop:
@@ -257,7 +260,7 @@ def main():
             if item.get("attempts", 0) > MAX_ATTEMPTS:     # stop spending runner and proxy time on it
                 with lock:
                     hub.failure("site", item["key"], f"gave up after {MAX_ATTEMPTS} attempts", url=item["payload"]["url"])
-                    hub.complete([item["key"]], "done", fetched=0)
+                    hub.complete([item["key"]], "done")     # no fetched=0: a stopped attempt can have stored rows
                 continue
             site = Site(hub, s, item, max(0.5, hub.settings.get("delay_ms", 0) / 1000))
             trail.begin(item, "whoswho")
@@ -271,7 +274,7 @@ def main():
                 for _, data in site.records:
                     data["tls_unverified"] = True
             saver.save(item, site.records, site.files, "done" if ok else "failed", "" if ok else why[:200],
-                       fetched=site.n_rows if ok else None, url=site.url)
+                       fetched=site.n_rows if ok or site.n_rows else None, url=site.url)
 
     def thread():
         try:

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+import provenance
 from cforms import _pri, pri_ap
 
 DATA = Path(__file__).parent / "data" / "pri_ap"
@@ -87,3 +88,11 @@ def test_fetch_from_pdf():
     assert p["file"] == "zpp"
     recs, files, why = pri_ap.fetch(p, lambda url, **k: R())
     assert why == "" and len(recs) == 65 and files[0][0] == "pri/AP/zpp-state-2021.pdf"
+
+
+def test_table_data_lines_are_not_counted_as_skipped():
+    provenance.rows_reset()
+    rows = pri_ap.parse_table(txt("mptc_p64_p88.txt"), "mptc")
+    c = provenance.rows(len(rows))
+    provenance.rows_reset()
+    assert len(rows) > 4 and sum(c["rows_skipped"].values()) == 4         # column-number lines and headers with a number

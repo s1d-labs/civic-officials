@@ -147,6 +147,13 @@ def join_mails(rows):
     return {k: [(x, w) for x, w in v if w] for k, v in rows.items()}
 
 
+def mail_tail(lines, i, x, w):
+    """True for an e-mail tail that join_mails left over: it stands under an address (one or two lines up). The same letters in a
+    name or post column ("Dr. RAJANI M", "Officer in charge") are words of the cell."""
+    return bool(FRAG.fullmatch(w)) and any("@" in m and x0 - 3 <= x and x + len(w) <= x0 + len(m) + 3
+                                           for ln in lines[max(0, i - 2):i] for x0, m in words(ln))
+
+
 def zone_of(x, w, tels):
     """Column group of one word: tels = x of the three phone columns (PIO, Nodal, FAA)."""
     t1, t2, t3 = tels
@@ -240,7 +247,7 @@ def parse(text, url=URL):
                 for x, w in pw.get(i, []):
                     if i == s and x < len(SERIAL.match(lines[s]).group(0)) and w == serial:
                         continue
-                    if FRAG.fullmatch(w):
+                    if mail_tail(lines, i, x, w):
                         continue
                     zones[zone_of(x, w, tels)].append((i, x, w))
             fields = {z: _fields(p) for z, p in zones.items()}
@@ -258,7 +265,8 @@ def parse(text, url=URL):
                 if role == "pio":
                     key = f"p{pno}-{serial}"
                 else:
-                    key = f"{role}:{_esw.slug(row_d or 'state')}:{_esw.slug(name + ' ' + post)[:80] or _esw.slug(phone)}"
+                    who = " ".join(split_name(" ".join(w for w in txt.split() if not FRAG.fullmatch(w))))     # the id as before
+                    key = f"{role}:{_esw.slug(row_d or 'state')}:{_esw.slug(who)[:80] or _esw.slug(phone)}"
                     if key in seen:
                         continue
                 if key in seen:

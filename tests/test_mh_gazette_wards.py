@@ -66,3 +66,26 @@ def test_ichalkaranji_ward_cells_with_kramank(monkeypatch):
     assert d["councillor:MH:ichalkaranji-mc:2-क"]["name"] == "जाधव रणजीत गंगाराम"       # OCR lost "२ (क)": text layer
     assert d["councillor:MH:ichalkaranji-mc:16-इ"]["name"] == "सुनील शंकरराव तेलनाडे"
     assert sum(x["party"] == "BJP" for x in d.values()) == 43
+
+
+def test_ruled_table_rows_of_an_unread_ward_do_not_replace_the_ward_above(monkeypatch):
+    """Ward 2's number is not read: its seats must not take the ids (and the number) of ward 1."""
+    import pypdf
+    from types import SimpleNamespace
+    names = "राम कृष्ण गोपाल माधव विजय संजय अजय".split()
+    table = [("1", "अ"), ("", "ब"), ("", "अ"), ("", "ब"), ("3", "अ"), ("3", "अ"), ("", "ब")]
+    cells = [{1: w, 2: s, 3: n, 4: "भारतीय जनता पार्टी"} for (w, s), n in zip(table, names)]
+    cols = {c: (c * 100, c * 100 + 90) for c in (1, 2, 3, 4)}
+    monkeypatch.setattr(pypdf, "PdfReader", lambda f: SimpleNamespace(pages=[0]))
+    monkeypatch.setattr(mh.gj, "words", lambda pdf, pg: None)
+    monkeypatch.setattr(mh.gj, "drawn_lines", lambda reader, i: ([], []))
+    monkeypatch.setattr(mh.gj, "cell_of", lambda c, hs, y, cols: (y - 10, y + 10))
+    monkeypatch.setattr(mh, "table", lambda hs, vs: [(cols, i * 20, i * 20 + 20) for i in range(len(cells))])
+    monkeypatch.setattr(mh, "roles", lambda rows: {"ward": 1, "seat": 2, "name": 3, "party": 4})
+    monkeypatch.setattr(mh.gj, "box_text", lambda ws, x0, y0, x1, y1: cells[int((y0 + y1) / 2) // 20][int(x0) // 100])
+    recs = mh.parse("a.pdf", {"slug": "t", "url": "u"}, use_ocr=False)
+    ids = [rid.split(":", 2)[2] for rid, _ in recs]
+    assert ids == ["t:1-अ", "t:1-ब", "t:p1x1-अ", "t:p1x1-ब", "t:3-अ", "t:3-अ-p1r6", "t:3-ब"]
+    assert [d["name"] for _, d in recs] == names and [d["ward_no"] for _, d in recs] == ["1", "1", "", "", "3", "3", "3"]
+    above, unread = "ward of the row above, no ward number read", "order: ward 1 of the notice, no ward number read"
+    assert [d.get("ward_from") for _, d in recs] == [None, above, unread, unread, None, None, above]

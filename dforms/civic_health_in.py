@@ -71,8 +71,8 @@ def items(get):
     out = []
     for layer, (url, _) in LAYERS.items():
         r = get(f"{url}/query?" + urllib.parse.urlencode({"where": "1=1", "outStatistics": stats, "f": "json"}))
-        if r is None:
-            continue
+        if r is None:         # a list without one layer looks complete: fail, so that the seed item is tried again
+            raise RuntimeError(f"no answer for the largest objectid of layer {layer}")
         m = r.json()["features"][0]["attributes"]["m"]
         out += [item(lo, hi, layer) for lo, hi in ranges(m)]
     return out

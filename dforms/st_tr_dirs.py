@@ -7,8 +7,10 @@ Designation | Contact No | Email; rows centred vertically): dforms/st_ne.pdf_blo
 and gives each phone / e-mail cell to the nearest person (source trail: page + line of the name line).
 Seed: items(get) reads the index (one item per PDF; payload "org" = the index row, "group"). The heavy part is small (a
 few pages of pdftotext per item): it runs in the depts task.
-Levels: the Secretariats and departments lists -> level state; District Magistrates / SDMs / BDOs lists -> level district
-(their area is in the post: "District Magistrate & Collector, West Tripura"; the reader keeps it in the post).
+Levels: the Secretariats and departments lists -> level state; District Magistrates / SDMs / BDOs lists -> level district when
+the post names a district ("District Magistrate & Collector, West Tripura"). A post that names a subdivision or a block only
+("SDM, Sadar") -> level subdivision (SDMs list) or block (BDOs list), area = the post as written, no district, and
+district_match "no district in the post".
 Record ids: dept:st_tr_dirs:<file slug>:<n>.
 """
 import re
@@ -58,11 +60,18 @@ def parse(text, p):
             m = re.search(r"(?i)\b(west|south|north|dhalai|gomati|khowai|sepahijala|unakoti)\b(\s+tripura)?", post)
             dist = {"west": "West Tripura", "south": "South Tripura", "north": "North Tripura"}.get(m.group(1).lower(), m.group(1).title()) \
                 if m else ""
-        out.append(_state.rec(MODULE, f"{slug}:{n}", state="TR", level=level if (level == "state" or dist) else "state",
+        lv = level
+        if level == "district" and not dist:
+            t = f"{post} {org}"
+            lv = "subdivision" if re.search(r"(?i)sub[\s-]*divisional\s+mag|\bsdm", t) else \
+                "block" if re.search(r"(?i)block\s+dev|\bbdo", t) else "district"
+        out.append(_state.rec(MODULE, f"{slug}:{n}", state="TR", level=lv,
                               district=dist, post=post, post_kind=st_ne.post_kind(post), name=name, body=org, body_kind=bk, department=org,
                               dept=st_ne.dept(org, post), phone=ph, email=em, section=b.get("section") or None,
                               notes=" | ".join(rest) or None, list_group=group,
                               src_url=p["url"], src_pos={"page": b["page"], "line": b["line"], "line_text": b["line_text"]}))
+        if level == "district" and not dist:
+            out[-1][1].update(area=post or name, district_match="no district in the post")
     return out
 
 

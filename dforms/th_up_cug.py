@@ -27,7 +27,6 @@ import gzip
 import json
 import os
 import re
-import subprocess
 import tempfile
 from pathlib import Path
 
@@ -165,17 +164,6 @@ def stored(p, get):
     return None
 
 
-def ocr_page(pdf, page, tmp):
-    base = os.path.join(tmp, f"p{page}")
-    try:
-        subprocess.run(["pdftoppm", "-r", "300", "-gray", "-png", "-singlefile", "-f", str(page), "-l", str(page), pdf, base],
-                       capture_output=True, timeout=300)
-        r = tess.run([base + ".png", "-", "-l", "hin+eng", "--psm", "6"], timeout=400)
-        return r.stdout
-    except subprocess.TimeoutExpired:
-        return ""
-
-
 def fetch(p, get):
     from forms.blo2_ocr import tools
     if not tools("hin+eng"):
@@ -198,7 +186,9 @@ def fetch(p, get):
             f.write(content)
         pages = list(range(first, last + 1))
         with concurrent.futures.ThreadPoolExecutor(max(1, os.cpu_count() or 1)) as ex:
-            texts = list(zip(pages, ex.map(lambda pg: ocr_page(pdf, pg, tmp), pages)))
+            texts = list(zip(pages, ex.map(lambda pg: tess.page_text(pdf, pg, tmp, "hin+eng", 400), pages)))
+    why = tess.lost_pages(texts)
+    texts = [(pg, t or "") for pg, t in texts]
     raw = "".join(f"\f### page {pg}\n{t}" for pg, t in texts)
     files.append((f"depts/{MODULE}/ocr-p{first:02d}-{last:02d}.txt.gz", gzip.compress(raw.encode("utf-8")), "application/gzip"))
     recs = build(parse(texts), p.get("url") or URL)
@@ -206,4 +196,4 @@ def fetch(p, get):
         d["src_url"] = p.get("url") or URL
         if key:
             d["src"] = provenance.file_src(content, d["src_url"], key)
-    return recs, files, "" if recs else f"no rows (ocr {sum(len(t) for _, t in texts)} chars)"
+    return recs, files, why if recs or why else f"no rows (ocr {sum(len(t) for _, t in texts)} chars)"
