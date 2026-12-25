@@ -42,3 +42,9 @@ def test_scan_keeps_the_ward_number_after_an_unread_row(monkeypatch):
     assert wards(row(1, 1), "2 2 BAN", row(8, 3), row(4, 9)) == ["1", "3", "4"]         # one of the two columns is misread
     assert wards(row(1, 1), "2 2 BAN", row(9, 8), row(4, 4)) == ["1", "4"]              # no number that fits: left out, not guessed
     assert wards(row(1, 1), row(7, 9), row(3, 3)) == ["1", "2", "3"]                    # no unread row: the order gives the number
+
+
+def test_the_scan_does_not_replace_the_summary():
+    import json
+    seeds = json.loads((DATA.parent.parent / "seeds" / "ocr_councillors_dl.json").read_text())
+    assert [i["key"] for i in seeds] == ["dl-bye2025", "dl-summary2022"]

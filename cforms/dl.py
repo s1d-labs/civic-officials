@@ -10,7 +10,8 @@
   party, votes, runner-up, runner-up party, runner-up votes, difference. Each cell is printed as separate text runs at fixed x
   positions (one run per wrapped line), so the runs are put into columns by x and into rows by the S.No runs. All 250 wards
   (the scan above gave 127; MyNeta 248: no winner for 162 Tigri and 178 Tughlakabad Extension). Same record ids as the scan,
-  so these records replace its OCR rows. No OCR.
+  and the hub keeps the last write: so the seed file lists only this source, not the scan (its three items were
+  dl-mcd2022-p1, -p7 and -p13). No OCR.
 - "bye2025": Delhi Gazette list of the 12 wards of the bye-election of 30.11.2025. The Hindi half is in a legacy font; the
   English half has a clean text layer, read with pdftotext -layout.
 The 2022 winner of a ward that had a bye-election gets the id suffix "-2022" (payload bye_wards); the bye winner holds the
