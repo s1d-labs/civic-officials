@@ -65,3 +65,11 @@ def test_fetch_follows_the_directory_row():
     assert why == "" and len(out) > 600 and seen[1] == URL
     assert any(f[0].endswith(".pdf") for f in files)
     assert out[0][1]["src_url"] == URL and out[0][1]["src_sha256"]
+
+
+def test_rows_without_names_are_counted():
+    import provenance
+    provenance.rows_reset()
+    assert m.parse("1  9128618202  7779997362\n")[0] == []
+    assert provenance.rows()["rows_skipped"] == {"phones without a name": 1}
+    provenance.rows_reset()
