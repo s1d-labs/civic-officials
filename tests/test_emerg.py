@@ -28,8 +28,8 @@ def test_hosp_s3waas():
     p = next(i["payload"] for i in items if i["payload"]["url"] == url)
     assert (p["state"], p["district"]) == ("MH", "Buldhana")
     recs, files, why = m.fetch(p, fake_get({url: "emerg_hosp_s3waas_buldhana_p1.html"}))
-    # the pager points to page 2, which the fake site does not answer: page 1 alone
-    assert why == "" and len(recs) == 3 and files[0][0].startswith("depts/emerg_hosp_s3waas/buldhana.nic.in-")
+    # the pager points to page 2, which the fake site does not answer: page 1 alone, and the reason
+    assert why == f"no answer from page 2 of {url}" and len(recs) == 3 and files[0][0].startswith("depts/emerg_hosp_s3waas/buldhana.nic.in-")
     check_records(recs, "emerg_hosp_s3waas", "health")
     d = by_id(recs)["dept:emerg_hosp_s3waas:buldhana.nic.in:district-hospital-buldhana"]
     assert d["layer"] == "emerg_hosp" and d["level"] == "facility" and d["area"] == "District Hospital Buldhana"

@@ -58,32 +58,34 @@ def unique(key, seen):
 
 
 def s3waas_pages(p, get, module, max_pages=30):
-    """S3WaaS public-utility category page p["url"] and its /page/N/ pages: ([(url, html)], files) or (None, []) if page 1 fails.
-    Uses dforms/police_s3waas.next_pages() (imported, not changed)."""
+    """S3WaaS public-utility category page p["url"] and its /page/N/ pages: ([(url, html)], files, why); (None, [], why) if page 1 fails.
+    why names the /page/N/ pages that did not answer, so that the item is tried again. Uses dforms/police_s3waas.next_pages() (imported, not changed)."""
     from urllib.parse import urlparse
     from dforms.police_s3waas import next_pages
     url = p["url"]
     r = get(url)
     if r is None:
-        return None, []
+        return None, [], "no answer"
     host = urlparse(url).netloc
     tag = _esw.slug(urlparse(url).path)[-60:]
     files = [_esw.keep(module, f"{host}-{tag}-p1", r.content)]
     pages = [(url, r.text)]
     base, more = next_pages(r.text, url)
-    done = {1}
+    done, missed = {1}, []
     more = set(more) - done
     while more and len(pages) < p.get("max_pages", max_pages):
         n = min(more)
         done.add(n)
         u = f"{base}page/{n}/"
         m = get(u)
+        more -= done
         if m is None:
-            break
+            missed.append(n)
+            continue
         files.append(_esw.keep(module, f"{host}-{tag}-p{n}", m.content))
         pages.append((u, m.text))
         more = (more | next_pages(m.text, u)[1]) - done
-    return pages, files
+    return pages, files, f"no answer from page {', '.join(map(str, missed))} of {url}" if missed else ""
 
 
 # ---------------------------------------------------------------- source trail (provenance.py)

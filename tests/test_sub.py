@@ -82,8 +82,9 @@ def test_discover_fallback_portal_pages_chandauli():
     p = {"reader": "sub_s3waas", "url": home, "discover": True, "state": "UP", "district": "Chandauli"}
     get = fake_get({home: "sub/s3waas_chandauli_home.html", "https://chandauli.nic.in/tehsil/": "sub/s3waas_chandauli_tehsil_page.html"})
     recs, files, why = m.fetch(p, get)
-    assert why == "" and [f[0] for f in files] == ["depts/sub_s3waas/chandauli.nic.in-home.html.gz",
-                                                   "depts/sub_s3waas/chandauli.nic.in-tehsil.html.gz"] and len(recs) == 10
+    assert why == "; ".join(f"no answer from {home}{x}/" for x in ("administrative-setup", "block"))
+    assert [f[0] for f in files] == ["depts/sub_s3waas/chandauli.nic.in-home.html.gz",
+                                     "depts/sub_s3waas/chandauli.nic.in-tehsil.html.gz"] and len(recs) == 10
     d = dict(recs)
     s = d["dept:sub_s3waas:chandauli.nic.in:page:subdivision:sakaldiha"]
     assert s["post"] == "Sub-Divisional Magistrate" and s["phone"] == "9454417060" and s["level"] == "subdivision"
@@ -92,9 +93,9 @@ def test_discover_fallback_portal_pages_chandauli():
     assert t["src_url"] == "https://chandauli.nic.in/tehsil/" and set(t["src_pos"]) == {"table", "row"}
     for _, r in recs:
         assert r["state"] == "UP" and r["district"] == "Chandauli" and r["source"] and r["method"]
-    # no tehsil page answers: the old reason, with the number of pages read
+    # no tehsil page answers: the reason names them
     get = fake_get({home: "sub/s3waas_chandauli_home.html"})
-    assert m.fetch(p, get)[2] == "no tehsil or block categories"
+    assert m.fetch(p, get)[2].count("no answer from https://chandauli.nic.in/") == 3
 
 
 def _tab(name, url, state):
