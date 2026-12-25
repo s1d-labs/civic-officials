@@ -138,8 +138,9 @@ def plain(items):
     return items
 
 
-def test_no_seed_file_is_empty():
+def test_no_seed_file_is_empty_or_gone():
     assert {n for n, v in SEEDS.items() if not v} == EMPTY
+    assert len(ITEMS) >= 743      # lower it when a seed file is removed on purpose
 
 
 def test_items_are_well_formed():
