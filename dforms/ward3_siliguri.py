@@ -71,7 +71,7 @@ def head(div):
     m = re.search(r"(?i)name\s+of\s+the\s+borough\s+officer[^:]*?[:\-]+\s*(.+?)\s*(?:,|\s)\s*(?:mob(?:ile)?|phone|contact\s*no)\.?"
                   r"\s*[:\-]*\s*([+\d][\d\- ]{6,}\d)", t)
     w = re.search(r"(?i)wards\s+under\s+this\s+borough\s*[:\-]*\s*([\d,\s&]+)", t)
-    name = re.sub(r"(?i)^(sri|smt|shri|mr|mrs)\.?\s*", "", m.group(1)).strip(" ,") if m else ""
+    name = re.sub(r"(?i)^(sri|smt|shri|mr|mrs)(?:\.\s*|\s+)", "", m.group(1)).strip(" ,") if m else ""
     return name, (m.group(2).strip() if m else ""), _ward.wards_of(w.group(1)) if w else []
 
 

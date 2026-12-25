@@ -65,7 +65,7 @@ WARDS = {
 FORMED_FROM = {"K/N": "K/E", "P/E": "P/N"}
 SIDES = {"north": "N", "south": "S", "east": "E", "west": "W", "central": "C"}
 HONORIFIC = re.compile(r"(?i)^(?:shri|smt|kum|km|dr|mr|mrs|ms|miss)(?:\.\s*|\s+)")
-HONORIFIC_MR = re.compile(r"^(?:श्रीमती|श्रीम|श्री|कु|डॉ)\.?\s*")
+HONORIFIC_MR = re.compile(r"^(?:श्रीमती|श्रीम|श्री|कु|डॉ)(?:\.\s*|\s+|$)")
 AREA_EN = {"रुग्णालये": "Hospitals"}
 
 

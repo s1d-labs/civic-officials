@@ -21,7 +21,7 @@ METHOD = "ocr tesseract mar (name cells) + pdf text layer by drawn cell borders 
 URL = "https://chhsambhajinagarmc.org/assets/300/2026/05/mediafiles/Corporator_list-2026.pdf"
 SEATS = "अबकडइ"
 PHONE = re.compile(r"[6-9]\d{9}|0\d{2,4}[- ]?\d{6,8}")
-TITLE = re.compile(r"^(श्रीमती|श्री|सौ|डॉ|अॅड|अ‍ॅड|प्रा|ॲड)\.?\s*")
+TITLE = re.compile(r"^(श्रीमती|श्री|सौ|डॉ|अॅड|अ‍ॅड|प्रा|ॲड)(?:\.\s*|\s+|$)")
 
 
 def tools():

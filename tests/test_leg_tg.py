@@ -43,6 +43,8 @@ def test_leg_tg_assembly():
         "DR. PALVAI HARISH BABU", "BJP", "1 - Sirpur", "9502781218, 6302608518", "harishpalvai@gmail.com")
     assert a["address"].startswith("H.No.3-4-20, Sirsilk Colony") and a["member_id"] == "3576"
     assert a["profile"]["Education Qualifications"] == "M.B.B.S., M.S. (Ortho), D.N.B. (Ortho)"
+    names = {d["name"] for d in r.values()}                     # were "NIVAS REDDY ...", "GANESH" and "BAM ANIL ..."
+    assert {"SRINIVAS REDDY PARIGE (POCHARAM)", "SRIGANESH", "KUMBAM ANIL KUMAR REDDY"} <= names
     assert r["dept:leg_tg:TS-AC-5"]["area"] == "5 - Asifabad (ST)" and r["dept:leg_tg:TS-AC-5"]["name"] == "KOVA LAXMI"
 
 
@@ -56,5 +58,7 @@ def test_leg_tg_council():
     v = r["dept:leg_tg:TS-LC-s-vani-devi"]
     assert v["area"] == "Graduates, Mahabubnagar, Ranga Reddy, Hyderabad" and v["level"] == "state"
     assert v["phone"] == "9885195165, 9966991548" and v["email"] == "sesvanirao@gmail.com"
+    v = r["dept:leg_tg:TS-LC-pal-reddy-pingili"]                # the whole name, under the id that is stored
+    assert v["name"] == "SRIPAL REDDY PINGILI" and v["office_id"] == "TS-LC-pal-reddy-pingili"
     groups = [d["area"].split(",")[0] for d in r.values()]
     assert groups.count("Nominated") == 6 and groups.count("Local Authorities") == 13

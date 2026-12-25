@@ -268,7 +268,7 @@ def _manual_block(out, discom, section, starts, blines, at=None):
         o = own[r]
         # source trail: the officer's name line (the row's anchor; the other cells come from the lines next to it)
         out.src = {"src_pos": at[r]} if at and r < len(at) and at[r] else {}
-        name = re.sub(r"^(Mr|Ms|Mrs)\.?\s*", "", " ".join(o["name"]), flags=re.I)
+        name = re.sub(r"^(Mr|Ms|Mrs)(?:\.\s*|\s+)", "", " ".join(o["name"]), flags=re.I)
         name = re.sub(r"(?<=[a-z])\.(?=[A-Z])", " ", name)                      # "Aparna.Raut"
         name = _util2_east.person(re.sub(r"(?<=\b[A-Z])\.(?=\S)", ". ", name))   # "T.Tapanrasmi" -> "T. Tapanrasmi"
         mail = _power.email(", ".join(o["email"]))

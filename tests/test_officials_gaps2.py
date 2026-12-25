@@ -177,3 +177,19 @@ def test_honorific_is_cut_only_as_a_word():
     assert ward2s_shillong._name("Kumar Lama") == "Kumar Lama" and ward2s_shillong._name("Smti. A. Lama") == "A. Lama"
     for rx in (ulb_uk.HONORIFIC, ward2n_kota.HONOR):
         assert rx.sub("", "श्रीकांत शर्मा") == "श्रीकांत शर्मा" and rx.sub("", "श्री राम") == "राम" and rx.sub("", "श्री") == ""
+
+
+def test_honorific_is_cut_only_as_a_word_in_the_other_readers():
+    """Telangana's site gives "SRINIVAS REDDY PARIGE" without a title: it was stored as "NIVAS REDDY PARIGE"."""
+    from cforms import cw_mh_csmc
+    from dforms import _leg_neva, leg_kalc, leg_tg, ward2n_mumbai, ward3_siliguri
+    assert leg_tg.honorific("SRINIVAS REDDY PARIGE") == "SRINIVAS REDDY PARIGE" and leg_tg.honorific("Sri Srinivas Goud") == "Srinivas Goud"
+    assert leg_tg.honorific("SMT.KOVA LAXMI") == "KOVA LAXMI" and leg_tg.honorific("KUMAR RAO") == "KUMAR RAO"
+    assert _leg_neva.name("श्री श्रीकांत शर्मा") == "श्रीकांत शर्मा" and _leg_neva.name("श्री. डॉ. राम") == "राम"
+    assert leg_kalc.HONORIFIC.sub("", "ಶ್ರೀನಿವಾಸ ರಾವ್") == "ಶ್ರೀನಿವಾಸ ರಾವ್" and leg_kalc.HONORIFIC.sub("", "ಶ್ರೀ ಎಂ. ರವಿ") == "ಎಂ. ರವಿ"
+    assert ward2n_mumbai.HONORIFIC_MR.sub("", "कुणाल राव") == "कुणाल राव" and ward2n_mumbai.HONORIFIC_MR.sub("", "कु. आरती") == "आरती"
+    assert cw_mh_csmc.split_name("श्रीकांत पाटील, रो-हाऊस")[:2] == ("", "श्रीकांत पाटील")
+    assert cw_mh_csmc.split_name("श्री.अशोक पाटील, रो-हाऊस")[:2] == ("श्री", "अशोक पाटील")
+    html = "<div class='workingTextsWraper'>Name of the Borough Officer : %s Mobile : 9832012345</div>"
+    for shown, name in (("Srikanta Das", "Srikanta Das"), ("Sri Ajay Mahato", "Ajay Mahato")):
+        assert ward3_siliguri.head(ward3_siliguri._esw.soup(html % shown))[0] == name
