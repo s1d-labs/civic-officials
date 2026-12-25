@@ -7,7 +7,8 @@
    EO mobile, office_phone = the office landline. "-" means no number.
 2. Commissionerate of Municipal Administration (CMA), tnurbantree.tn.gov.in/municipal-e-mail-ids/: one HTML table (165 rows, 158 bodies on 2026-11-11):
    Sl.No, Name of the District, Name of the ULB, Grade, Email Id; region heading rows ("Name of the Region: Chengalpattu"). No names,
-   no phones: one record per body, post "Commissioner", the official email, grade.
+   no phones: one record per body, post "Commissioner", the official email, grade. Two more headings end the list: "Regional Offices"
+   (7 regional directorates: no town bodies, level region, dept administration) and "Corporations" (20, no region given).
 Both pages show no date ("Last Updated" without a value on the CMA page). Both answer from outside India (checked from Germany).
 Names follow the department's spelling (Madhuranthagam, Thiruthani, Podhaturpet); the district helps sql/86 tie them to civic.ulb.
 """
@@ -56,13 +57,17 @@ def parse_tp(html, url=TP_URL):
 
 
 def parse_cma(html, url=CMA_URL):
-    recs, seen, region = [], set(), None
+    recs, seen, region, part = [], set(), None, "Municipality"
     for t in _esw.soup(html).find_all("table"):
         tp = []
         for row, pos in zip(_esw.grid(t, pos=tp), tp):
             m = re.match(r"(?i)name of the region\s*:?\s*(.+)", row[0])
             if m:
-                region = _esw.clean(m.group(1))
+                region, part = _esw.clean(m.group(1)), "Municipality"
+                continue
+            m = re.fullmatch(r"(?i)(regional office|corporation)s?", _esw.clean(row[0]))
+            if m:
+                region, part = None, m.group(1).title()
                 continue
             if len(row) < 5 or not re.fullmatch(r"\d+", row[0].strip()):
                 provenance.skip_row(row, 'skip: len(row) < 5 or not re.fullmatch(r"\\d+", row[0].strip())')
@@ -71,8 +76,13 @@ def parse_cma(html, url=CMA_URL):
             if not body or not email:
                 provenance.skip_row(row, 'skip: not body or not email')
                 continue
+            if part == "Regional Office":
+                recs.append(_esw.record(MODULE, f"TN-region-{_esw.slug(body)}", dept="administration", level="region", area=body,
+                                        post="Regional Director of Municipal Administration", email=email, state="TN",
+                                        district=district or None, source=url, src_pos=pos))
+                continue
             recs.append(_ulb.record(MODULE, "TN", body, "Commissioner", seen, email=email, district=district or None,
-                                    body_type="Municipality", source=url, grade=grade or None, region=region, src_pos=pos))
+                                    body_type=part, source=url, grade=grade or None, region=region, src_pos=pos))
     return recs
 
 

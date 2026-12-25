@@ -32,3 +32,18 @@ def test_ulb_tn_commissioners():
     assert c["email"] == "commr.madhuranthagam@tn.gov.in" and c["grade"] == "Grade II" and c["role"] == "head"
     assert c["region"] == "Chengalpattu" and "name" not in c and "phone" not in c
     assert recs["dept:ulb_tn:TN-tiruvallur-thiruthani-commissioner"]["email"] == "commr.thiruthani@tn.gov.in"
+
+
+def test_ulb_tn_regional_offices_and_corporations():
+    """The full page (seeds/raw, 2026-11-11): below the last region it lists 7 regional offices and the 20 corporations."""
+    html = (ROOT / "seeds" / "raw" / "tamilnadu-municipal-email-ids.html").read_text(encoding="utf-8")
+    recs = mod("ulb_tn").parse_cma(html)
+    d = dict(recs)
+    assert len(recs) == len(d) == 165
+    office = [x for x in d.values() if x["level"] == "region"]
+    assert len(office) == 7 and all(x["email"].startswith("rdma.") and x["dept"] == "administration" for x in office)
+    heads = [x for x in d.values() if x["post"] == "Commissioner"]
+    assert not any("rdma." in x["email"] for x in heads)
+    assert [sum(x["body_type"] == t for x in heads) for t in ("Municipality", "Corporation")] == [138, 20]
+    m = d["dept:ulb_tn:TN-madurai-madurai-commissioner"]
+    assert m["email"] == "commr.madurai@tn.gov.in" and m["body_type"] == "Corporation" and "region" not in m
