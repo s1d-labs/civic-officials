@@ -248,3 +248,15 @@ def layout_pages(content):
         except (OSError, subprocess.SubprocessError):
             pass
     return _esw.pdf_pages(content)
+
+
+def created_of(content):
+    """The PDF's creation date (yyyy-mm-dd) from its metadata, or None."""
+    import io
+    from pypdf import PdfReader
+    try:
+        d = (PdfReader(io.BytesIO(content)).metadata or {}).get("/CreationDate") or ""
+    except Exception:
+        return None
+    m = re.match(r"D:(\d{4})(\d{2})(\d{2})", str(d))
+    return f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else None

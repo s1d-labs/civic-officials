@@ -87,3 +87,28 @@ def test_mcd_west_title_row_tables():
     assert any(x.get("name") == "Col. Vinod Atri" and x["post"] == "Deputy Commissioner" for x in d)
     r = next(x for x in d if x.get("name") == "Sh. Ranjan Kumar")
     assert r["section"] == "Assessment and Collection Department" and "9868134231" in r["phone"]
+
+
+def pdf(**meta):
+    import io
+    from pypdf import PdfWriter
+    w, out = PdfWriter(), io.BytesIO()
+    w.add_blank_page(72, 72)
+    w.add_metadata({f"/{k}": v for k, v in meta.items()})
+    w.write(out)
+    return out.getvalue()
+
+
+def test_the_date_of_a_list_comes_from_its_pdf(monkeypatch):
+    """The corporations replace these files at the same address: the date must be the fetched file's, not the sample's."""
+    from dforms import _ward, ward2n_kota, ward2n_lucknow
+    pages = {m: json.loads((WARD / f).read_text()) for m, f in ((ward2n_lucknow, "lucknow_doorbhas.pages"), (ward2n_kota, "kota_north.pages"))}
+
+    def dates(m, field, content):
+        monkeypatch.setattr(_ward, "layout_pages", lambda c: pages[m])
+        return {d.get(field) for _, d in m.fetch({"url": "u"}, lambda url: type("R", (), {"content": content}))[0]}
+    title, made = "Doorbhas Suchi 01-02-2027.xlsx", "D:20270203101500+05'30'"
+    assert dates(ward2n_lucknow, "last_updated", pdf(Title=title, CreationDate=made)) == {"2027-02-01"}
+    assert dates(ward2n_lucknow, "last_updated", pdf(CreationDate=made)) == {"2027-02-03"}
+    assert dates(ward2n_kota, "file_date", pdf(CreationDate=made)) == {"2027-02-03"}
+    assert dates(ward2n_kota, "file_date", b"%PDF broken") == {None}

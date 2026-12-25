@@ -172,13 +172,13 @@ def record_of(module, r, seen, *, body, lgd, state, district, area, source, key=
                         src_pos=r.get("pos"), **extra)
 
 
-def parse(pages, p):
+def parse(pages, p, created=None):
     seen, recs = set(), []
     for r in rows(pages):
         if not (r["name"] or r["phones"] or r["post"]):
             continue
         recs.append(record_of(MODULE, r, seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT, area="Kota North office",
-                              source=p["url"], list_of="Nagar Nigam Kota North (before the 2025 merger)", file_date="2024-08-01"))
+                              source=p["url"], list_of="Nagar Nigam Kota North (before the 2025 merger)", file_date=created))
     return recs
 
 
@@ -187,5 +187,5 @@ def fetch(p, get):
     if r is None:
         return [], [], "no answer"
     files = [_esw.keep(MODULE, "kota-north-officers", r.content, "pdf")]
-    recs = parse(_ward.layout_pages(r.content), p)
+    recs = parse(_ward.layout_pages(r.content), p, _ward.created_of(r.content))
     return recs, files, "" if recs else "no rows (pdftotext missing?)"

@@ -349,16 +349,6 @@ def parse(content, url, code, seen=None, created=None):
     return recs
 
 
-def created_of(content):
-    from pypdf import PdfReader
-    try:
-        d = (PdfReader(io.BytesIO(content)).metadata or {}).get("/CreationDate") or ""
-    except Exception:
-        return None
-    m = re.match(r"D:(\d{4})(\d{2})(\d{2})", str(d))
-    return f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else None
-
-
 def fetch(p, get):
     code = p["ward"]
     files, pdfs, lists, lost = [], list(p.get("pdfs") or []), [], []
@@ -400,7 +390,7 @@ def fetch(p, get):
             tried.append(u)
             continue
         files.append(_esw.keep(MODULE, f"{slug(code)}-{i}", a.content, "pdf"))
-        recs += _ward.tag(parse(a.content, u, code, seen, created_of(a.content)), a, u)
+        recs += _ward.tag(parse(a.content, u, code, seen, _ward.created_of(a.content)), a, u)
         if recs and not found:
             break
     if not recs:
@@ -410,7 +400,7 @@ def fetch(p, get):
                 tried.append(u)
                 continue
             files.append(_esw.keep(MODULE, f"{slug(code)}-maillist-{i}", a.content, "pdf"))
-            recs += _ward.tag(parse_maillist(a.content, u, code, seen, created_of(a.content)), a, u)
+            recs += _ward.tag(parse_maillist(a.content, u, code, seen, _ward.created_of(a.content)), a, u)
     if not recs and not pdfs and not lists:
         return recs, files, "no water PDF and no employee email list in the ward's KM folder"
     if recs:         # a guessed address without a file is no miss; a listed one is

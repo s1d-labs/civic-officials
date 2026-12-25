@@ -51,7 +51,19 @@ def rows(pages):
     return [(r["name"], r["post"], " ".join(r["area"]), r["phones"], r["pos"]) for r in out]
 
 
-def parse(pages, p):
+def list_date(content):
+    """The date in the PDF's title ("Doorbhas Suchi 01-10-2026.xlsx" -> "2026-10-01"), else the day the PDF was made."""
+    import io
+    from pypdf import PdfReader
+    try:
+        title = (PdfReader(io.BytesIO(content)).metadata or {}).get("/Title") or ""
+    except Exception:
+        return None
+    m = re.search(r"(\d{2})-(\d{2})-(\d{4})", str(title))
+    return f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else _ward.created_of(content)
+
+
+def parse(pages, p, updated=None):
     seen, recs = set(), []
     for name_kd, post_kd, area, phones, pos in rows(pages):
         area = _ward.hi_norm(area).replace("जेान", "जोन")
@@ -66,7 +78,7 @@ def parse(pages, p):
         recs.append(_ward.record(MODULE, f"zone-{'-'.join(zones)}:{_esw.slug(en)}", seen, body=BODY, lgd=LGD, state=STATE,
                                  district=DISTRICT, level="zone", area=area_en, area_regional=area, zone=area_en, post=en,
                                  post_regional=post_hi, name=name, name_regional=name or None, phone=", ".join(phones),
-                                 wing=WINGS.get(en), last_updated="2026-10-01", source=p["url"],
+                                 wing=WINGS.get(en), last_updated=updated, source=p["url"],
                                  src_pos=pos))
     return recs
 
@@ -76,5 +88,5 @@ def fetch(p, get):
     if r is None:
         return [], [], "no answer"
     files = [_esw.keep(MODULE, "doorbhas-suchi", r.content, "pdf")]
-    recs = parse(_ward.layout_pages(r.content), p)
+    recs = parse(_ward.layout_pages(r.content), p, list_date(r.content))
     return recs, files, "" if recs else "no zone rows (pdftotext missing?)"
