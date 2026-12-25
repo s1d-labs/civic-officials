@@ -174,7 +174,7 @@ def fix_phone(raw, std=None, std_prefix=None):
 def table_rows(html):
     """Yield (fields, context) for every data row of every table: fields = {kind: text}."""
     soup = BeautifulSoup(html, "lxml")
-    last_head = None
+    last_head = None         # (kinds, texts) of the heading row of the table before
     for ti, t in enumerate(soup.find_all("table"), 1):
         cap = t.find("caption")
         h = t.find_previous(["h1", "h2", "h3", "h4", "h5", "strong"])
@@ -187,12 +187,12 @@ def table_rows(html):
                 continue
             hk = header_of(r)
             if hk:
-                head = hk
+                head = hk, r
                 continue
             if len(set(x for x in r if x)) == 1 and not re.search(r"\d{6,}", r[0]):
                 section = r[0]       # a heading row inside the table ("SIDDIPET DIVISION", "STD CODE-03823")
                 continue
-            use = head or (last_head if last_head and len(last_head) == len(r) else None)
+            use, texts = head or (last_head if last_head and len(last_head[0]) == len(r) else (None, None))
             if not use:
                 provenance.skip_row(r, 'skip: not use')
                 continue
@@ -206,8 +206,8 @@ def table_rows(html):
                 provenance.skip_row(r, 'skip: not f')
                 continue
             yield f, {"caption": context, "section": section, "heading": clean(h.get_text(" ", strip=True)) if h else None,
-                      "station_head": bool(use and any(k == "station" for k in use)) and any(
-                          STATION_HEAD.search(x or "") for x, k in zip(rows[0], use) if k == "station"),
+                      "station_head": any(
+                          STATION_HEAD.search(x or "") for row in (texts, rows[0]) for x, k in zip(row, use) if k == "station"),
                       "pos": {"table": ti, "row": ri}}
         if head:
             last_head = head
