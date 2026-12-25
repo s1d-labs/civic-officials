@@ -38,6 +38,7 @@ def work(tmp_path, monkeypatch):
 
         def run_fn(it, get):
             tries.append(it["attempts"])
+            go.get = get
             return run(len(tries))
         for _ in range(8):      # one worker after the other, as the pool starts them; each ends when nothing is left to claim
             councillors.main(run_fn, "depts")
@@ -100,6 +101,28 @@ def test_failed_tesseract_of_a_saved_copy_does_not_count_for_the_live_read(work,
         return ([], [], "no rows") if n == 1 else (offices(2), [], "")
     q, _, failures, tries = work(read)
     assert tries == [1, 1] and q["status"] == "done" and failures == ["cleared depts a-1"]
+
+
+@pytest.mark.parametrize("live,stored", [(3, 3), (1, 2)])
+def test_lost_postback_of_a_saved_copy_is_asked_live(work, monkeypatch, live, stored):
+    """The form fields of a saved page 1 are too old for the postback to page 2: the item runs once more on the live site. When that
+    gives less, the records of the saved copies stay."""
+    af = SimpleNamespace(used=[], reset=lambda: af.used.clear())
+    monkeypatch.setattr(councillors.archive_first, "from_env", lambda: af)
+
+    def down(self, method, url, **k):
+        raise councillors.requests.ConnectionError("down")
+
+    def read(n):
+        if n > 1:
+            return offices(live), [], "" if live == 3 else "no answer to page 2"
+        af.used.append("2026-01-01")
+        with monkeypatch.context() as mp:
+            mp.setattr(councillors.requests.Session, "request", down)
+            assert work.get("http://a.test/", method="POST", data={"page": 2}) is None
+        return offices(2), [], "no answer to page 2"
+    q, recs, _, tries = work(read, max_attempts=1)
+    assert tries == [1, 1] and q["status"] == "done" and q["fetched"] == stored and ("archived_at" in recs) == (live < 3)
 
 
 def test_kl_body_names_the_member_pages_it_did_not_read():
