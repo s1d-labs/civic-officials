@@ -300,9 +300,8 @@ def records(module, pages, p):
             if f.get("std") and re.fullmatch(r"0?\d{2,4}", f["std"]):
                 row_std = f["std"]
             ph = fix_phone(", ".join(x for x in (f.get("mobile"), f.get("phone")) if x), row_std, std_prefix)
-            mail = None
-            for part in re.split(r"[\s,;/]+(?=\S+(?:\[at\]|@))", f.get("email") or ""):
-                mail = mail or email(part)
+            mails = [email(part) for part in re.split(r"[\s,;/]+(?=\S+(?:\[at\]|@))", f.get("email") or "")]
+            mail = ", ".join(dict.fromkeys(m for m in mails if m)) or None
             level, otype = level_of(label, " ".join(x for x in (rank, post) if x), "police_station" if ctx.get("station_head") else "district")
             sub = None
             for c in (ctx.get("caption"), sec):

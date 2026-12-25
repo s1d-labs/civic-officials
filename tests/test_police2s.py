@@ -143,6 +143,14 @@ def test_mp_officers_whose_names_hold_a_header_word():
         assert police2s_mp.is_header(h)
 
 
+def test_s3waas_table_cell_with_two_emails():
+    from dforms import police_s3waas as m
+    html = ("<table><tr><th>Police Station</th><th>Phone</th><th>Email</th></tr><tr><td>PS Sadar</td><td>9876543210</td>"
+            "<td>SHO sho.x@nic.in, x.sadar[at]gmail[dot]com sho.x@nic.in</td></tr></table>")
+    (_, d), = m.records("police_s3waas", [("https://x.nic.in/", html)], {"state": "PB", "district": "X"})
+    assert d["email"] == "sho.x@nic.in, x.sadar@gmail.com"
+
+
 def test_police_email_cells():
     from dforms._police import email
     assert email("sp@x.gov.in, dsp@x.gov.in") == email("sp[at]x[dot]gov[dot]in dsp[at]x[dot]gov[dot]in") == "sp@x.gov.in, dsp@x.gov.in"
