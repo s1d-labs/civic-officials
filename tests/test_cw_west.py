@@ -581,3 +581,14 @@ def test_page_without_an_image_is_in_the_reason(ocr, tmp_path, monkeypatch):
     monkeypatch.setattr(cw_cg.subprocess, "run", pdftoppm)
     monkeypatch.setattr(tess, "FAILED", [])
     assert ocr([(0, 0, 9, 9)], str(tmp_path)) == [""] and "page 2" in tess.error_reason()
+
+
+def test_nationalist_congress_party_is_not_the_congress():
+    from cforms import ce_nl, cn_hr, cn_up, cw_mp, dl
+    assert [gj.party_of(t) for t in ("રાષ્ટ્રવાદી કોંગ્રેસ પાર્ટી", "નેશનાલિસ્ટ કોંગ્રેસ પાર્ટી", "ઈન્ડિયન નેશનલ કોંગ્રેસ", "રાષ્ટ્રીય કોંગ્રેસ")] == \
+        ["NCP", "NCP", "INC", "INC"]
+    assert cw_mp.party_of("राष्ट्रवादी कांग्रेस पार्टी") == "NCP" and cw_mp.party_of("इंडियन नेशनल कांग्रेस") == "INC"
+    assert cn_up.party("राष्ट्रवादी कांग्रेस पार्टी") == "Nationalist Congress Party"
+    assert [m.party("NATIONALIST CONGRESS PARTY") for m in (cn_hr, dl)] == ["Nationalist Congress Party"] * 2
+    assert [m.party("INDIAN NATIONAL CONGRESS") for m in (cn_hr, dl)] == ["Indian National Congress"] * 2
+    assert [ce_nl.party(t) for t in ("Nationalist Congress Party", "NCP", "Indian National Congress")] == ["NCP", "NCP", "INC"]

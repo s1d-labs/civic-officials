@@ -24,9 +24,10 @@ METHOD = "ocr tesseract guj (name and address cells) + pdf text layer by drawn c
 
 DIGITS = str.maketrans("૦૧૨૩૪૫૬૭૮૯०१२३४५६७८९", "01234567890123456789")
 ORDINAL = (("પહે", 1), ("બીજ", 2), ("ત્રીજ", 3), ("રીજ", 3), ("ચોથ", 4), ("પાંચ", 5), ("પૂંચ", 5))
-PARTY = ((r"કોં?ગ્રેસ|રાષ્ટ્રીય", "INC"), (r"આ[મિ] આદ[મિ]ી|આદમી", "AAP"), (r"અ[પ૫]ક્ષ", "Independent"),
+PARTY = ((r"રાષ્ટ્રવાદી|નેશન\S*સ્ટ", "NCP"),          # before INC: its full name has the word કોંગ્રેસ
+         (r"કોં?ગ્રેસ|રાષ્ટ્રીય", "INC"), (r"આ[મિ] આદ[મિ]ી|આદમી", "AAP"), (r"અ[પ૫]ક્ષ", "Independent"),
          (r"બહુ[જિ]ન", "BSP"), (r"સમા[જિ]વાદી", "SP"), (r"ઓ[લિ] ઈ?ઇ?ન|મ[જિ][લિ]ી[સિ]|મ[જિ][લિ]િસ|ઇત્તેહાદ", "AIMIM"),
-         (r"રાષ્ટ્રવાદી", "NCP"), (r"આરદવાસી|આદિવાસી", "Adivasi Sena Party"), (r"ભા[જિ]પ|ભારતીય", "BJP"))
+         (r"આરદવાસી|આદિવાસી", "Adivasi Sena Party"), (r"ભા[જિ]પ|ભારતીય", "BJP"))
 
 
 def tools(lang="guj"):

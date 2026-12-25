@@ -45,6 +45,8 @@ def party(s):
         return "Bharatiya Janata Party"
     if re.search(r"AAM|AADM|ADMI|AAP", t):
         return "Aam Aadmi Party"
+    if re.search(r"NATIONALISTC", t):
+        return "Nationalist Congress Party"
     if re.search(r"CONG|NATIONALC|^INDIANNATIONAL$", t):
         return "Indian National Congress"
     if re.search(r"FORWARD|BLOC", t):

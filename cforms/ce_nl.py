@@ -35,6 +35,7 @@ ELECTION = ("Nagaland ULB general election 2024 (poll 26.06.2024, results 29.06.
 ROLES = [("ward_no", r"ward\s*n[o0]|^ward$|^no\.?$"), ("ward_name", r"ward\s*na|^name$"), ("reservation", r"reserv|status"),
          ("name", r"candid|name\s*of"), ("gender", r"gend"), ("party", r"party|won"), ("remarks", r"remark")]
 PARTIES = [("NDPP", r"N\W*D\W*P\W*P|NDP"), ("NPP", r"^N\W*P\W*P$|^NPP"), ("BJP", r"B\W*J\W*P"), ("NPF", r"N\W*P\W*F"),
+           ("NCP", r"NATIONALIST\W*CONG"),
            ("INC", r"I\W*N\W*C|CONG"), ("JD(U)", r"J\W*D"), ("LJP(RV)", r"L\W*J\W*P"), ("RPI(A)", r"R\W*P\W*I"),
            ("NCP", r"N\W*C\W*P"), ("IND", r"^I\W*N\W*D|INDEP|^1ND")]
 
