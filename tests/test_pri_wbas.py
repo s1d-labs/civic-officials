@@ -98,3 +98,15 @@ def test_pri_as_plain_table():
     assert len(recs) == 2 and d["pri:pri_as:t:1-2"]["name"] == "TEST PERSON ONE" and d["pri:pri_as:t:1-2"]["votes"] == 12345
     assert d["pri:pri_as:t:1-2"]["level"] == "zp" and d["pri:pri_as:t:1-2"]["constituency"] == "1-Test ZPC"
     assert "votes" not in d["pri:pri_as:t:1-3"]                                  # "n/a" is not a number
+
+
+def test_pri_as_place_columns_are_not_the_person():
+    m = mod("pri_as")
+    row = lambda cells, tag="td": "<tr>" + "".join(f"<{tag}>{c}</{tag}>" for c in cells) + "</tr>"
+    table = lambda *head: "<table>" + row(head, "th") + row(["PLACE", "PERSON", "INC", "12"]) + "</table>"
+    for head in (("Constituency Name", "Candidate", "Party", "Votes"), ("District Name", "Name of the Winner", "Party", "Votes"),
+                 ("Panchayat Name", "Name", "Party", "Votes")):
+        d = m.table_records(table(*head), m.URL, None, "t")[0][1]
+        assert (d["name"], d["party"], d["votes"]) == ("PERSON", "INC", 12), head
+    assert m.table_records(table("Constituency Name", "Candidate", "Party", "Votes"), m.URL, None, "t")[0][1]["constituency"] == "PLACE"
+    assert m.table_records(table("District Name", "Total Seats", "Party", "Votes"), m.URL, None, "t") == []

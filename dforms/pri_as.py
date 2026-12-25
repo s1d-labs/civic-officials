@@ -30,10 +30,12 @@ ELECTION = "Assam Panchayat Election 2025"
 MAX_LINKS = 120
 LINK = re.compile(r"(?i)/results?/|\.(pdf|xlsx?|csv)(\?|$)|winn|elected|district|constituenc|zilla|anchalik|gaon")
 NOT_LINK = re.compile(r"(?i)facebook|twitter|youtube|instagram|mailto:|javascript:|\.(css|js|png|jpe?g|gif|svg|ico)(\?|$)")
+PERSON_H = re.compile(r"(?i)candidate|winner|elected|প্ৰাৰ্থী")
 NAME_H = re.compile(r"(?i)candidate|winner|name|elected|প্ৰাৰ্থী|নাম")
 PARTY_H = re.compile(r"(?i)party|দল")
 VOTES_H = re.compile(r"(?i)votes?|ভোট")
 CONST_H = re.compile(r"(?i)constituency|ward|seat|সমষ্টি|ৱাৰ্ড")
+PLACE_H = re.compile(r"(?i)district|block|village|\b(?:gp|ap|zpc?)\b")
 BODY_H = re.compile(r"(?i)panchayat|parishad|গাওঁ|আঞ্চলিক|জিলা")
 
 
@@ -64,9 +66,14 @@ def table_records(html, url, r, page_key):
         if hi is None:
             continue
         head = [_pri.clean(c) for c in grid[hi]]
-        col = {}
+        # the person's column: the first heading that names a candidate or winner, else a name that is not of a party or a place
+        who = [j for j, h in enumerate(head) if PERSON_H.search(h)] or [
+            j for j, h in enumerate(head) if NAME_H.search(h) and not any(rx.search(h) for rx in (PARTY_H, CONST_H, BODY_H, PLACE_H))]
+        col = {"name": who[0]} if who else {}
         for j, h in enumerate(head):
-            for role, rx in (("name", NAME_H), ("party", PARTY_H), ("votes", VOTES_H), ("constituency", CONST_H), ("body", BODY_H)):
+            if j == col.get("name"):
+                continue
+            for role, rx in (("party", PARTY_H), ("votes", VOTES_H), ("constituency", CONST_H), ("body", BODY_H)):
                 if role not in col and rx.search(h):
                     col[role] = j
                     break
