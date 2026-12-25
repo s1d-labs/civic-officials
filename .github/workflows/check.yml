@@ -37,7 +37,8 @@ jobs:
       - name: Parsing tests
         run: python -m pytest tests -q -n auto --dist loadfile
       - name: scrape-check (local stand-in hub, 2 real items)
-        run: scrape-check --items 2
+        run: |   # the sites sometimes refuse a runner: one more try after a minute, on 4 sites (one that answers is enough)
+          scrape-check --items 2 || { echo "::warning::scrape-check failed; trying once more on 4 sites"; sleep 60; scrape-check --items 4; }
       - uses: actions/upload-artifact@v6
         if: ${{ always() }}
         with:
