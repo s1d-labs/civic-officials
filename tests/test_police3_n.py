@@ -73,7 +73,7 @@ def test_dl_central():
     assert sho["level"] == "police_station" and sho["district"] == "Central" and sho["state"] == "DL"
     assert sho["phone"].startswith("8750870430") and "011-28726870" in sho["phone"]
     assert sho["email"] == "sho.karolbagh@delhipolice.gov.in, sho-karolbagh-dl@nic.in"
-    assert sho["src_pos"] == {"table": 0, "row": 15} and sho["src_url"] == m.URL and len(sho["src_sha256"]) == 64
+    assert sho["src_pos"] == {"table": 1, "row": 16} and sho["src_url"] == m.URL and len(sho["src_sha256"]) == 64
     assert len(by(recs, post="SHO")) == 19
     assert len(by(recs, post="Inspector (Law & Order)")) == 15 and len(by(recs, post="Inspector (Investigation)")) == 15
     acp = by(recs, level="subdivision", area="Patel Nagar")[0]
@@ -141,7 +141,7 @@ def test_jk_stations():
     assert len({d["district"] for d in ps}) == 20                      # 23 police districts -> 20 LGD districts
     b = by(recs, area="PS Bijbehara")[0]
     assert b["district"] == "Anantnag" and b["phone"] == "01932-234221, 234100" and b["subdivision"] == "Bijbehara"
-    assert b["src_pos"] == {"table": 0, "row": 1}
+    assert b["src_pos"] == {"table": 1, "row": 2}
     z = by(recs, area="PS Zakoora")[0]
     assert z["address"] == "Near JKHPMC Srinagar" and z["district"] == "Srinagar"
     assert by(recs, police_district="Sopore")[0]["district"] == "Baramulla"

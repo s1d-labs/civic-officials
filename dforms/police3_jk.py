@@ -15,6 +15,7 @@ import re
 from bs4 import BeautifulSoup
 
 from dforms._police import clean, gz, phones, rec, slug, uniq
+from dforms._trail import tr_pos
 import provenance
 
 METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
@@ -40,16 +41,16 @@ def station_area(n):
     return (m.group(1).strip(" ,"), m.group(2)) if m else (n, None)
 
 
-def table_recs(t, ti, pdist, url):
+def table_recs(t, pdist, url):
     district = LGD.get(pdist, pdist)
     common = dict(state="JK", district=district, police_district=pdist, source=url)
     recs, sub = [], None
-    for ri, tr in enumerate(t.find_all("tr")):
+    for tr in t.find_all("tr"):
         c = [clean(td.get_text(" ", strip=True)) or "" for td in tr.find_all("td")]
         if len(c) < 2:
             provenance.skip_row(tr, 'skip: len(c) < 2')
             continue
-        pos = {"table": ti, "row": ri}
+        pos = tr_pos(tr)
         if c[0]:
             m = SUB.match(c[0])
             sub = (station_area(m.group(2))[0] if m else re.sub(r"\s*\(.*$", "", c[0])) or None
@@ -70,7 +71,7 @@ def table_recs(t, ti, pdist, url):
 def parse_stations(html, url=URL):
     soup = BeautifulSoup(html, "lxml")
     recs = []
-    for ti, t in enumerate(soup.find_all("table")):
+    for t in soup.find_all("table"):
         first = t.find("tr")
         head = (clean(first.get_text(" ", strip=True)) or "").lower() if first else ""
         if not ("police station" in head and "division" in head):
@@ -78,7 +79,7 @@ def parse_stations(html, url=URL):
         pdist = heading(t)
         if not pdist:
             continue
-        recs += table_recs(t, ti, pdist, url)
+        recs += table_recs(t, pdist, url)
     seen, out = set(), []
     for rid, d in recs:                  # the same SDPO can repeat on several rows
         if rid in seen and d["level"] == "subdivision":
@@ -91,8 +92,8 @@ def parse_stations(html, url=URL):
 def parse_women(html, url=WOMEN, districts=()):
     soup = BeautifulSoup(html, "lxml")
     recs = []
-    for ti, t in enumerate(soup.find_all("table")):
-        for ri, tr in enumerate(t.find_all("tr")):
+    for t in soup.find_all("table"):
+        for tr in t.find_all("tr"):
             c = [clean(td.get_text(" ", strip=True)) or "" for td in tr.find_all("td")]
             if len(c) < 2 or not re.search(r"P/S|police station", c[0], re.I):
                 provenance.skip_row(tr, 'skip: len(c) < 2 or not re.search(r"P/S|police station", c[0], re.I)')
@@ -102,7 +103,7 @@ def parse_women(html, url=WOMEN, districts=()):
             dist = next((d for d in districts if d.lower() in area.lower()), None) or LGD.get(place, place) or None
             recs.append(rec(M, f"women:{slug(area)}", level="police_station", office_type="women", post="SHO", area=area,
                             phone=phones(c[1]), telephone=c[1], state="JK", district=dist, source=url,
-                            src_pos={"table": ti, "row": ri}))
+                            src_pos=tr_pos(tr)))
     return uniq(recs)
 
 

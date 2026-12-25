@@ -83,8 +83,9 @@ def need_best(script, d):
     if not os.path.exists(p):
         r = requests.get(BEST.format(script), timeout=(20, 300))
         r.raise_for_status()
-        with open(p, "wb") as f:
+        with open(p + ".part", "wb") as f:       # a cut-off write must not look like the finished file
             f.write(r.content)
+        os.replace(p + ".part", p)
     return d
 
 
@@ -130,11 +131,14 @@ def unruled(png, tmp):
 
 
 def read_tess_best(png, script, tmp):
+    """The words of the page, or None when Tesseract failed: that is not a page without text."""
     import tess
     d = need_best(script, os.path.join(tempfile.gettempdir(), "tessdata_best"))
     img = unruled(png, tmp)
     r = tess.run([img, "-", "--tessdata-dir", d, "-l", script, "--psm", "4", "--dpi", str(DPI),
                   "-c", "tessedit_create_tsv=1"], timeout=900)
+    if r.returncode:
+        return None
     out = []
     for ln in r.stdout.splitlines()[1:]:
         p = ln.split("\t")
@@ -156,7 +160,7 @@ def read_item(p, pdf_bytes):
         raise NoTools("poppler / tesseract not available")
     if not need_easyocr():         # EasyOCR, and OpenCV for the line removal of the Tesseract pages
         raise NoTools("easyocr not available")
-    recs = []
+    recs, lost = [], []
     with tempfile.TemporaryDirectory() as tmp:
         pdf = os.path.join(tmp, "doc.pdf")
         with open(pdf, "wb") as f:
@@ -172,6 +176,9 @@ def read_item(p, pdf_bytes):
                 segs = read_easyocr(png, p["langs"])
             else:
                 segs = read_tess_best(png, p["langs"], tmp)
+                if segs is None:
+                    lost.append(str(page))
+                    continue
             recs.append((f"ocr2:{sha[:16]}:p{page}", {
                 "type": "ocr_second_read", "doc": p["doc"], "sha256": sha, "page": page, "engine": p["engine"],
                 "langs": p["langs"], "dpi": DPI, "size_pt": [round(v, 1) for v in page_size_pt(png)], "segs": segs,
@@ -179,6 +186,8 @@ def read_item(p, pdf_bytes):
                 "method": ("ocr easyocr " + "+".join(p["langs"]) + " (whole page, 300 dpi)") if p["engine"] == "easyocr" else
                           f"ocr tesseract tessdata_best script/{p['langs']} (whole page, 300 dpi, Otsu, ruled lines removed, psm 4)"}))
             os.remove(png)
+    if lost:
+        return recs, f"OCR failed on pages {', '.join(lost)}"
     return recs, "" if recs else "no page rendered"
 
 
@@ -234,7 +243,7 @@ def main():
             if not recs or (why and stop):
                 saver.save(item, recs, [], "failed", (why or "stopped")[:200], doc=p.get("doc"))
             elif len(recs) < len(p["pages"]):
-                saver.save(item, recs, [], "failed", "stopped before the last page", doc=p.get("doc"))
+                saver.save(item, recs, [], "failed", why or "stopped before the last page", doc=p.get("doc"))
             else:
                 saver.save(item, recs, [], "done", fetched=len(recs), doc=p.get("doc"))
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")

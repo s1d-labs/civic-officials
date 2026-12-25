@@ -4,15 +4,27 @@ Tesseract starts one OpenMP thread per CPU, and those threads spin while they wa
 pages in parallel, so with more than one Tesseract at a time the CPUs do little but wait. The limit goes into the environment of
 the Tesseract process only: set for the whole process it would also slow down EasyOCR / PyTorch (ocr2.py).
 page_text() reads one PDF page and tells a page that failed (None) from a page without text ("").
+run() notes the calls that ended with an error in FAILED: most readers take the empty output for a page without text, so the item loop
+(councillors.main) empties the list before an item and gives error_reason() when the reader gave no reason.
 """
 import os
 import subprocess
 
+FAILED = []         # the image names of the calls that ended with an error
+
 
 def run(args, **kw):
     """`tesseract ARGS`, output captured as text; kw goes to subprocess.run (timeout)."""
-    return subprocess.run(["tesseract", *args], capture_output=True, text=True,
-                          env={**os.environ, "OMP_THREAD_LIMIT": "1"}, **kw)
+    r = subprocess.run(["tesseract", *args], capture_output=True, text=True,
+                       env={**os.environ, "OMP_THREAD_LIMIT": "1"}, **kw)
+    if r.returncode:
+        FAILED.append(os.path.basename(str(args[0])))
+    return r
+
+
+def error_reason():
+    """The item's reason for the Tesseract calls that ended with an error, or ""."""
+    return f"Tesseract failed on {len(FAILED)} images: {', '.join(FAILED[:5])}" if FAILED else ""
 
 
 def page_text(pdf, page, tmp, lang, timeout):

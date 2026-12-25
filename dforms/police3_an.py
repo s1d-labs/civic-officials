@@ -13,6 +13,7 @@ import re
 from bs4 import BeautifulSoup
 
 from dforms._police import clean, email, gz, phones, rec, slug, uniq
+from dforms._trail import tr_pos
 import provenance
 
 METHOD = "html table (+ Joomla e-mail cloak script text)"     # source trail (provenance.py)
@@ -38,7 +39,7 @@ def cloaked(td):
 def parse(html, url, district):
     soup = BeautifulSoup(html, "lxml")
     recs = []
-    for ti, t in enumerate(soup.find_all("table")):
+    for t in soup.find_all("table"):
         if t.find("table"):
             continue
         rows = t.find_all("tr")
@@ -48,7 +49,7 @@ def parse(html, url, district):
         col = {k: next((i for i, h in enumerate(head) if re.search(p, h, re.I)), None)
                for k, p in (("name", r"name"), ("post", r"designation"), ("phone", r"phone"), ("mobile", r"mobile"),
                             ("email", r"mail"))}
-        for ri, tr in enumerate(rows[1:], 1):
+        for tr in rows[1:]:
             tds = tr.find_all("td")
             c = [clean(td.get_text(" ", strip=True)) or "" for td in tds]
             if len(c) < len(head) or not c[col["post"]]:
@@ -61,7 +62,7 @@ def parse(html, url, district):
             if not mail and col["email"] is not None:
                 mail = email(c[col["email"]])
             common = dict(name=name or None, phone=ph, email=mail, district=district, state="AN", source=url,
-                          src_pos={"table": ti, "row": ri})
+                          src_pos=tr_pos(tr))
             m = re.match(r"^(?:SHO|S\.H\.O\.?|OIC|O/C)[\s,]*(?:PS|P\.S\.?|Police Station)\s+(.+)$", post, re.I)
             if m:
                 st = m.group(1).strip(" .")

@@ -13,6 +13,7 @@ import re
 from bs4 import BeautifulSoup
 
 from dforms._police import clean, email, gz, phones, rec, slug, uniq
+from dforms._trail import tr_pos
 import provenance
 
 METHOD = "html table"
@@ -107,7 +108,7 @@ def parse(html, url=URL, state="JH"):
                      phone=phones(*nums), office_phone=", ".join(with_std(std, office)) or None,
                      residence_phone=", ".join(with_std(std, resi)) or None, fax=", ".join(fx) or None, email=mail(mails),
                      std=dash(std) or None, section=section, state=state, district=dist, sub_unit=sub, source=url,
-                     src_pos={"table": ti, "row": ri})
+                     src_pos=tr_pos(tr))
             recs.append(rec(M, f"{ti}-{ri}-{slug(post)[:50]}", **d))
     return uniq(recs)
 

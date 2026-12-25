@@ -22,6 +22,13 @@ def test_sub4_mp_new_districts():
     assert m.lgd_block("Agar", "667") == ("667", "4000")
 
 
+def test_sub4_mp_no_information_is_not_vacant():
+    m = mod("sub4_mp_jp")
+    html = (DATA / "sub4" / "mp_jp_agar.html").read_text().replace("ANJALI BADOLE", "जानकारी उपलब्ध नहीं")
+    _, d = m.record("51", "24157", "AGAR", m.page(html), "u")
+    assert "name" not in d and "vacant" not in d and d["area"] == "Agar"
+
+
 def test_sub4_mp_fetch():
     m = mod("sub4_mp_jp")
     p = m.items()[0]["payload"]                      # district 51 Agar-Malwa

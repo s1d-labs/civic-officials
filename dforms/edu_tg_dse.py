@@ -13,6 +13,7 @@ is "-" is a vacant post (vacant=true, no name). Ids dept:edu_tg_dse:<deo|rjd|sta
 import re
 
 from dforms import _esw
+from dforms._trail import tr_pos
 import provenance
 
 METHOD = "html table"
@@ -39,7 +40,7 @@ def lgd(name):
 def parse(html, url=URL):
     sp = _esw.soup(html)
     recs, seen = [], set()
-    for ti, t in enumerate(sp.find_all("table")):
+    for t in sp.find_all("table"):
         trs = t.find_all("tr")
         if not trs:
             continue
@@ -74,7 +75,7 @@ def parse(html, url=URL):
                 area=(district or area.title()) if kind in ("deo", "rjd") else "Telangana", area_regional=None, post=post,
                 name=None if vacant else name, vacant=True if vacant else None, phone=phone or None, email=_esw.emails(mail) or None,
                 state="TG", district=district, district_as_printed=area if kind == "deo" else None, table_title=title,
-                source=url, src_url=url, src_pos={"table": ti, "row": ri, "title": title}))
+                source=url, src_url=url, src_pos={**tr_pos(tr), "title": title}))
     return recs
 
 

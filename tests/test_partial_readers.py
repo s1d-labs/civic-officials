@@ -4,10 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
+import councillors
 import directory
-from cforms import ka, pri_ka
-from dforms import (_esw, civic_health_in, court_dcourts, leg_od, pri_br, pri_mp, st_ap_portal, st_br_police, sub2_ap, sub2_cg, ulb2_as,
-                    ulb_as, water_dl)
+from cforms import br, br_head, ka, pri_ka, pri_kl
+from dforms import (_esw, civic_health_in, court_dcourts, emerg_fire_dl, leg_od, leg_tg, pri_br, pri_mp, pri_uk, st_ap_portal, st_br_police,
+                    st_div_pages, st_div_s3waas, sub2_ap, sub2_cg, sub4_mp_jp, ulb2_as, ulb_as, ward2n_pimprichinchwad, water_dl)
 from esw_common import DATA, Answer
 
 
@@ -212,6 +213,135 @@ def test_assam_bodies_name_the_members_page_without_an_answer(m):
     del pages[p["members"]]
     recs, _, why = m.fetch(p, answers(pages))
     assert recs and why == "no answer /members"
+
+
+# ---- Bihar municipal results
+@pytest.fixture
+def bihar_town(monkeypatch):
+    """ward (or post) -> the candidate rows of its answer; None = no answer. pages: page -> why it has no form."""
+    wards, pages = {}, {}
+
+    def post(get, url, h, target, form, resp=False):
+        rows = wards[form.get("ddlWard") or form["ddl_Post"]]
+        return (None, None) if rows is None else (rows, SimpleNamespace(content=b"x", url=url))
+    monkeypatch.setattr(br, "body_form", lambda get, page, p: (None, pages[page]) if page in pages else ("h", list(wards)))
+    monkeypatch.setattr(br_head, "head_form", lambda get, page, p, post: (None, pages[page]) if page in pages else ("h", {"ddl_Post": post}))
+    for m in (br, br_head):
+        monkeypatch.setattr(m, "_post", post)
+        monkeypatch.setattr(m, "_result", lambda rows: ("", rows, ""))
+        monkeypatch.setattr(m, "_label", lambda h: "L")
+    return wards, pages
+
+
+@pytest.mark.parametrize("m, missed", [(br, "P1: no answer for ward 2"), (br_head, "P1/2: no answer")])
+def test_br_names_the_wards_and_pages_without_an_answer(bihar_town, m, missed):
+    wards, pages = bihar_town
+    p = {"slug": "t", "pages": ["P1", "P3"], "district_value": "7", "type": "2", "body_value": "290"}
+    won = [{"प्रत्याशी का नाम": "A (विजेता)", "कुल प्राप्त मत": "5"}]
+    wards.update({"1": won, "2": won})
+    assert [(len(r), why) for r, _, why in [m.fetch(p, None)]] == [(2, "")]
+    pages["P3"] = "body 290 not on P3"               # an answer: this page has no poll of the body
+    assert m.fetch(p, None)[2] == ""
+    wards["2"] = None
+    recs, _, why = m.fetch(p, None)
+    assert len(recs) == 1 and why == missed
+    pages.update({"P1": "postback did not answer"})
+    recs, _, why = m.fetch(p, None)
+    assert recs == [] and "postback did not answer" in why and "not on P3" in why
+
+
+# ---- Kerala panchayats: the detail page of each member
+def test_pri_kl_counts_the_members_after_a_stop(monkeypatch):
+    url = "https://sec.kerala.gov.in/public/wyrw/2338"
+    monkeypatch.setattr(councillors, "stop", False)
+    monkeypatch.setattr(councillors, "kl_member", lambda html: {})
+    first = []
+
+    def get(u, **_):
+        if u == url:
+            return Answer((DATA / "pri_kl" / "wyrw_2338.html").read_bytes(), u)
+        first.append(u)
+        councillors.stop = len(first) == 3
+        return Answer(b"member", u)
+    recs, _, why = pri_kl.fetch({"part": "sec", "url": url, "level": "gp", "district": "Thiruvananthapuram", "lb_id": "2338"}, get)
+    assert len(recs) == 3 and why == "21 of 24 member pages were not read"
+
+
+# ---- a second source of the same records
+def test_delhi_fire_names_the_phone_list_without_an_answer(monkeypatch):
+    monkeypatch.setattr(emerg_fire_dl, "pdf_parts", lambda content: ["page"])
+    monkeypatch.setattr(emerg_fire_dl, "records", lambda *a: [("r", {})])
+    monkeypatch.setattr(emerg_fire_dl, "phone_list", lambda content: {"a": ("A", "1", {})} if content == b"ok" else {})
+    pages = {emerg_fire_dl.URL: b"list", emerg_fire_dl.PHONES_URL: b"ok"}
+    assert emerg_fire_dl.fetch({}, answers(pages))[2] == ""
+    pages[emerg_fire_dl.PHONES_URL] = b"html"
+    assert emerg_fire_dl.fetch({}, answers(pages))[2] == "no phones read from the station phone list"
+    del pages[emerg_fire_dl.PHONES_URL]
+    assert emerg_fire_dl.fetch({}, answers(pages))[2] == "no answer (station phone list)"
+    assert emerg_fire_dl.fetch({"phones_url": ""}, answers(pages))[2] == ""
+
+
+def test_leg_tg_counts_every_profile_without_an_answer():
+    p = leg_tg.items()[1]["payload"]
+    pages = {}
+
+    def get(url, **_):
+        if "MemberDetails" not in url:
+            return Answer((DATA / "leg_tg" / "tg_clist.html").read_bytes(), url)
+        pages[url] = 1
+        return None if len(pages) == 1 else Answer((DATA / "leg_tg" / "tg_cmem1.html").read_bytes(), url)
+    recs, _, why = leg_tg.fetch(p, get)
+    assert len(recs) == 39 and why == "1 of 39 profiles did not answer"
+
+
+def test_pimpri_names_the_pages_without_an_answer(monkeypatch):
+    m = ward2n_pimprichinchwad
+    monkeypatch.setattr(m, "zones", lambda html: {"A": {}} if html == "zones" else {})
+    monkeypatch.setattr(m, "parse", lambda zone_html, hods, p: [("r", {})])
+    pages = {m.URL: b"zones", **{f"{m.BASE}/departments-details?Id={i}": b"h" for i in m.HOD_IDS}}
+    p = m.items()[0]["payload"]
+    assert m.fetch(p, answers(pages))[2] == ""
+    pages[m.URL] = b"error page"
+    assert m.fetch(p, answers(pages))[2] == "no zone tables on /ward_info"
+    del pages[m.URL], pages[f"{m.BASE}/departments-details?Id=21"]
+    assert m.fetch(p, answers(pages))[2] == "no answer /ward_info; no answer /departments-details?Id=21"
+
+
+# ---- Uttarakhand panchayats: pages without a result table
+def test_pri_uk_gives_a_reason_when_no_page_has_a_result_table():
+    def get(url, method="GET", data=None, headers=None):
+        return Answer(b'{"d": [{"Value": "1", "Text": "B"}]}' if "GetBlocks" in url else b"<html><p>new layout</p></html>", url)
+    assert pri_uk.fetch({"district_code": "045", "district": "Almora"}, get)[2] == "no result table with a WardCode column"
+
+
+# ---- Madhya Pradesh janpads
+def test_mp_janpads_counts_the_pages_without_an_answer():
+    posts = []
+
+    def get(url, method="GET", data=None):
+        if method == "POST":
+            posts.append(data)
+            return None if len(posts) == 1 else Answer((DATA / "sub4" / "mp_jp_agar.html").read_bytes(), url)
+        return Answer((DATA / "sub4" / ("mp_search.html" if url == sub4_mp_jp.SEARCH else "mp_jp_list_51.json")).read_bytes(), url)
+    recs, _, why = sub4_mp_jp.fetch({"district_id": "51"}, get)
+    assert len(recs) == 3 and why == "1 of 4 janpad pages did not answer"
+
+
+# ---- division portals
+@pytest.mark.parametrize("m", [st_div_pages, st_div_s3waas])
+def test_division_portals_name_the_pages_without_an_answer(monkeypatch, m):
+    block = {"ajaxurl": "https://x/ajax", "action": "ww_pages", "nonce": "n", "profile": "", "filter": "",
+             "blocks": [{"slug": "s", "name": "S", "pages": 3}]}
+    monkeypatch.setattr(m.officials, "pager_blocks", lambda html, k: block if k == "ww" and "pager" in html else None)
+    monkeypatch.setattr(m.officials, "ajax_rows", lambda text: [{"Name": "B"}])
+    monkeypatch.setattr(m, "parse_page", lambda p, html, url, src=None: [(url, {})])
+    monkeypatch.setattr(m, "rows_records", lambda p, rows, section, ids, *a: [(i, {}) for i in ids])
+    p = {"key": "k", "host": "x", "state": "MP", "division": "D", "urls": ["https://x/a", "https://x/b"]}
+    pages = {"https://x/a": b"pager", "https://x/b": b"page", "https://x/ajax": b"{}"}
+    assert [(len(r), why) for r, _, why in [m.fetch(p, answers(pages))]] == [(4, "")]
+    del pages["https://x/b"], pages["https://x/ajax"]
+    recs, _, why = m.fetch(p, answers(pages))
+    assert len(recs) == 1 and why == "no answer https://x/a (s, page 1), https://x/b"
 
 
 # ---- one-answer sources

@@ -25,6 +25,7 @@ import re
 
 from bs4 import BeautifulSoup
 
+from dforms._trail import tr_pos
 import provenance
 from dforms._police import clean, email, gz, phones, rec, slug, uniq
 from forms.aspnet import hidden, options
@@ -85,12 +86,12 @@ def rows(html):
     if t is None:
         return []
     out = []
-    for i, tr in enumerate(t.find_all("tr")):
+    for tr in t.find_all("tr"):
         c = [clean(td.get_text(" ", strip=True)) or "" for td in tr.find_all("td")]
         if len(c) < 7 or not re.fullmatch(r"\d+", c[0]):
             provenance.skip_row(tr, 'skip: len(c) < 7 or not re.fullmatch(r"\\d+", c[0])')
             continue
-        out.append({"row": i, "sno": c[0], "office": c[1], "tel": c[2], "mobile": c[3], "fax": c[4], "unit": c[5],
+        out.append({"pos": tr_pos(tr), "sno": c[0], "office": c[1], "tel": c[2], "mobile": c[3], "fax": c[4], "unit": c[5],
                     "email": c[6]})
     return out
 
@@ -159,7 +160,7 @@ def parse(html, unit, url=URL, src=None):
         fields = dict(level=level, office_type=otype, post=post, area=area, office=r["office"], phone=ph,
                       mobile=phones(r["mobile"]), telephone=r["tel"] or None, telephone_std=tel if tel != r["tel"] else None, fax=r["fax"] if r["fax"].strip("- ") else None,
                       email=", ".join(mails) or None, state="DL", police_district=unit_name(r["unit"] or unit).title(),
-                      unit=r["unit"] or unit, list_no=r["sno"], source=url, src_pos={"table": 0, "row": r["row"]},
+                      unit=r["unit"] or unit, list_no=r["sno"], source=url, src_pos=r["pos"],
                       **(src or {}))
         if is_district(r["unit"] or unit):
             fields["district"] = district_of(r["unit"] or unit)

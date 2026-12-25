@@ -534,7 +534,7 @@ def stored_ocr(p, hub, sha):
 def read(s, p, hub=None):
     """(rows, files, why). files: the PDF when it had to be fetched from the site, and the OCR result."""
     lang = lang_of(p)
-    files = []
+    files, why = [], ""
     got = stored(p, hub)
     content, key = got if got else (None, None)
     if content is None:
@@ -549,16 +549,19 @@ def read(s, p, hub=None):
     if pages is None:
         if not tools(lang):
             return [], [], f"tesseract {lang} not available"
+        tess.FAILED.clear()
         pages = ocr_pages(content, lang, int(p.get("first", 1)), p.get("last"))
-        raw = {"url": p["url"], "lang": lang, "sha256": sha, "pages": pages}
-        files.append((store_path(p)[:-4] + ".ocr.json.gz", gzip.compress(json.dumps(raw, ensure_ascii=False).encode()),
-                       "application/gzip"))
+        why = tess.error_reason()
+        if not why:          # a later run reads the saved pages without OCR: a page that failed must not be there as an empty page
+            raw = {"url": p["url"], "lang": lang, "sha256": sha, "pages": pages}
+            files.append((store_path(p)[:-4] + ".ocr.json.gz", gzip.compress(json.dumps(raw, ensure_ascii=False).encode()),
+                           "application/gzip"))
     rows = parse(pages, {**p, "_lang": lang})
     if key:          # read from the bucket copy: the rows name that copy and its bytes
         src = provenance.file_src(content, p["url"], key)
         for row in rows:
             row["src"] = dict(src)
     if rows:
-        return rows, files, ""
+        return rows, files, why
     found = sum(len(pg.get("rows") or []) for pg in pages)
-    return [], files, f"no rows (ocr {len(pages)} pages, {found} table rows)"
+    return [], files, why or f"no rows (ocr {len(pages)} pages, {found} table rows)"

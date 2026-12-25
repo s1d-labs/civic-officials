@@ -72,8 +72,8 @@ def pairs(html):
     """(label key, value, table no, row no) from label | value rows; text lines 'Label : value' when no table holds a name."""
     soup = BeautifulSoup(html or "", "lxml")
     out = []
-    for ti, tbl in enumerate(soup.find_all("table")):
-        for ri, tr in enumerate(tbl.find_all("tr", recursive=False) or tbl.select(":scope > tbody > tr")):
+    for ti, tbl in enumerate(soup.find_all("table"), 1):
+        for ri, tr in enumerate(tbl.find_all("tr", recursive=False) or tbl.select(":scope > tbody > tr"), 1):
             tds = [td for td in tr.find_all(["td", "th"], recursive=False) if not td.find("table")]
             cells = [text(td) for td in tds]
             cells = [c for c in cells if c]

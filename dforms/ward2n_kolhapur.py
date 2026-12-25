@@ -19,7 +19,7 @@ METHOD = "html table"     # source trail (provenance.py): how this reader reads 
 MODULE = "ward2n_kolhapur"
 BODY, LGD, STATE, DISTRICT = "Kolhapur Mahanagarpalika", "251625", "MH", "Kolhapur"
 URL = "https://web.kolhapurcorporation.gov.in/contact"
-POSTS = ((r"सहा\w*\.?\s*आयुक्त", "Assistant Commissioner"), (r"सहा\.?\s*आरोग्य\s*निर[िी]क्षक", "Assistant Health Inspector"),
+POSTS = ((r"सहा\S*\s*आयुक्त", "Assistant Commissioner"), (r"सहा\S*\s*आरोग्य\s*निर[िी]क्षक", "Assistant Health Inspector"),
          (r"आरोग्य\s*निर[िी]क्षक", "Health Inspector"), (r"कनिष्ठ\s*अभियंता", "Junior Engineer"),
          (r"शाखा\s*अभियंता", "Branch Engineer"), (r"उप\s*शहर\s*रचनाकार", "Deputy Town Planner"),
          (r"कर\s*अधीक्षक", "Tax Superintendent"), (r"अधीक्षक", "Superintendent"))

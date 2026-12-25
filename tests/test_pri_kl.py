@@ -57,7 +57,7 @@ def test_fetch_sec_district_panchayat():
     p = {"kind": "form-pri_kl", "part": "sec", "url": url, "level": "zp", "district": "Thiruvananthapuram", "body": "Thiruvananthapuram",
          "lgd_code": "520", "lb_id": "D01", "sec_code": "D01"}
     recs, files, why = pri_kl.fetch(p, get)
-    assert why == "" and len(recs) == 28
+    assert why == "27 of 28 member pages were not read" and len(recs) == 28
     d = dict(recs)
     vp = d["pri:KL:zp:520:w002"]
     assert vp["type"] == "pri_member" and vp["name"] == "B P MURALI" and vp["post"] == "Vice President" and vp["head_rank"] == 2
@@ -65,14 +65,14 @@ def test_fetch_sec_district_panchayat():
     assert vp["src_url"] == view
     heads = [x for x in d.values() if x.get("head_rank") == 1]
     assert len(heads) == 1 and heads[0]["post"] == "President" and heads[0]["member_page"] == "no answer"
-    assert heads[0]["src_pos"]["table"] == 0 and heads[0]["src_url"] == url and heads[0]["name_regional"]
+    assert heads[0]["src_pos"]["table"] == 1 and heads[0]["src_url"] == url and heads[0]["name_regional"]
 
 
 def test_fetch_sec_grama_no_posts():
     url = "https://sec.kerala.gov.in/public/wyrw/2338"
     recs, _, why = pri_kl.fetch({"part": "sec", "url": url, "level": "gp", "district": "Thiruvananthapuram", "lb_id": "2338"},
                                 lambda u, **_: R(page("wyrw_2338.html"), u) if u == url else None)
-    assert why == "" and len(recs) == 24
+    assert why == "24 of 24 member pages were not read" and len(recs) == 24
     rid, d = recs[0]
     assert d["ward_no"] == "001" and d["party"] == "BJP" and d["post"] == "Member" and "head" not in d
     assert rid == "pri:KL:gp:thiruvananthapuram~~:w001"

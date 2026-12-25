@@ -79,6 +79,9 @@ def winner(rows):
     return None, None
 
 
+NOT_LISTED = "not on"            # in a reason: the page answered, but does not list this body
+
+
 def body_form(get, page, p):
     """GET the page and post district, type and body. Returns (html with the ward list, ward numbers) or (None, why)."""
     url = BASE + page + ".aspx"
@@ -90,12 +93,17 @@ def body_form(get, page, p):
     f["ddlNPType"] = p["type"]
     h = h and _post(get, url, h, "ddlNPType", f)
     if h and p["body_value"] not in [v for v, _ in options(h, "ddlPanchayat")]:
-        return None, f"body {p['body_value']} not on {page}"
+        return None, f"body {p['body_value']} {NOT_LISTED} {page}"
     f["ddlPanchayat"] = p["body_value"]
     h = h and _post(get, url, h, "ddlPanchayat", f)
     if not h:
         return None, "postback did not answer"
     return h, [v for v, _ in options(h, "ddlWard")]
+
+
+def reason(recs, why):
+    """The item's reason. With records only the requests without an answer count: a page that does not list the body is an answer."""
+    return "; ".join(w for w in why if not recs or NOT_LISTED not in w) or ("" if recs else "no winners")
 
 
 def fetch(p, get):
@@ -109,11 +117,12 @@ def fetch(p, get):
             continue
         label = _label(h)
         f = {"ddl_Post": "3", "ddlDistrict": p["district_value"], "ddlNPType": p["type"], "ddlPanchayat": p["body_value"]}
-        saved, counting = [], 0
+        saved, counting, missed = [], 0, []
         for w in wards:
             r, resp = _post(get, url, h, "", {**f, "ddlWard": w}, resp=True)
             if r is None:
                 saved.append(f"<!-- ward {w}: no answer -->")
+                missed.append(w)
                 continue
             h = r
             msg, rows, table = _result(r)
@@ -121,10 +130,13 @@ def fetch(p, get):
             if COUNTING in msg and not rows:
                 counting += 1
                 if counting >= 3 and not won:            # not this body's phase
+                    missed = []
                     break
                 continue
             c, how = winner(rows)
             if c is None:
+                if rows:
+                    provenance.skipped("skip: no clear winner in the ward")
                 continue
             others = sorted((_votes(x.get("कुल प्राप्त मत")) or 0 for x in rows if x is not c), reverse=True)
             votes = _votes(c.get("कुल प्राप्त मत"))
@@ -139,7 +151,9 @@ def fetch(p, get):
                  "src_pos": {"table_id": "ctl00_ContentPlaceHolder1_RPDetails",
                              "row": next(i for i, x in enumerate(rows) if x is c) + 2, "ward_posted": w}}
             won[w] = {k: v for k, v in d.items() if v not in (None, "")}
+        if missed:
+            why.append(f"{page}: no answer for ward {', '.join(missed)}")
         doc = f"<html><head><meta charset=\"utf-8\"><title>{htmlmod.escape(label)}</title></head><body>{''.join(saved)}</body></html>"
         files.append((f"councillors/BR/{page}-{p['body_value']}-{sl}.html.gz", gzip.compress(doc.encode()), "application/gzip"))
     recs = [(f"councillor:BR:{sl}:{w}", d) for w, d in won.items()]
-    return recs, files, "" if recs else ("; ".join(why) or "no winners")
+    return recs, files, reason(recs, why)

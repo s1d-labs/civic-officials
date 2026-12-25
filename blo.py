@@ -94,7 +94,7 @@ def run_form(item, get=None):
         s.hooks["response"].append(provenance.hook(get.trail))
     if hasattr(mod, "read"):
         rows, files, why = mod.read(s, p, getattr(get, "hub", None))
-        return form_rows(p, rows), files, "" if rows else (why or "no rows")
+        return form_rows(p, rows), files, why or ("" if rows else "no rows")
     rows = mod.fetch(s, p)
     return form_rows(p, rows), [], "" if rows else "no rows"
 
@@ -128,7 +128,7 @@ def run(item, get):
             recs.append((f"blo:{st}:{key}:p{i}", {"type": "blo_pdf_page", "state": st, "url": p["url"], "page": i, "text": text,
                                                   "file": files[0][0], **{k: p[k] for k in ("ac_no", "label") if k in p},
                                                   "src_pos": {"page": i}, "method": "pdf text (pypdf, one record per page)"}))
-        return recs, files, ""
+        return recs, files, "" if recs else "not a readable PDF"
     files = [(f"blo/{st}/{key}.{'json' if kind.endswith('json') else 'html'}.gz", gzip.compress(r.content), "application/gzip")]
     if kind == "ka-ac-json":
         try:
@@ -222,10 +222,11 @@ def main():
             n_data = len(recs)
             recs, files = trail.finish(recs, files, reader_method(item["payload"]))
             url = item["payload"].get("url", "")
-            if why and not n_data:
-                saver.save(item, recs, files, "failed", why, url=url)
+            # records and a reason = a partial answer (see councillors.py): stored, tried again, and done after the last attempt
+            if why and (not n_data or item.get("attempts", 0) < 3):
+                saver.save(item, recs, files, "failed", why, fetched=n_data or None, url=url)
             else:
-                saver.save(item, recs, files, "done", fetched=n_data, url=url)
+                saver.save(item, recs, files, "done", f"partial after 3 attempts: {why}" if why else "", fetched=n_data, url=url)
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])

@@ -203,12 +203,13 @@ def rec(body, post, seen, district=None, **f):
         f["lgd_code"] = code
     _, d = _ulb.record(MODULE, "UK", body, post, set(), district=district, **f)
     lb, ld = ulb_up.latin(body), ulb_up.latin(district or "")
+    ib = ulb_up.latin(body.replace("चौखुटिया", "चैखुटिया"))       # the ids keep the spelling that the Kruti Dev table gave before
     kind = KIND.get(f.get("body_type") or "", "ulb")
     d["area_latin"] = lb
     if district:
         d["district_latin"] = ld
-    d["office_id"] = f"UK-{kind.upper()}-{_esw.slug(ld)}-{_esw.slug(lb)}"
-    key = unique(f"UK-{kind}-{_esw.slug(ld)}-{_esw.slug(lb)}-{_esw.slug(ulb_up.latin(post))[:60] or 'office'}", seen)
+    d["office_id"] = f"UK-{kind.upper()}-{_esw.slug(ld)}-{_esw.slug(ib)}"
+    key = unique(f"UK-{kind}-{_esw.slug(ld)}-{_esw.slug(ib)}-{_esw.slug(ulb_up.latin(post))[:60] or 'office'}", seen)
     return f"dept:{MODULE}:{key}", d
 
 

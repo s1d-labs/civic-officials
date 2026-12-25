@@ -29,6 +29,7 @@ from bs4 import BeautifulSoup
 
 import archive_first
 import provenance
+import tess
 from certs_trust import trust
 from forms.aspnet import LegacyTLS, insecure_retry
 from save_item import Saver
@@ -292,17 +293,20 @@ def main(run_fn=None, task="councillors"):
             if af:
                 af.reset()
             trail.begin(item, reader_of(item["payload"]))
+            tess.FAILED.clear()
             try:
                 recs, files, why = run_fn(item, get)
                 if why and not recs and af and af.used:
                     # failed on saved copies (a postback needs a live session, or the copy is a different page): once more live
                     hub.metric("archive_retry_live")
                     live_only[0] = True
+                    tess.FAILED.clear()
                     try:
                         recs, files, why = run_fn(item, get)
                     finally:
                         live_only[0] = False
                     af.reset()
+                why = why or tess.error_reason()
             except ModuleNotFoundError as e:
                 if not str(getattr(e, "name", "") or "").startswith(("dforms.", "cforms.", "forms.")):
                     raise

@@ -12,6 +12,7 @@ import re
 from bs4 import BeautifulSoup
 
 from dforms._police import clean, email, gz, phones, rec, slug, uniq
+from dforms._trail import tr_pos
 import provenance
 
 METHOD = "html table"     # source trail (provenance.py): how this reader reads its sources
@@ -60,12 +61,12 @@ def kind_of(post):
 def parse(html, url=URL):
     soup = BeautifulSoup(html, "lxml")
     out = []
-    for ti, t in enumerate(soup.find_all("table")):
+    for t in soup.find_all("table"):
         rows = t.find_all("tr")
         head = [clean(c.get_text(" ", strip=True)) or "" for c in rows[0].find_all(["td", "th"])] if rows else []
         if [h.lower() for h in head[1:3]] != ["name", "phone"]:
             continue
-        for ri, tr in enumerate(rows[1:], 1):
+        for tr in rows[1:]:
             c = [clean(x.get_text(" ", strip=True)) or "" for x in tr.find_all(["td", "th"])]
             if len(c) < 5 or not c[1]:
                 provenance.skip_row(tr, 'skip: len(c) < 5 or not c[1]')
@@ -81,7 +82,7 @@ def parse(html, url=URL):
             out.append(rec(M, slug(post), level=level, office_type=otype, area=area, post=post, parent_station=clean(m.group(2)) if m
                            else None, phone=phone_of(c[4], c[2]), phone_raw=" | ".join(x for x in (c[2], c[4]) if x.strip("- ")) or None,
                            email=", ".join(em) or None, district=district, state="GA", source=url, src_url=url,
-                           src_pos={"table": ti, "row": ri}))
+                           src_pos=tr_pos(tr)))
     return uniq(out)
 
 

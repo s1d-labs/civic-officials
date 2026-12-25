@@ -37,7 +37,7 @@ def parse(html, p):
             continue
         post_mr = kv.get("पदनाम", "")
         post = "Ward Officer" + (" (in charge)" if "प्रभारी" in post_mr else "")
-        if re.search(r"सहा\w*\s*आयुक्त", post_mr):
+        if re.search(r"सहा\S*\s*आयुक्त", post_mr):
             post = "Assistant Commissioner"
         area = f"Prabhag Samiti {n}"
         recs.append(_ward.record(MODULE, f"ps{n}:ward-officer", seen, body=BODY, lgd=LGD, state=STATE, district=DISTRICT,

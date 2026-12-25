@@ -10,7 +10,7 @@ import gzip
 import html as htmlmod
 
 import provenance
-from cforms.br import BASE, COUNTING, WIN, ZW, _label, _post, _result, _votes, winner
+from cforms.br import BASE, COUNTING, NOT_LISTED, WIN, ZW, _label, _post, _result, _votes, reason, winner
 from forms.aspnet import options
 
 METHOD = "html table (ASP.NET result page, one POST per post)"
@@ -37,7 +37,7 @@ def head_form(get, page, p, post):
     f["ddlNPType"] = p["type"]
     h = h and _post(get, url, h, "ddlNPType", f)
     if h and p["body_value"] not in [v for v, _ in options(h, "ddlPanchayat")]:
-        return None, f"body {p['body_value']} not on {page} for post {post}"
+        return None, f"body {p['body_value']} {NOT_LISTED} {page} for post {post}"
     f["ddlPanchayat"] = p["body_value"]
     h = h and _post(get, url, h, "ddlPanchayat", f)
     return (h, f) if h else (None, "postback did not answer")
@@ -84,12 +84,14 @@ def fetch(p, get):
             d = head_record(rows, p, key, page, url, label, resp)
             if d:
                 won[key] = d
+            elif rows:
+                provenance.skipped("skip: no clear winner for the post")
         if saved:
             doc = f"<html><head><meta charset=\"utf-8\"></head><body>{''.join(saved)}</body></html>"
             files.append((f"councillors/BR/{page}-{p['body_value']}-{sl}-heads.html.gz", gzip.compress(doc.encode()),
                           "application/gzip"))
     recs = [(f"councillor:BR:{sl}:{k}", d) for k, d in won.items()]
-    return recs, files, "" if recs else ("; ".join(why) or "no winners")
+    return recs, files, reason(recs, why)
 
 
 def seed_items(br_items):

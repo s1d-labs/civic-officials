@@ -180,6 +180,25 @@ def test_ulb2_mh_sec_president_district_words_and_unopposed():
     assert m.LGD[m.lgd_key("SOLAPUR", "MANGALWEDH A")] == "251580" and m.LGD[m.lgd_key("CHH. SAMBHAJI NAGAR", "SILLOD")] == "297092"
 
 
+def test_ulb2_mh_sec_president_goes_on_after_a_row_it_cannot_read(monkeypatch):
+    m = mod(MH)
+    text = (DATA / "ulb2_mh_president.txt").read_text()
+    good = m.sec_rows(text)
+    bad = text.replace(" 4 AMRAVATI ", " 4 AMRAVTI ").replace(" 7 AMRAVATI ", " AMRAVATI ")
+    assert m.sec_rows(bad) == [r for r in good if r["sr"] not in (4, 7)]
+    monkeypatch.setattr(m, "plain_text", lambda content: (bad, None))
+    monkeypatch.setattr(m, "page_starts", lambda content: [0])
+    p = seed_MH(MH)[0]["payload"]
+
+    def get(url):
+        return Answer(b"%PDF-1", url)
+    recs, _, why = m.fetch(p, get)
+    assert len(recs) == 7 and why.startswith("281 rows not read: Sr. No. 4, 7, 10, 11")
+    monkeypatch.setattr(m, "SEC_ROWS", 9)
+    monkeypatch.setattr(m, "plain_text", lambda content: (text, None))
+    assert m.fetch(p, get)[2] == ""
+
+
 def test_ulb2_mh_fetch_not_pdf():
     p = seed_MH(MH)[0]["payload"]
     recs, files, why = mod(MH).fetch(p, fake_get({p["url"]: "ulb2_mh_nashik_mc.html"}))
@@ -438,6 +457,17 @@ def test_ulb2_dl_ndmc():
     assert chair["name"] == "Sh. Manoj Kumar Dwivedi, IAS" and chair["email"] == "chairperson@ndmc.gov.in"
     assert chair["lgd_code"] == "276447" and chair["post"] == "Chairperson & Member"
     assert dict(recs)["dept:ulb2_dl:DL-new-delhi-new-delhi-municipal-council-secretary-d-member"]["role"] == "member"
+
+
+def test_ulb2_nw_office_phone_from_text():
+    """Until 2026-12-25 only the first character of the number was looked at, so a site without a tel: link had no phone."""
+    office = mod("_ulb2_nw").office
+    assert office("<p>Contact No: 01262-248 610 Fax 1</p><p>Phone: 01975-260111</p>") == ("", "01262-248 610")
+    assert office("<p>Phone: 01975-260111</p><a href='tel:01975-260222'>call</a>") == ("", "01975-260222")
+    assert office("<p>Contact us</p>") == ("", "")
+    p = {"url": "https://x.in/", "body": "Meham", "district": "Rohtak"}
+    recs, _, why = mod("_ulb2_nw").crawl(p, lambda u: Answer(b"<h1>Municipal Committee Meham</h1><p>Contact No: 01257-233010</p>", u), "ulb2_hr", "HR")
+    assert why == "" and [(d["post"], d["phone"]) for _, d in recs] == [("Office", "01257-233010")]
 
 
 def test_ulb2_nw_table_rows_phone_columns():

@@ -145,4 +145,4 @@ def fetch(p, get):
                 why.append(f"{page} {code}: no answer")
                 continue
             recs += rows(r2.text, u, page, p, code, r=r2)
-    return recs, [], "; ".join(why) if not recs or why else ""
+    return recs, [], "; ".join(why) or ("" if recs else "no result table with a WardCode column")

@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import blo  # noqa: E402
+import tess  # noqa: E402
 from forms import blo2_ocr, blo2_pdf  # noqa: E402
 
 DATA = Path(__file__).parent / "data" / "blo2"
@@ -22,6 +23,24 @@ def ocr(name):
 
 def by_part(rows):
     return {r["part_no"]: r for r in rows}
+
+
+def test_a_failed_page_is_not_saved_as_an_empty_page(monkeypatch):
+    """The saved OCR result is read again instead of a new OCR: a page on which Tesseract failed must not be in it."""
+    pages, p = ocr("ocr_mn_thangmeiband.json")
+    failed = [["p2.pgm"], []]
+
+    def ocr_pages(content, lang, first=1, last=None):
+        tess.FAILED.extend(failed.pop(0))
+        return pages
+    monkeypatch.setattr(blo2_ocr, "tools", lambda lang: True)
+    monkeypatch.setattr(blo2_ocr, "stored", lambda p, hub: (b"%PDF-1.4", "x/y.pdf"))
+    monkeypatch.setattr(blo2_ocr, "ocr_pages", ocr_pages)
+    item = {"key": "k", "payload": {**p, "kind": "form-blo2_ocr"}}
+    recs, files, why = blo.run(item, lambda *a: None)
+    assert len(recs) == 42 and files == [] and why == "Tesseract failed on 1 images: p2.pgm"
+    recs, files, why = blo.run(item, lambda *a: None)
+    assert len(recs) == 42 and why == "" and [f[0].endswith(".ocr.json.gz") for f in files] == [True]
 
 
 def test_manipur_english_scan():

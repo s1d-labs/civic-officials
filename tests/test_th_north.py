@@ -19,7 +19,7 @@ def test_th_jk_jammu():
     doda = d["dept:th_jk:JK-doda-doda-executive-officer"]
     assert doda["name"] == "Sh.Ravi Saini" and doda["phone"] == "9906078844" and doda["email"] == "eododa-jk@nic.in"
     assert doda["charge"] == "additional" and doda["own_post"] == "BDO Doda" and doda["lgd_code"] == "248038"
-    assert doda["src_pos"] == {"table": 1, "row": 2} and doda["role"] == "head"
+    assert doda["src_pos"] == {"table": 2, "row": 3} and doda["role"] == "head"
     kathua = [v for v in heads if v["area"] == "Kathua"][0]
     assert kathua["post"] == "Chief Executive Officer" and kathua["lgd_code"] == "276581"
     lak = [v for v in heads if v["area"] == "Lakhanpur"][0]       # "-" as the name: the mailbox stays

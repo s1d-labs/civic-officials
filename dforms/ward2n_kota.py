@@ -90,9 +90,8 @@ def _split(seg):
 
 
 def kd_text(t):
-    """Kruti Dev -> Unicode, with two fixes on top of dforms/_ward_kd.py: "pkS" is चौ (the helper gives चै), ¼ ½ are brackets."""
-    t = (t or "").replace("pkS", "\x00")
-    u = kd.convert(t).replace("\x00", "चौ").replace("¼", "(").replace("½", ")")
+    """Kruti Dev -> Unicode, with one fix on top of dforms/_ward_kd.py: ¼ ½ are brackets."""
+    u = kd.convert(t or "").replace("¼", "(").replace("½", ")")
     return _esw.clean(_ward.hi_norm(u))
 
 

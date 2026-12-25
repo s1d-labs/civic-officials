@@ -200,17 +200,18 @@ def stored(p, get):
 def ocr_page(pdf, page, tmp):
     """OCR text of one page. Tesseract runs single-threaded (OMP_THREAD_LIMIT=1: the pages already run in parallel; nested
     OpenMP threads made pages 11-30 run past the time limit on 2026-11-12). A page that takes longer than 300 s is read again
-    at 200 dpi with --psm 6; when that fails too the page gives "" (its rows are missing, the rest of the item is kept)."""
+    at 200 dpi with --psm 6; when that fails too the page gives None (its rows are missing, the rest of the item is kept)."""
     for dpi, psm, limit in (("300", "4", 300), ("200", "6", 240)):
         base = os.path.join(tmp, f"p{page}-{dpi}")
         try:
             subprocess.run(["pdftoppm", "-r", dpi, "-gray", "-png", "-singlefile", "-f", str(page), "-l", str(page), pdf, base],
                            capture_output=True, timeout=300)
             r = tess.run([base + ".png", "-", "-l", "eng", "--psm", psm], timeout=limit)
-            return r.stdout
+            if not r.returncode:
+                return r.stdout
         except subprocess.TimeoutExpired:
             continue
-    return ""
+    return None
 
 
 def fetch(p, get):
@@ -233,18 +234,21 @@ def fetch(p, get):
         pdf = os.path.join(tmp, "a.pdf")
         with open(pdf, "wb") as f:
             f.write(content)
-        pages = list(range(first, last + 1))
+        # the page before too: a constituency that runs over the page break has its number there
+        pages = list(range(max(1, first - 1), last + 1))
         with concurrent.futures.ThreadPoolExecutor(max(1, os.cpu_count() or 1)) as ex:
             texts = list(zip(pages, ex.map(lambda pg: ocr_page(pdf, pg, tmp), pages)))
-    raw = "".join(f"\f### page {pg}\n{t}" for pg, t in texts)
+    raw = "".join(f"\f### page {pg}\n{t or ''}" for pg, t in texts)
     files.append((f"depts/{MODULE}/ocr-p{first:03d}-{last:03d}.txt.gz", gzip.compress(raw.encode("utf-8")), "application/gzip"))
-    # a constituency that starts on the page before this item's first page: its rows here are read from the next AC line on
-    recs = build(parse(texts), (p.get("url") or URL))
+    rows = parse(texts)
+    own = [r for r in rows if r["page"] >= first]
+    provenance.filtered("row of the page before", len(rows) - len(own))
+    recs = build(own, (p.get("url") or URL))
     for _, d in recs:          # src_pos = page + line of the OCR text (saved too: pages_of() reads it back)
         d["src_url"] = p.get("url") or URL
         if key:
             d["src"] = provenance.file_src(content, d["src_url"], key)
-    return recs, files, "" if recs else f"no rows (ocr {sum(len(t) for _, t in texts)} chars)"
+    return recs, files, tess.lost_pages(texts) if recs else f"no rows (ocr {sum(len(t or '') for _, t in texts)} chars)"
 
 
 def pages_of(raw):

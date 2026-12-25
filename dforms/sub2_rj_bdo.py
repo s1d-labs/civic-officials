@@ -165,8 +165,7 @@ def hindi(parts):
     t = text(parts).replace("’", "'").replace("‘", "'")
     if not t or re.search(r"[\u0900-\u097f]", t):
         return t
-    t = t.replace("pkS", "\x00")
-    out = kd.convert(t).replace("\x00", "चौ").replace("¼", "(").replace("½", ")")
+    out = kd.convert(t).replace("¼", "(").replace("½", ")")
     return _esw.clean(re.sub(r"\(\s*", "(", re.sub(r"\s*\)", ")", out)))
 
 

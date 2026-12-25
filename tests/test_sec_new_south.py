@@ -20,7 +20,7 @@ def test_tn_heads_coonoor_chair_and_vice():
     ch = recs["councillor:TN:head:coonoor:chair"]
     assert ch["name"] == "M. Suseela" and ch["position"] == "Chairperson" and ch["ward_no"] == "chair"
     assert ch["party"] == "DMK" and ch["phone"] == "6369729972" and ch["lgd_code"] == "252639"
-    assert ch["src_pos"]["id"] == 1523 and ch["src_pos"]["rows"][0] == {"label": "name", "table": 1, "row": 0}
+    assert ch["src_pos"]["id"] == 1523 and ch["src_pos"]["rows"][0] == {"label": "name", "table": 2, "row": 1}
     assert not ch.get("old_page") and ch["page_modified"].startswith("2026-05-21")
     vc = recs["councillor:TN:head:coonoor:vice-chair"]
     assert vc["name"] == "M. Vasimraja" and vc["phone"] == "9940921212" and vc["position"] == "Vice Chairperson"

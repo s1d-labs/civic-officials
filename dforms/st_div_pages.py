@@ -283,7 +283,8 @@ def parse_page(p, html, url):
     return out
 
 
-def pager(p, html, url, get):
+def pager(p, html, url, get, missed):
+    """missed: a list; it gets the pager pages without an answer."""
     out, calls = [], 0
     for k in ("ww", "dir"):
         pg = officials.pager_blocks(html, k)
@@ -298,6 +299,7 @@ def pager(p, html, url, get):
                                                 "profile_image": pg["profile"], "filter": pg["filter"], "security": pg["nonce"]})
                 calls += 1
                 if r is None:
+                    missed.append(f"{url} ({b['slug']}, page {n})")
                     break
                 rows = officials.ajax_rows(r.text)
                 if not rows:
@@ -365,7 +367,7 @@ def office_record(p, html, url, n, o):
 
 
 def fetch(p, get):
-    recs, files, seen, cache = [], [], set(), {}
+    recs, files, seen, cache, missed = [], [], set(), {}, []
     pages = [(u, None) for u in p.get("urls", [])] + [(o["url"], o) for o in p.get("office", [])]
     for n, (url, o) in enumerate(pages):
         if url not in cache:
@@ -377,12 +379,13 @@ def fetch(p, get):
                 cache[url] = r.text
             else:
                 cache[url] = None
+                missed.append(url)
         html = cache[url]
         if html is None:
             continue
-        got = office_record(p, html, url, n, o) if o is not None else parse_page(p, html, url) + pager(p, html, url, get)
+        got = office_record(p, html, url, n, o) if o is not None else parse_page(p, html, url) + pager(p, html, url, get, missed)
         for rid, d in got:
             if rid not in seen:
                 seen.add(rid)
                 recs.append((rid, d))
-    return recs, files, "" if recs else "no rows"
+    return recs, files, ("no answer " + ", ".join(missed) if missed else "") if recs else "no rows"
