@@ -368,7 +368,8 @@ def test_sub2_cg_raipur():
     p = {s["payload"]["district_id"]: s["payload"] for s in m.items()}["44"]
     get = _cg_get()
     recs, files, why = m.fetch(p, get)
-    assert why == "" and len(recs) == 10 and files[1][0] == "depts/sub2_cg/district-44.html.gz"
+    assert why == "no answer for the lists of Sub-Divisional Magistrate, Additional Tahsildar, Naib Tahsildar"      # not in the samples
+    assert len(recs) == 10 and files[1][0] == "depts/sub2_cg/district-44.html.gz"
     # 1 GET + district postback + 5 post postbacks; each postback carries the page's hidden fields
     assert len(get.calls) == 7 and all("__VIEWSTATE" in c[2] for c in get.calls[1:])
     _check_central(recs, "sub2_cg", "CG")
@@ -538,6 +539,15 @@ def test_sub2_up_prd_district():
     e = d["dept:sub2_up_prd:UP-agra:etmadpur:ado"]            # "ADO-ETMADPUR" in the name column: no name, phone kept
     assert "name" not in e and e["phone"] == "9412330932"
     assert d["dept:sub2_up_prd:UP-agra:jagner:bdo"]["name"] == d["dept:sub2_up_prd:UP-agra:fatehabad:bdo"]["name"] == "SUMANT YADAV"
+
+
+def test_sub2_up_prd_second_data_set_has_its_own_ids():
+    m = mod("sub2_up_prd")
+    seeds = {s["key"]: s["payload"] for s in _seeds_east("dept_sub2_up_prd.json")}
+    get = fake_get({("GET", m.URL): "sub2/up_prd_summary.html", ("POST", m.URL): "sub2/up_prd_agra.html"})
+    one, two = (dict(m.fetch(seeds[k], get)[0]) for k in ("sub2_up_prd-shravasti", "sub2_up_prd-shravasti-2"))
+    assert "dept:sub2_up_prd:UP-shrawasti:achhnera:ado" in one and "dept:sub2_up_prd:UP-shrawasti-2:achhnera:ado" in two
+    assert len(one) == len(two) == 9 and not set(one) & set(two)
 
 
 def test_sub2_up_prd_no_answer():

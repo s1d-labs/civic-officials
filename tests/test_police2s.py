@@ -132,6 +132,33 @@ def test_mp_tables():
     check_seed("police2s_mp")
 
 
+def test_mp_officers_whose_names_hold_a_header_word():
+    """पदम, पद्मा and नामदेव are names, not the header words पद and नाम: rows without a number were left out as header rows."""
+    rows = [["नाम अधिकारी", "पद / थाना"], ["पदम सिंह", "थाना प्रभारी कोतवाली"], ["पद्मा वर्मा", "चौकी प्रभारी सिटी"],
+            ["श्री राज नामदेव", "थाना प्रभारी मोबाइल यूनिट"], ["श्री आर के जैन", "थाना प्रभारी नगर"]]
+    html = "<table>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows) + "</table>"
+    recs = police2s_mp.records(html, "u", {"district": "Bhopal"})
+    assert [d["name"] for _, d in recs] == [r[0] for r in rows[1:]]
+    for h in (["पद", "अधिकारी का नाम", "सीयूजी", "मोबाइल नं"], ["मोबाइलनम्बर", "थाना"], ["Name", "Designation"], ["पदनाम"]):
+        assert police2s_mp.is_header(h)
+
+
+def test_s3waas_table_cell_with_two_emails():
+    from dforms import police_s3waas as m
+    html = ("<table><tr><th>Police Station</th><th>Phone</th><th>Email</th></tr><tr><td>PS Sadar</td><td>9876543210</td>"
+            "<td>SHO sho.x@nic.in, x.sadar[at]gmail[dot]com sho.x@nic.in</td></tr></table>")
+    (_, d), = m.records("police_s3waas", [("https://x.nic.in/", html)], {"state": "PB", "district": "X"})
+    assert d["email"] == "sho.x@nic.in, x.sadar@gmail.com"
+
+
+def test_police_email_cells():
+    from dforms._police import email
+    assert email("sp@x.gov.in, dsp@x.gov.in") == email("sp[at]x[dot]gov[dot]in dsp[at]x[dot]gov[dot]in") == "sp@x.gov.in, dsp@x.gov.in"
+    assert email("Email: SP@x.in") == email("sp@x.in (Office)") == email("sp @ x.in") == email("sp@x.in.") == "sp@x.in"
+    assert email("adgp-vac@x.gov.inadgp-bieo@x.gov.in") == "adgp-vac@x.gov.in, adgp-bieo@x.gov.in"      # two lines of a PDF cell
+    assert email("-") is None and email("") is None and email(None) is None
+
+
 # --- Telangana: more S3WaaS district pages ---------------------------------------------------------------------------------
 def test_tg_s3waas():
     u = "https://kamareddy.telangana.gov.in/public-utility-category/police/"

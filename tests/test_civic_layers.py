@@ -153,6 +153,7 @@ def test_aepds_kerala():
     assert why == "" and len(files) == 1
     check_records(recs, "civic_fps_kl", "food_supplies")
     d = dict(recs)
+    assert all(mod(f"civic_fps_{s}").METHOD == "html table (AePDS dealer and device list)" for s in ("ch", "kl", "mh", "mp"))
     r = d["dept:civic_fps_kl:2262001"]
     assert r["name"] == "HAMZA A P" and r["nominee_1"] == "Noufal P" and r["nominee_2"] == "RASHEED K E"
     assert r["district"] == "Wayanad" and r["terminal_id"] == "1802515945" and "phone" not in r

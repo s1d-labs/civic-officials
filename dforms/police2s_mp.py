@@ -106,9 +106,14 @@ def col_types(rows, head=None):
     return name_col, post_col, phone_cols
 
 
+# whole words: पदम, पद्मा and नामदेव are names of officers, पदस्थ stands in posts
+HEADER = re.compile(r"(?<![\u0900-\u097f])(?:(?:नाम|पद|पदनाम|पदस्थापना)(?![\u0900-\u097f])|मोबाइल|मोबाईल|सीयूजी)|CUG|Designation|\bName|\bMobile")
+TITLE = re.compile(r"^(?:श्री|सुश्री|कु\.|डॉ|Shri|Smt|Dr\b|Mr\b|Mrs\b|Ms\b)", re.I)
+
+
 def is_header(r):
     j = " ".join(r)
-    return bool(re.search(r"नाम|पद|मोबाइल|मोबाईल|सीयूजी|CUG|Designation|Name|Mobile", j)) and not NUMCELL.search(j)
+    return bool(HEADER.search(j)) and not NUMCELL.search(j) and not any(TITLE.match(c) for c in r)
 
 
 def level_of(post):

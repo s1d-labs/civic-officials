@@ -69,3 +69,20 @@ def test_kamrc_staff_keeps_clerical_rows():
     assert len(cl) == 24 and all(d["role"] == "staff" and d.get("name") for d in cl)
     assert sum(1 for d in cl if d.get("phone")) == 23         # one office manager has no number on the page
     assert any(d["name"] == "ಶ್ರೀ ನೀಲಕಂಠರಾಯ" and d["phone"] == "9980881996" for d in cl)
+
+
+def test_ahmedabad_sections_and_portfolios_over_a_page_end():
+    """The 21 saved pages: 7 officers lost the portfolio lines after a page end, and titles such as "Tax Department" in the middle of
+    a page were not seen, so 118 of 135 officers had a wrong section ("SRFDCL", "GKM", "Officer Co-Ordination")."""
+    from dforms import ward3_ahmedabad as m
+    recs = m.parse(json.loads((WARD / "ahmedabad_directory.pages").read_text()), {"url": "u"})
+    d = {r.split(":", 2)[2]: x for r, x in recs}
+    assert d["zone:amrutesh"]["portfolio"].endswith("Mission (SBM); Central Workshop; Central Store; SRFDCL")
+    assert d["body:bcparmar"]["portfolio"].startswith("Dy. MC- SOUTH; ZONE; HEALTH")
+    assert d["body:arjavjshah"]["section"] == "MUNICIPAL COMMISSIONER & DEPUTY MUNICIPAL COMMISSIONER"
+    assert d["ward:hemantbalat"]["section"] == "Assistant Municipal Commissioner" and "portfolio" not in d["body:amishshah"]
+    assert [d[k]["section"] for k in ("body:dbanerjee", "body:cewrm", "body:planningofficer", "body:manishtrivedi")] == [
+        "Tax Department", "Engineering Department", "Planning Department", "AMC (MET)"]
+    assert len({x["section"] for x in d.values()}) == 31
+    # the mobile ran into the email cell
+    assert (d["zone:rpjoshi"]["email"], d["zone:rpjoshi"]["phone"]) == ("rpjoshi@ahmedabadcity.gov.in", "9978404994")

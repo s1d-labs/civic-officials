@@ -80,11 +80,11 @@ def fetch(p, get):
         url = URLS[p["which"]].format(page)
         r = get(url)
         if r is None:
-            return recs, files, "" if recs else "no answer"
+            return recs, files, f"page {page}: no answer"
         try:
             doc = json.loads(r.content)
         except ValueError:
-            return recs, files, "" if recs else "not json"
+            return recs, files, f"page {page}: not json"
         files.append(_esw.keep(MODULE, f"{p['which']}-p{page}", r.content, "json"))
         tp = doc.get("totalPages")
         pages = int(tp) if str(tp).isdigit() else 1

@@ -106,4 +106,4 @@ def fetch(p, get):
         files.append(_esw.keep(MODULE, f"{_esw.slug(p['body'])}-members", m.content))
     recs = parse(r.text, m.text if m is not None else None, p["body"], p.get("district"), p["url"], p.get("members", ""),
                  p.get("lgd_code"))
-    return recs, files, "" if recs else "no rows"
+    return recs, files, ulb_as.reason(p, m, recs)

@@ -23,7 +23,7 @@ dept:water2_cmwssb:depot-<no>. Extra keys: org "CMWSSB", parents {"zone": "Area 
 import re
 
 import provenance
-from dforms import _esw
+from dforms import _esw, _ward
 from dforms._water import unique
 
 METHOD = "html table + pdf text (pypdf layout)"     # source trail (provenance.py): how this reader reads its sources
@@ -250,10 +250,10 @@ def name_items(lines):
 
 
 def parse_depots(content, url):
-    return parse_pages(_esw.pdf_pages(content), url)
+    return parse_pages(_esw.pdf_pages(content), url, _ward.created_of(content))
 
 
-def parse_pages(pages, url):
+def parse_pages(pages, url, updated=None):
     """Records from the text of each PDF page (pypdf layout mode)."""
     recs, seen = [], set()
     # source trail: tables_of numbers the lines across pages; line no -> (page, line in page, text)
@@ -289,7 +289,7 @@ def parse_pages(pages, url):
                 recs.append(_esw.record(MOD, key, dept="water", level="subdivision", area=f"{zone}, {post}", post=post,
                                         name=re.sub(r"\s*\(?i/c\)?\s*$", "", name), phone=_esw.phones(joined(mob[no])),
                                         address=joined(adr[no]), state="TN", district="Chennai", source=url,
-                                        last_updated="2022-03-18", org="CMWSSB", parents={"zone": zone}, src_pos=lp(no),
+                                        last_updated=updated, org="CMWSSB", parents={"zone": zone}, src_pos=lp(no),
                                         method="pdf text (pypdf layout)"))
             continue
         # a depot table: every row has the depot mobile 81449300NN (also a vacant depot), so the mobile line is the anchor
@@ -317,7 +317,7 @@ def parse_pages(pages, url):
                                     post="Assistant Engineer" + (" (i/c)" if ic else ""),
                                     name=re.sub(r"\s*\(?\s*i\s*/\s*c\s*\)?\s*", " ", name).strip() if name else None,
                                     phone=_esw.phones(mob.get(no, ""), joined(land[no])), address=joined(adr[no]), state="TN",
-                                    district="Chennai", source=url, last_updated="2022-03-18", org="CMWSSB",
+                                    district="Chennai", source=url, last_updated=updated, org="CMWSSB",
                                     parents={"zone": zone}, depot_no=n, in_charge=ic or None, src_pos=lp(no),
                                     method="pdf text (pypdf layout)"))
     return recs

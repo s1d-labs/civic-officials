@@ -97,7 +97,7 @@ def test_water_d_ward():
     pdf = "https://portal.mcgm.gov.in/irj/go/km/docs/documents/D%20Ward/Water%20Dept.pdf"
     get = fake_get({p["url"]: "docs_d.html", pdf: "d_water.pdf"})
     recs, files, why = m.fetch(p, get)
-    assert why == "" and len(recs) == 7
+    assert why == "not read: the folder frame" and len(recs) == 7      # its folder can hold more files: tried again
     urls = [u for u, _ in get.calls]
     assert urls[0] == p["url"] and "com.mcgm.WardD" in urls[1] and urls[2] == pdf     # page, its KM frame, then the D-ward file
     assert all(h and h["User-Agent"].startswith("Mozilla/5.0") for _, h in get.calls)
@@ -161,3 +161,17 @@ def test_water_t_ward_dav_and_maillist():
     # no folder listing (PROPFIND failed): the old "<X> Ward/Water Dept.pdf" guess is tried
     assert re.search(r"no water PDF found: .*/T%20Ward/Water%20Dept.pdf",
                      m.fetch(p, fake_get({p["url"]: "water_t_page.html", frame: "water_t_frame.html"}))[2])
+
+
+def test_water_every_pdf_of_the_folder_is_read(monkeypatch):
+    m = mod("ward2n_mumbai_water")
+    urls = [f"u{i}" for i in range(6)]
+    monkeypatch.setattr(m, "parse", lambda content, url, code, seen, created: [(url, {})])
+    down = set()
+
+    def get(url, method="GET", data=None, headers=None):
+        return None if url in down else Answer(b"%PDF", url)
+    recs, _, why = m.fetch({"ward": "D", "pdfs": urls}, get)
+    assert [r for r, _ in recs] == urls and why == ""            # before: the first four, and no word about the rest
+    down.add("u5")
+    assert m.fetch({"ward": "D", "pdfs": urls}, get)[2] == "not read: u5"

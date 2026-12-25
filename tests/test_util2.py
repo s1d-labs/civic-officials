@@ -584,8 +584,9 @@ def test_water2_cmwssb_depots():
     import gzip
     from dforms import water2_cmwssb
     pages = json.loads(gzip.decompress((DATA / "water2_cmwssb_depots_pages.json.gz").read_bytes()))
-    recs = water2_cmwssb.parse_pages(pages, "https://cmwssb.tn.gov.in/sites/default/files/quick_links/Areaandepotofficeaddress.pdf")
+    recs = water2_cmwssb.parse_pages(pages, "https://cmwssb.tn.gov.in/sites/default/files/quick_links/Areaandepotofficeaddress.pdf", "2022-03-18")
     lv = check(recs, "water2_cmwssb", "water")
+    assert {d["last_updated"] for _, d in recs} == {"2022-03-18"}           # the date that the fetched PDF carries
     assert lv["section"] == 31 and lv["subdivision"] == 9
     d = dict(recs)
     assert not any("area-engineer" in k and ":dae:" not in k for k in d)       # Area Engineers come from the who's who page

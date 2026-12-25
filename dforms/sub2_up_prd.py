@@ -14,7 +14,7 @@ each link is its own queue item. The answer shows the time of the report ("Date:
 One queue item per district link (78 links): 1 GET (the summary page, for fresh hidden fields) + 1 POST. items(get) reads the summary.
 Records: BDO -> dept rural_development, level block, post "Block Development Officer"; ADO -> rural_development, level block, post
 "Assistant Development Officer (Panchayat)". Area = the block as written (title case), district = the LGD name (district()).
-Record ids: dept:sub2_up_prd:UP-<district slug>:<block slug>:<bdo|ado>[:n].
+Record ids: dept:sub2_up_prd:UP-<district slug>:<block slug>:<bdo|ado>[:n]; UP-<district slug>-2 for the second data set of a district.
 """
 import re
 
@@ -117,15 +117,15 @@ def _person(name, block):
     return n
 
 
-def build(found, dist, seen, source, where=None, src=None):
-    """where: src_pos per row of found; src: provenance.at() of the answer (GET and POST of one url)."""
+def build(found, dist, seen, source, where=None, src=None, nth=1):
+    """where: src_pos per row of found; src: provenance.at() of the answer (GET and POST of one url); nth: the district's data set."""
     recs = []
     for r, pos in zip(found, where or [None] * len(found)):
         post = POSTS.get(r["post"])
         if not post or not r["block"].strip():
             continue
         area = _esw.clean(r["block"]).title()
-        base = f"UP-{_esw.slug(dist)}:{_esw.slug(area)}:{r['post'].lower()}"
+        base = f"UP-{_esw.slug(dist)}{f'-{nth}' if nth > 1 else ''}:{_esw.slug(area)}:{r['post'].lower()}"
         key, i = base, 2
         while key in seen:
             key, i = f"{base}:{i}", i + 1
@@ -156,5 +156,5 @@ def fetch(p, get):
     files = [_esw.keep(MODULE, f"district-{tag}", a.content)]
     dist = p.get("district") or district(want)
     where = []
-    recs = build(rows(a.text, where), dist, set(), url, where, provenance.at(a, url))
+    recs = build(rows(a.text, where), dist, set(), url, where, provenance.at(a, url), int(p.get("nth", 1)))
     return recs, files, "" if recs else "no rows"

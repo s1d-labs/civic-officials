@@ -83,7 +83,7 @@ def fetch(p, get):
         return [], files, "station list did not answer"
     files.append(gz(M, "stations.rsc", r.content))
     rows = stations(r.text)
-    recs = []
+    recs, lost = [], 0
     for si, s in enumerate(rows):
         url = f"{MAP}/{s['id']}"
         name = mobile = rank = None
@@ -91,6 +91,8 @@ def fetch(p, get):
         if x is not None:
             files.append(gz(M, f"station-{s['id']}.html", x.content))
             name, mobile, rank = officer(x.text)
+        else:
+            lost += 1                   # the station stays, without its officer
         try:
             lat, lon = float(s.get("latitude")), float(s.get("longitude"))
         except (TypeError, ValueError):
@@ -103,4 +105,6 @@ def fetch(p, get):
                         **provenance.at(r, BASE + "/en"), src_pos={"line": "1:", "index": si, "id": s["id"],
                                                                    **({"officer_from": url} if name else {})},
                         method="json (Next.js server action)" + (" + html text (officer line)" if name else "")))
+    if lost:
+        return uniq(recs), files, f"no answer for the officers of {lost} stations"
     return uniq(recs), files, "" if recs else ("; ".join(why) or "no stations")

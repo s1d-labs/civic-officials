@@ -279,4 +279,6 @@ def fetch(p, get):
         if not got:
             why.append(f"no rows {path}")
         recs += got
-    return recs, files, "" if recs else "; ".join(why) or "no rows"
+    if recs:         # a page without rows is an answer; a page that did not answer is tried again
+        why = [w for w in why if w.startswith("no answer")]
+    return recs, files, "; ".join(why) or ("" if recs else "no rows")
