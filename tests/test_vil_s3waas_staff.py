@@ -94,3 +94,24 @@ def test_additional_gps_lines_gadwal_narayanpet():
     d = r[3]
     assert (d["name"], d["area"], d["cadre"], d["gps_additional"]) == \
         ("Sri.Shyam Sunder Reddy", "Khanapur", "Rediployeement", ["Amarachintha", "Nandimalla'X'Road", "Pinnamcherla"])
+
+
+def test_staff_lists_in_html_tables():
+    """Rows of panchayat secretaries and secretariat staff are kept; other officers of the page are left out."""
+    from dforms import vil_s3waas_staff
+    from esw_common import Answer
+
+    def table(title, post):
+        return (f"<h3>{title}</h3><table><tr><th>S.No</th><th>Name</th><th>Designation</th><th>Mobile</th></tr>"
+                f"<tr><td>1</td><td>K. Ravi</td><td>{post}</td><td>9440000001</td></tr></table>").encode()
+    url = "https://x.ap.gov.in/panchayat/"
+    home = f'<a href="{url}">Panchayat</a>'.encode()
+
+    def posts(title, post):
+        recs = vil_s3waas_staff.fetch({"url": "https://x.ap.gov.in/", "state": "AP", "district": "x"},
+                                      lambda u: Answer(home if u == "https://x.ap.gov.in/" else table(title, post), u))[0]
+        return [(d["post"], d["dept"], d["level"]) for _, d in recs]
+    assert posts("Staff", "Panchayat Secretary") == [("Panchayat Secretary", "rural_development", "gram_panchayat")]
+    assert posts("Staff", "Digital Assistant") == [("Digital Assistant", "rural_development", "village")]
+    assert posts("Staff", "VRO") == [("VRO", "revenue", "village")]
+    assert posts("Zilla Parishad", "Assistant Executive Officer") == posts("Officers", "Junior Assistant") == []
