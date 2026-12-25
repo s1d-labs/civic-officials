@@ -87,8 +87,8 @@ def hindi(s):
     if not s or re.search(r"[ऀ-ॿ]", s):
         return _esw.clean(s)
     keep = re.findall(r"¼([A-Z]{2,5})½", s)
-    s = re.sub(r"¼[A-Z]{2,5}½", "\x01", s).replace("pkS", "\x00")
-    out = kd.convert(s).replace("\x00", "चौ").replace("¼", "(").replace("½", ")").replace("]", ",")
+    s = re.sub(r"¼[A-Z]{2,5}½", "\x01", s)
+    out = kd.convert(s).replace("¼", "(").replace("½", ")").replace("]", ",")
     for k in keep:
         out = out.replace("\x01", f"({k})", 1)
     return _esw.clean(out.strip(" ,"))

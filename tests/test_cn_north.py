@@ -147,3 +147,11 @@ def test_dl_ndmc():
     ex = {d["name"]: d for d in recs if d["position"].startswith("Member (ex officio")}
     assert ex["Ms. Bansuri Swaraj"]["position"] == "Member (ex officio, MP (LS))"
     assert ex["Mr. Virender Singh Kadian"]["email"] == "virendersinghkadian@gmail.com"
+
+
+def test_kruti_dev_au_after_ch():
+    """The three copies of the table gave चै for "pkS": चौधरी and चौराहा came out as चैधरी and चैराहा."""
+    from dforms import _ward_kd, ulb_uk_krutidev
+    for fn in (convert, _ward_kd.convert, ulb_uk_krutidev.convert):
+        assert [fn(t) for t in ("pkS/kjh", "guqeku pkSjkgk", "pSr")] == ["चौधरी", "हनुमान चौराहा", "चैत"]
+    assert "हनुमान चौराहा" in json.dumps(cn_up.lucknow(read("cn_up_lucknow_layout.txt"), "u"), ensure_ascii=False)

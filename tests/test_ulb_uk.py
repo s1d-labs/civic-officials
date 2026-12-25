@@ -40,3 +40,12 @@ def test_ulb_uk_eo_list():
 
 def test_ulb_uk_officer_without_comma():
     assert mod(M).officer("Jh lquhy iqjksfgr izHkkjh vf/k'kklh vf/kdkjh") == ("सुनील पुरोहित", "प्रभारी अधिशासी अधिकारी")
+
+
+def test_ulb_uk_chaukhutiya_keeps_its_code_and_its_record_id():
+    m = mod(M)
+    body = m.hindi("pkS[kqfV;k")
+    assert body == "चौखुटिया"
+    rid, d = m.rec(body, "अधिशासी अधिकारी", set(), district="अल्मोडा", body_type="नगर पंचायत", name="A")
+    assert d["lgd_code"] == "297128" and d["area_latin"] == "Chaukhutiy"
+    assert rid.startswith("dept:ulb_uk:UK-np-almod-chaikhutiy-") and d["office_id"] == "UK-NP-almod-chaikhutiy"
