@@ -107,6 +107,16 @@ def test_hub_away_for_a_while_loses_nothing(world, task):
     assert state["runs"][1]["state"] == "finished"
 
 
+def test_blo_item_with_a_part_missing_is_tried_again(world, monkeypatch):
+    """Records and a reason (an OCR page that failed): the records are stored and the item is not done before its last attempt."""
+    import blo
+    whole = blo.run
+    monkeypatch.setattr(blo, "run", lambda item, get: (*whole(item, get)[:2], "page 2 failed"))
+    q, data, error, _ = world("blo", first(0), keys="a")
+    assert error is None and q["a"]["status"] == "failed" and q["a"]["error"] == "page 2 failed" and len(data) == N
+    assert q["a"]["fetched"] == N
+
+
 def test_a_repeat_does_not_send_the_files_again(world):
     q, data, error, state = world("blo", first(10, "batches"))
     assert error is None and state["metrics"][PROJECT]["uploaded_files"] == 3

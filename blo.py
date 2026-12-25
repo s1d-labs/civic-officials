@@ -94,7 +94,7 @@ def run_form(item, get=None):
         s.hooks["response"].append(provenance.hook(get.trail))
     if hasattr(mod, "read"):
         rows, files, why = mod.read(s, p, getattr(get, "hub", None))
-        return form_rows(p, rows), files, "" if rows else (why or "no rows")
+        return form_rows(p, rows), files, why or ("" if rows else "no rows")
     rows = mod.fetch(s, p)
     return form_rows(p, rows), [], "" if rows else "no rows"
 
@@ -222,10 +222,11 @@ def main():
             n_data = len(recs)
             recs, files = trail.finish(recs, files, reader_method(item["payload"]))
             url = item["payload"].get("url", "")
-            if why and not n_data:
-                saver.save(item, recs, files, "failed", why, url=url)
+            # records and a reason = a partial answer (see councillors.py): stored, tried again, and done after the last attempt
+            if why and (not n_data or item.get("attempts", 0) < 3):
+                saver.save(item, recs, files, "failed", why, fetched=n_data or None, url=url)
             else:
-                saver.save(item, recs, files, "done", fetched=n_data, url=url)
+                saver.save(item, recs, files, "done", f"partial after 3 attempts: {why}" if why else "", fetched=n_data, url=url)
         hub.close("finished" if not stop else "failed", "" if not stop else "stopped by signal")
     except BaseException as e:
         hub.close("failed", f"{type(e).__name__}: {e}"[:200])

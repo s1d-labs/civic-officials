@@ -90,6 +90,18 @@ def test_failed_tesseract_is_a_reason_when_the_reader_gives_none(work, monkeypat
     assert failures == ["Tesseract failed on 1 images: p2.png", "cleared depts a-1"]
 
 
+def test_failed_tesseract_of_a_saved_copy_does_not_count_for_the_live_read(work, monkeypatch):
+    af = SimpleNamespace(used=[], reset=lambda: af.used.clear())
+    monkeypatch.setattr(councillors.archive_first, "from_env", lambda: af)
+
+    def read(n):
+        tess.FAILED.extend(["p1.png"] if n == 1 else [])
+        af.used.extend(["2026-01-01"] if n == 1 else [])
+        return ([], [], "no rows") if n == 1 else (offices(2), [], "")
+    q, _, failures, tries = work(read)
+    assert tries == [1, 1] and q["status"] == "done" and failures == ["cleared depts a-1"]
+
+
 def test_kl_body_names_the_member_pages_it_did_not_read():
     class Resp:
         def __init__(self, text):

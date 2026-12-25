@@ -300,6 +300,7 @@ def main(run_fn=None, task="councillors"):
                     # failed on saved copies (a postback needs a live session, or the copy is a different page): once more live
                     hub.metric("archive_retry_live")
                     live_only[0] = True
+                    tess.FAILED.clear()
                     try:
                         recs, files, why = run_fn(item, get)
                     finally:
